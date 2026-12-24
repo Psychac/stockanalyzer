@@ -2,7 +2,7 @@
 
 Status: draft for discussion. Not designed in detail, not built. Author role: equity research analyst. This is a framework to test, not advice, and nothing here is a promise of profit. Verify tax and regulatory points with a qualified professional.
 
-Builds on [research-assessment.md](research-assessment.md) and [code-review.md](code-review.md). Complements [roadmap.md](roadmap.md).
+Builds on [research-assessment.md](research-assessment.md) and [code-review.md](code-review.md). Mentions of "the roadmap" refer to a removed ideas list; [spec-v2.md](spec-v2.md) now sets the scope.
 
 ## 1. Honest starting point
 

@@ -56,7 +56,7 @@ Fix: re-read `get()` after the await and give each load a generation token.
 **8. No concurrency control on `loadMarket` or `setSource`.**
 Rapid switching interleaves loads. `scanRunning` guards market scans only; the watchlist `run` has no guard.
 
-**9. Import is only half validated** (`src/db/db.ts`, `importData`).
+**9. Import is only half validated. FIXED** (`src/db/backup.ts`, unit-tested).
 Scanners go through Zod, but shortlist rows and settings are written as-is, so a hand-edited file with `capital: "x"` gives NaN sizing. The `schema` field is written but never checked.
 
 **10. `store.ts` structure.**
@@ -72,7 +72,7 @@ A market-wide scan holds both exchanges' full histories as arrays (about 6 MB gz
 **13. Legal and operational dependence.**
 The ingest sends a browser-like user agent to NSE and BSE and redistributes their data from a public Blob. Three Upstox endpoints (index candles, instrument master, intraday) are public but not documented for this use, and intraday has no fallback if closed. Nothing detects breakage.
 
-**14. Dependency audit.**
+**14. Dependency audit. FIXED** (`npm audit` reports 0 as of 2026-12-24).
 `npm audit --omit=dev` reports four high findings: `@vercel/blob`, `@vercel/oidc`, `@vercel/cli-config` and `zod`. The Zod advisory is memory exhaustion on oversized collections; here it only affects a user importing a hostile file into their own browser. The Vercel packages run server-side only.
 
 ## Low findings

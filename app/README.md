@@ -1,11 +1,12 @@
 # Stock Analyzer (MVP)
 
-Local-first PWA for researching Indian equities and planning trades. Implements Milestones 1–3 of `../specs`.
+Local-first PWA for researching Indian equities and planning trades. It is being reworked into Advofin; the plan is [`../docs/spec-v2.md`](../docs/spec-v2.md).
 
 ```bash
 npm install
 npm run dev       # http://localhost:5173
 npm test          # indicators, rule engine, trade maths, providers, Breeze relay
+npm run lint      # oxlint
 npm run build     # type-check + production build (PWA, installable)
 npm run preview   # serve dist/ to test install and offline
 ```

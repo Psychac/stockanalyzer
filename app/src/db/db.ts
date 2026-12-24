@@ -1,11 +1,12 @@
 import Dexie, { type Table } from 'dexie'
-import { scannerSchema, type ScannerConfig, type ScanRun } from '../domain/scanner'
+import type { ScannerConfig, ScanRun } from '../domain/scanner'
 import type { Candle, DataSource } from '../domain/types'
 import type { FyersCredentials, FyersSession } from '../providers/fyers/types'
 import type { BreezeSession } from '../providers/breeze/session'
 import type { CandleCache } from '../providers/loader'
 import type { Exchange, History } from '../../api/_lib/data/history'
 import type { MarketCache } from '../market/client'
+import { BACKUP_APP, BACKUP_SCHEMA, parseBackup } from './backup'
 
 export type ShortlistStatus = 'watching' | 'researching' | 'ready' | 'rejected'
 export const STATUSES: { key: ShortlistStatus; label: string }[] = [
@@ -133,21 +134,20 @@ export const saveSettings = (s: Settings) => db.settings.put({ key: 'settings', 
 /** Export user data only. Credentials are never stored here, so nothing secret can leak. */
 export async function exportData() {
   return {
-    app: 'stock-analyzer', schema: 1, exportedAt: new Date().toISOString(),
+    app: BACKUP_APP, schema: BACKUP_SCHEMA, exportedAt: new Date().toISOString(),
     scanners: await db.scanners.toArray(),
     shortlist: await db.shortlist.toArray(),
     settings: await loadSettings(),
   }
 }
 
+/** All or nothing: a file that fails any check changes nothing on this device. */
 export async function importData(raw: unknown): Promise<{ scanners: number; shortlist: number }> {
-  const d = raw as { app?: string; scanners?: unknown[]; shortlist?: ShortlistItem[]; settings?: Settings }
-  if (d?.app !== 'stock-analyzer') throw new Error('Not a Stock Analyzer export')
-  const scanners = (d.scanners ?? []).map(s => scannerSchema.parse(s) as ScannerConfig)
+  const { scanners, shortlist, settings } = parseBackup(raw)
   await db.transaction('rw', db.scanners, db.shortlist, db.settings, async () => {
     await db.scanners.bulkPut(scanners)
-    await db.shortlist.bulkPut(d.shortlist ?? [])
-    if (d.settings) await saveSettings({ ...DEFAULT_SETTINGS, ...d.settings })
+    await db.shortlist.bulkPut(shortlist)
+    if (settings) await saveSettings({ ...DEFAULT_SETTINGS, ...settings })
   })
-  return { scanners: scanners.length, shortlist: d.shortlist?.length ?? 0 }
+  return { scanners: scanners.length, shortlist: shortlist.length }
 }

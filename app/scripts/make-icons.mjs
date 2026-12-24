@@ -29,7 +29,7 @@ function png(size) {
         const hw = size * 0.055
         if (Math.abs(x - bx * size) < hw && y > t * size && y < bt * size + size * 0.2) {
           const k = (x + y) / (2 * size)
-          r = 16 + k * 0; g = 185 - k * 20; b = 129 + k * 100
+          r = 16; g = 185 - k * 20; b = 129 + k * 100
         }
       }
       raw[i] = r; raw[i + 1] = g; raw[i + 2] = b; raw[i + 3] = 255

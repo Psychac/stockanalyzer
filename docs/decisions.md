@@ -1,0 +1,18 @@
+# Decisions
+
+Choices made while building Advofin, newest first. The plan itself is [spec-v2.md](spec-v2.md).
+
+| Date | Choice | Why | Alternatives |
+| --- | --- | --- | --- |
+| 2026-12-24 | Private database: Turso | Free tier has 5 GB, 10M row writes a month and 1-day restore | Supabase: 500 MB, no backups, pauses after a week idle |
+| 2026-12-24 | Password only in Phase 0; add a 6-digit code in Phase 4, before holdings are stored | Nothing sensitive is stored until then | Add the code now |
+| 2026-12-24 | Keep the current styling through Phase 0; settle the visual design before the navigation step | Structure first, so screens are reworked once | Redesign screens now |
+| 2026-12-24 | Lint with `oxlint` | `typescript-eslint` 8.77 supports TypeScript below 6.1; the repo uses 7.0 | ESLint with TypeScript downgraded |
+| 2026-12-24 | Lint rules `react/purity`, `react/refs` and `react/set-state-in-effect` are off | They flag four working patterns in chart and badge code (live clock, latest-value ref, load status), and the app does not use the React Compiler | Rewrite that code before its screens are reworked |
+| 2026-12-24 | `@vercel/blob` 3 | Clears four high advisories. Its release notes list only a Node 22 minimum as breaking | Stay on 2.x |
+| 2026-12-24 | Override `glob` to 14 inside `workbox-build` | Clears the build-time advisories; the fix npm offers is downgrading `vite-plugin-pwa` to 1.1. Remove once `workbox-build` updates | Downgrade the plugin |
+| 2026-12-24 | A backup import is all or nothing | A half-applied file is harder to notice than a refused one | Skip bad rows |
+| 2026-12-24 | The watchlist table has a `source` column | The app already shows which scanner a stock came from | Drop it |
+| 2026-12-24 | Cron time stays in `vercel.json`; config picks which jobs run | Vercel cron times are fixed at deploy. Review Vercel Schedules (beta) in Phase 1 | Adopt Schedules now |
+| 2026-12-24 | Jobs fall back to built-in config when the private database is unreachable, and flag the run | A database outage must not stop market data | Fail the job |
+| 2026-12-24 | Removed the old `specs`, `roadmap.md`, workbench spec, `system-design-v3.md` and `persistence-design.md` | Superseded by the plan. The archive probe results moved to its Phase 2 section. The last three remain on the `persistence-layer` branch | Keep them beside the plan |

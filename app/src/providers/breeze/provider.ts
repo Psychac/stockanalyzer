@@ -36,11 +36,11 @@ export class BreezeProvider implements MarketDataProvider {
       await this.fetchRange(PROBE, this.now() - 10 * DAY, this.now())
       this.status = { state: 'connected', since: this.now() }
     } catch (e) {
-      if (e instanceof ProviderError && e.kind === 'api') {
-        e = new ProviderError('Breeze rejected the request. The session has probably expired or the app key is wrong. Log in again.', 'auth', e.code)
-      }
-      this.status = { state: 'error', message: e instanceof Error ? e.message : String(e) }
-      throw e
+      const err = e instanceof ProviderError && e.kind === 'api'
+        ? new ProviderError('Breeze rejected the request. The session has probably expired or the app key is wrong. Log in again.', 'auth', e.code)
+        : e
+      this.status = { state: 'error', message: err instanceof Error ? err.message : String(err) }
+      throw err
     }
   }
 

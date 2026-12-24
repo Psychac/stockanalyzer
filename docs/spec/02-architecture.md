@@ -62,4 +62,4 @@ A plain static host has no relay and no backend data; the app says so rather tha
 
 ## 2.7 Testing
 
-Vitest suites cover indicators, the rule engine and trade maths (`domain.test.ts`), features (`features.test.ts`), timeframes, the market client, FYERS and Breeze providers, the Breeze relay, and the backend ingest, parsing, history and pulse code (`api/_lib/data/data.test.ts`). Live network behaviour of Breeze (index codes, tick layout) is covered by synthetic fixtures only. There are no end-to-end browser tests.
+Vitest suites cover indicators, the rule engine and trade maths (`domain.test.ts`), features (`features.test.ts`), timeframes, the market client, FYERS and Breeze providers, the Breeze relay, and the backend ingest, parsing, history and pulse code (`api/_lib/data/data.test.ts`). Live network behaviour of Breeze (index codes, tick layout) is covered by synthetic fixtures only. There are no end-to-end browser tests. GitHub Actions runs `oxlint`, the tests and the build on every push.

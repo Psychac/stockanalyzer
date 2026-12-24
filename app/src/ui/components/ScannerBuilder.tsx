@@ -4,12 +4,6 @@ import {
   type Group, type Node, type Operand, type Rule, type ScannerConfig,
 } from '../../domain/scanner'
 
-/* ── immutable tree helpers ── */
-const mapNode = (n: Node, id: string, fn: (n: Node) => Node | null): Node | null => {
-  if (n.id === id) return fn(n)
-  if (n.type === 'group') return { ...n, children: n.children.flatMap(c => { const r = mapNode(c, id, fn); return r ? [r] : [] }) }
-  return n
-}
 const GROUPS = ['Price & volume', 'Trend', 'Momentum', 'Volatility', 'Lookback', 'Relative'] as const
 
 function OperandEditor({ o, onChange, allowValue, tf }: { o: Operand; onChange: (o: Operand) => void; allowValue: boolean; tf: ScannerConfig['timeframe'] }) {
