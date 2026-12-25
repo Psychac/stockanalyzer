@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
 import { admissible, applyDay, emptyHistory, mergeHistories, prune, sliceOf, type DayRow, type History } from './history.js'
-import { parseBse, parseNse, type Parsed } from './parse.js'
 import { buildPulse } from './pulse.js'
 import { afterClose } from './refresh.js'
-import { buildSearchIndex, enrichHistory, enrichRow, INDUSTRY_LISTS, parseIndustryCsv, parseUpstoxNse, UPSTOX_NSE_MASTER, type Meta } from './meta.js'
+import { buildSearchIndex, enrichHistory, enrichRow, type Meta } from './meta.js'
 import { emptyManifest, type FileRef, type Manifest, type Store } from './store.js'
+import { registry } from '../registry.js'
+import type { CompanySource, IndexBars, IndexSource, Net, PriceSource, Source } from '../source.js'
+import entries from '../sources/index.js'
 
 /**
  * Daily ingest. One routine serves both the nightly cron (one new day) and the first-time backfill (about a year of days):
@@ -21,13 +23,13 @@ import { emptyManifest, type FileRef, type Manifest, type Store } from './store.
  */
 export const DATA_VERSION = 2
 
-export interface Fetched { status: number; text: string }
-export interface Deps {
+export const SOURCES = registry<Source>('source', entries)
+const PRICES = SOURCES.list.filter((s): s is PriceSource => s.kind === 'prices')
+const INDEX_BARS = SOURCES.list.filter((s): s is IndexSource => s.kind === 'indices')
+const COMPANIES = SOURCES.list.filter((s): s is CompanySource => s.kind === 'companies')
+
+export interface Deps extends Net {
   store: Store
-  fetchText: (url: string) => Promise<Fetched>
-  fetchJson: (url: string) => Promise<{ status: number; json: unknown }>
-  /** A gzipped JSON file served as plain bytes. */
-  fetchGzJson: (url: string) => Promise<{ status: number; json: unknown }>
   now: () => number
 }
 
@@ -72,36 +74,19 @@ const IST = 5.5 * 3600_000
 export const istDay = (ms: number) => new Date(ms + IST).toISOString().slice(0, 10)
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 const isWeekend = (d: string) => { const w = new Date(`${d}T00:00:00Z`).getUTCDay(); return w === 0 || w === 6 }
-const ddmmyyyy = (d: string) => `${d.slice(8, 10)}${d.slice(5, 7)}${d.slice(0, 4)}`
 
-export const nseUrl = (d: string) => `https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_${ddmmyyyy(d)}.csv`
-export const bseUrl = (d: string) => `https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_${d.replaceAll('-', '')}_F_0000.CSV`
-
-export const INDICES = [
-  { id: 'NSE:NIFTY50', name: 'Nifty 50', key: 'NSE_INDEX|Nifty 50' },
-  { id: 'NSE:NIFTYBANK', name: 'Bank Nifty', key: 'NSE_INDEX|Nifty Bank' },
-  { id: 'NSE:NIFTYIT', name: 'Nifty IT', key: 'NSE_INDEX|Nifty IT' },
-  { id: 'NSE:NIFTYFIN', name: 'Fin Services', key: 'NSE_INDEX|Nifty Fin Service' },
-  { id: 'NSE:NIFTYMID', name: 'Midcap Select', key: 'NSE_INDEX|NIFTY MID SELECT' },
-  { id: 'NSE:NIFTY500', name: 'Nifty 500', key: 'NSE_INDEX|Nifty 500' },
-  { id: 'NSE:INDIAVIX', name: 'India VIX', key: 'NSE_INDEX|India VIX' },
-  { id: 'BSE:SENSEX', name: 'Sensex', key: 'BSE_INDEX|SENSEX' },
-  { id: 'BSE:BSE500', name: 'BSE 500', key: 'BSE_INDEX|BSE500' },
-  { id: 'BSE:BANKEX', name: 'Bankex', key: 'BSE_INDEX|BANKEX' },
-] as const
-
-export interface IndexFile { date: string; items: { id: string; name: string; bars: [string, number, number, number, number][] }[] }
+export interface IndexFile { date: string; items: IndexBars[] }
 
 type Outcome = { kind: 'rows'; rows: DayRow[] } | { kind: 'missing' } | { kind: 'error'; why: string }
 
-async function fetchDay(deps: Deps, url: string, parse: (t: string) => Parsed | null, date: string): Promise<Outcome> {
-  let r: Fetched
-  try { r = await deps.fetchText(url) } catch (e) { return { kind: 'error', why: e instanceof Error ? e.message : String(e) } }
+async function fetchDay(deps: Deps, source: PriceSource, date: string): Promise<Outcome> {
+  let r: Awaited<ReturnType<PriceSource['fetch']>>
+  try { r = await source.fetch(deps, date) } catch (e) { return { kind: 'error', why: e instanceof Error ? e.message : String(e) } }
   if (r.status === 404) return { kind: 'missing' }
-  if (r.status !== 200) return { kind: 'error', why: `HTTP ${r.status} for ${url}` }
-  const p = parse(r.text)
+  if (r.status !== 200) return { kind: 'error', why: `${source.label}: HTTP ${r.status}` }
+  const p = source.parse(r)
   // BSE answers a date with no file (a holiday or weekend) with a 200 and an HTML page rather than a 404.
-  if (!p) return /^\s*</.test(r.text) ? { kind: 'missing' } : { kind: 'error', why: `unexpected columns in ${url}` }
+  if (!p) return /^\s*</.test(r.text) ? { kind: 'missing' } : { kind: 'error', why: `${source.label}: unexpected columns` }
   // A file for another date (a redirect, or an exchange serving a stale file) must never be filed under this date.
   if (p.date !== date) return { kind: 'missing' }
   return { kind: 'rows', rows: p.rows }
@@ -130,19 +115,13 @@ async function load(store: Store, m: Manifest): Promise<History> {
 }
 
 async function fetchMeta(deps: Deps, date: string): Promise<Meta> {
-  const nseRes = await deps.fetchGzJson(UPSTOX_NSE_MASTER)
-  if (nseRes.status !== 200) throw new Error(`Upstox instrument master: HTTP ${nseRes.status}`)
-  const nse = parseUpstoxNse(nseRes.json)
-  if (!Object.keys(nse).length) throw new Error('Upstox instrument master had no NSE equities')
-  const sector: Meta['sector'] = {}
-  for (const url of INDUSTRY_LISTS) {
-    try {
-      const r = await deps.fetchText(url)
-      const parsed = r.status === 200 ? parseIndustryCsv(r.text) : null
-      if (parsed) Object.assign(sector, parsed)
-    } catch { /* industries are optional */ }
+  const meta: Meta = { date, nse: {}, sector: {} }
+  for (const source of COMPANIES) {
+    const { nse, sector } = source.parse(await source.fetch(deps, date))
+    Object.assign(meta.nse, nse)
+    Object.assign(meta.sector, sector)
   }
-  return { date, nse, sector }
+  return meta
 }
 
 const lastDay = (i: IndexFile['items'][number] | undefined) => i?.bars[i.bars.length - 1]?.[0] ?? ''
@@ -153,26 +132,22 @@ const lastDay = (i: IndexFile['items'][number] | undefined) => i?.bars[i.bars.le
  * nothing changed.
  */
 async function refreshIndices(deps: Deps, target: string, stocksDate: string, previous: Manifest) {
-  const from = addDays(target, -400)
   const old = previous.indices ? await deps.store.getJson<IndexFile>(previous.indices.file) : null
-  const items: IndexFile['items'] = []
+  const items: IndexBars[] = []
   const issues: string[] = []
   let loaded = 0
-  for (const ix of INDICES) {
-    const kept = old?.items.find(i => i.id === ix.id)
-    let item = kept
-    try {
-      const r = await deps.fetchJson(`https://api.upstox.com/v3/historical-candle/${encodeURIComponent(ix.key)}/days/1/${target}/${from}`)
-      const candles = ((r.json as { data?: { candles?: unknown[][] } })?.data?.candles ?? []) as [string, number, number, number, number][]
-      if (r.status !== 200 || !candles.length) throw new Error(r.status !== 200 ? `HTTP ${r.status}` : 'no bars returned')
-      const fresh = { id: ix.id, name: ix.name, bars: candles.map(c => [String(c[0]).slice(0, 10), c[1], c[2], c[3], c[4]] as [string, number, number, number, number]).reverse() }
-      loaded++
-      if (lastDay(fresh) >= lastDay(kept)) item = fresh
-      if (lastDay(item) < stocksDate) issues.push(`${ix.name}: ends ${lastDay(item)}`)
-    } catch (e) {
-      issues.push(`${ix.name}: ${e instanceof Error ? e.message : String(e)}`)
+  for (const source of INDEX_BARS) {
+    for (const got of source.parse(await source.fetch(deps, target))) {
+      const kept = old?.items.find(i => i.id === got.id)
+      let item = kept
+      if ('problem' in got) issues.push(`${got.name}: ${got.problem}`)
+      else {
+        loaded++
+        if (lastDay(got) >= lastDay(kept)) item = got
+        if (lastDay(item) < stocksDate) issues.push(`${got.name}: ends ${lastDay(item)}`)
+      }
+      if (item) items.push(item)
     }
-    if (item) items.push(item)
   }
   if (!loaded) return { issues, file: null }
   const date = items.map(lastDay).sort()[0]
@@ -227,10 +202,11 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   for (; d <= today; d = addDays(d, 1)) {
     if (isWeekend(d)) continue
     if (deps.now() - t0 > budget || newDays.length >= (opts.maxDays ?? 400)) { res.stopped = 'time budget reached; run again to continue'; break }
-    const [nse, bse] = await Promise.all([fetchDay(deps, nseUrl(d), parseNse, d), fetchDay(deps, bseUrl(d), parseBse, d)])
-    const err = nse.kind === 'error' ? nse : bse.kind === 'error' ? bse : null
-    if (err && err.kind === 'error') { res.stopped = `${d}: ${err.why}`; break }
-    const rows = [...(nse.kind === 'rows' ? nse.rows : []), ...(bse.kind === 'rows' ? bse.rows : [])].map(r => enrichRow(r, meta))
+    const files = await Promise.all(PRICES.map(async source => ({ exchange: source.exchange, day: await fetchDay(deps, source, d) })))
+    const err = files.map(f => f.day).find(o => o.kind === 'error')
+    if (err) { res.stopped = `${d}: ${err.why}`; break }
+    const rows = files.flatMap(f => (f.day.kind === 'rows' ? f.day.rows : [])).map(r => enrichRow(r, meta))
+    const missing = files.filter(f => f.day.kind !== 'rows').map(f => f.exchange)
     const recent = d >= addDays(today, -1)
     if (!rows.length) {
       // Both missing: a holiday if it is past, or simply not published yet if it is today.
@@ -238,10 +214,10 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
       res.skipped.push(d)
       continue
     }
-    if ((nse.kind !== 'rows' || bse.kind !== 'rows') && recent) { res.stopped = `${d}: only one exchange has published so far`; break }
+    if (missing.length && recent) { res.stopped = `${d}: only one exchange has published so far`; break }
     // An older day with only one file is either a one-exchange holiday (rare, real) or a bad download. Blocking on it would stall
     // every later day, so it is applied but reported, never silent.
-    if (nse.kind !== 'rows' || bse.kind !== 'rows') (res.oneSided ??= []).push({ date: d, missing: nse.kind !== 'rows' ? 'NSE' : 'BSE' })
+    for (const ex of missing) (res.oneSided ??= []).push({ date: d, missing: ex })
     const kept = admissible(h, rows)
     applyDay(h, d, kept)
     newDays.push({ date: d, rows: kept })

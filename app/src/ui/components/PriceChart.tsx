@@ -6,33 +6,27 @@ import {
 import type { CandleSet, Series } from '../../domain/types'
 import { istDate } from '../../domain/time'
 import { IST_SHIFT_S, isIntraday } from '../../domain/timeframes'
-import { makeContext, series, type EvalContext } from '../../domain/scanner'
+import { STUDIES } from '../../domain/fields'
+import type { Plot, PlotColor } from '../../domain/indicator'
+import { makeContext, series } from '../../domain/scanner'
 import type { TradePlan } from '../../domain/trade'
 
-export interface ChartOptions {
-  sma20: boolean
-  sma50: boolean
-  sma200: boolean
-  ema20: boolean
-  volume: boolean
-  rsi: boolean
-  macd: boolean
-}
+/** Which studies are switched on, by study id. */
+export type ChartOptions = Record<string, boolean>
+/** What the chart will draw for this instrument. An index has no volume, so nothing can go in the volume strip. */
+export const studiesFor = (isIndex: boolean) => STUDIES.list.filter(s => !isIndex || s.pane !== 'volume')
+export const chartHeight = (options: ChartOptions) => 420 + STUDIES.list.filter(s => s.pane === 'own' && options[s.id]).length * 130
 
-const C = {
-  up: '#2dd48a', down: '#ff5c7a', text: '#8593ae', grid: 'rgba(32,44,68,0.45)', line: '#202c44',
-  sma20: '#f5b84a', sma50: '#4cc2ff', sma200: '#b38cff', ema20: '#ff9f6b',
-}
+const C = { up: '#2dd48a', down: '#ff5c7a', text: '#8593ae', grid: 'rgba(32,44,68,0.45)', line: '#202c44' }
+const PLOT_COLOR: Record<PlotColor, string> = { amber: '#f5b84a', sky: '#4cc2ff', violet: '#b38cff', orange: '#ff9f6b' }
 
-interface Line { api: ISeriesApi<'Line'>; get: (ctx: EvalContext) => Series }
+interface Drawn { api: ISeriesApi<'Line'> | ISeriesApi<'Histogram'>; plot: Plot }
 interface Built {
   chart: IChartApi
   id: string
   count: number
   candles: ISeriesApi<'Candlestick'>
-  vol: ISeriesApi<'Histogram'> | null
-  hist: ISeriesApi<'Histogram'> | null
-  lines: Line[]
+  plots: Drawn[]
 }
 
 /** Daily and longer bars are placed by date. Intraday bars need real timestamps, shifted so the axis reads in Indian time. */
@@ -40,9 +34,26 @@ const time = (set: CandleSet, i: number): Time =>
   isIntraday(set.timeframe) ? ((Math.floor(set.candles[i].t / 1000) + IST_SHIFT_S) as UTCTimestamp) : (istDate(set.candles[i].t) as Time)
 /** Identifies what the chart is drawing; a change means a rebuild rather than a live update. */
 const keyOf = (set: CandleSet) => `${set.instrument.id}|${set.timeframe}`
-const lineData = (set: CandleSet, s: Series) => set.candles.flatMap((_, i) => (s[i] === null ? [] : [{ time: time(set, i), value: s[i] as number }]))
-const histColor = (v: number) => (v >= 0 ? 'rgba(45,212,138,0.7)' : 'rgba(255,92,122,0.7)')
-const volPoint = (set: CandleSet, i: number) => ({ time: time(set, i), value: set.candles[i].v, color: set.candles[i].c >= set.candles[i].o ? 'rgba(45,212,138,0.35)' : 'rgba(255,92,122,0.35)' })
+const candle = (set: CandleSet, i: number) => { const c = set.candles[i]; return { time: time(set, i), open: c.o, high: c.h, low: c.l, close: c.c } }
+/** One plotted value, or null where the indicator has none yet (warm-up). */
+function point(set: CandleSet, plot: Plot, values: Series, i: number) {
+  const value = values[i]
+  if (value === null || value === undefined) return null
+  if (plot.type === 'line') return { time: time(set, i), value }
+  const c = set.candles[i]
+  const color = plot.colorBy === 'candle'
+    ? (c.c >= c.o ? 'rgba(45,212,138,0.35)' : 'rgba(255,92,122,0.35)')
+    : (value >= 0 ? 'rgba(45,212,138,0.7)' : 'rgba(255,92,122,0.7)')
+  return { time: time(set, i), value, color }
+}
+function fill(b: Built, set: CandleSet) {
+  const ctx = makeContext(set, null)
+  b.candles.setData(set.candles.map((_, i) => candle(set, i)))
+  for (const { api, plot } of b.plots) {
+    const values = series(ctx, plot.field, plot.params)
+    api.setData(set.candles.flatMap((_, i) => point(set, plot, values, i) ?? []))
+  }
+}
 
 /** Chart is built once per stock/option change. Live prices then touch only the latest bar, so it never flickers or loses zoom. */
 export function PriceChart({ set, options, plan, height }: { set: CandleSet; options: ChartOptions; plan: TradePlan | null; height: number }) {
@@ -64,34 +75,23 @@ export function PriceChart({ set, options, plan, height }: { set: CandleSet; opt
       timeScale: { borderColor: C.line, timeVisible: isIntraday(data.timeframe), secondsVisible: false, rightOffset: 6 },
       localization: { locale: 'en-IN' },
     })
-    const ctx = makeContext(data, null)
     const candles = chart.addSeries(CandlestickSeries, { upColor: C.up, downColor: C.down, borderUpColor: C.up, borderDownColor: C.down, wickUpColor: C.up, wickDownColor: C.down })
-    const b: Built = { chart, id: keyOf(data), count: data.candles.length, candles, vol: null, hist: null, lines: [] }
+    const b: Built = { chart, id: keyOf(data), count: data.candles.length, candles, plots: [] }
 
-    const overlay = (on: boolean, get: Line['get'], color: string, title: string) => {
-      if (!on) return
-      b.lines.push({ api: chart.addSeries(LineSeries, { color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, title }), get })
-    }
-    overlay(options.sma20, c => series(c, 'sma', { period: 20 }), C.sma20, 'SMA20')
-    overlay(options.sma50, c => series(c, 'sma', { period: 50 }), C.sma50, 'SMA50')
-    overlay(options.sma200, c => series(c, 'sma', { period: 200 }), C.sma200, 'SMA200')
-    overlay(options.ema20, c => series(c, 'ema', { period: 20 }), C.ema20, 'EMA20')
-
-    if (options.volume) {
-      b.vol = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol', priceLineVisible: false, lastValueVisible: false })
-      b.vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } })
-    }
-    let pane = 1
-    if (options.rsi) {
-      const r = chart.addSeries(LineSeries, { color: C.sma50, lineWidth: 2, priceLineVisible: false, title: 'RSI14' }, pane)
-      for (const level of [30, 70]) r.createPriceLine({ price: level, color: C.text, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false, title: '' })
-      b.lines.push({ api: r, get: c => series(c, 'rsi', { period: 14 }) })
-      pane++
-    }
-    if (options.macd) {
-      b.hist = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false, title: 'MACD' }, pane)
-      b.lines.push({ api: chart.addSeries(LineSeries, { color: C.sma50, lineWidth: 1, priceLineVisible: false, lastValueVisible: false }, pane), get: c => series(c, 'macd') })
-      b.lines.push({ api: chart.addSeries(LineSeries, { color: C.sma20, lineWidth: 1, priceLineVisible: false, lastValueVisible: false }, pane), get: c => series(c, 'macdSignal') })
+    let panes = 0
+    for (const study of studiesFor(data.instrument.kind === 'index')) {
+      if (!options[study.id]) continue
+      const own = study.pane === 'own'
+      const pane = own ? ++panes : 0
+      const apis = study.plots.map(plot => {
+        const api = plot.type === 'line'
+          ? chart.addSeries(LineSeries, { color: PLOT_COLOR[plot.color], lineWidth: plot.width ?? 2, priceLineVisible: false, lastValueVisible: !!plot.valueLabel, crosshairMarkerVisible: own, title: plot.title ?? '' }, pane)
+          : chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false, title: plot.title ?? '', ...(study.pane === 'volume' ? { priceFormat: { type: 'volume' as const }, priceScaleId: 'vol' } : {}) }, pane)
+        b.plots.push({ api, plot })
+        return api
+      })
+      if (study.pane === 'volume') apis[0].priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } })
+      for (const level of study.levels ?? []) apis[0].createPriceLine({ price: level, color: C.text, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false, title: '' })
     }
     try {
       const panes = chart.panes()
@@ -99,11 +99,7 @@ export function PriceChart({ set, options, plan, height }: { set: CandleSet; opt
       for (let i = 1; i < panes.length; i++) panes[i].setStretchFactor(1)
     } catch { /* pane sizing is cosmetic */ }
 
-    candles.setData(data.candles.map((c, i) => ({ time: time(data, i), open: c.o, high: c.h, low: c.l, close: c.c })))
-    b.vol?.setData(data.candles.map((_, i) => volPoint(data, i)))
-    const hist = b.hist ? series(ctx, 'macdHist') : null
-    if (b.hist && hist) b.hist.setData(data.candles.flatMap((_, i) => (hist[i] === null ? [] : [{ time: time(data, i), value: hist[i] as number, color: histColor(hist[i] as number) }])))
-    for (const l of b.lines) l.api.setData(lineData(data, l.get(ctx)))
+    fill(b, data)
 
     const n = data.candles.length
     chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 130), to: n + 6 })
@@ -116,27 +112,17 @@ export function PriceChart({ set, options, plan, height }: { set: CandleSet; opt
     const b = built.current
     if (!b || b.id !== keyOf(set)) return
     const n = set.candles.length
-    const last = set.candles[n - 1]
-    const ctx = makeContext(set, null)
     if (n < b.count || n > b.count + 1) {
       // History was replaced (a refresh after a gap), not just extended by a tick: refill everything once.
-      b.candles.setData(set.candles.map((c, i) => ({ time: time(set, i), open: c.o, high: c.h, low: c.l, close: c.c })))
-      b.vol?.setData(set.candles.map((_, i) => volPoint(set, i)))
-      const h = b.hist ? series(ctx, 'macdHist') : null
-      if (b.hist && h) b.hist.setData(set.candles.flatMap((_, i) => (h[i] === null ? [] : [{ time: time(set, i), value: h[i] as number, color: histColor(h[i] as number) }])))
-      for (const l of b.lines) l.api.setData(lineData(set, l.get(ctx)))
+      fill(b, set)
       b.count = n
       return
     }
-    b.candles.update({ time: time(set, n - 1), open: last.o, high: last.h, low: last.l, close: last.c })
-    b.vol?.update(volPoint(set, n - 1))
-    if (b.hist) {
-      const v = series(ctx, 'macdHist')[n - 1]
-      if (v !== null && v !== undefined) b.hist.update({ time: time(set, n - 1), value: v, color: histColor(v) })
-    }
-    for (const l of b.lines) {
-      const v = l.get(ctx)[n - 1]
-      if (v !== null && v !== undefined) l.api.update({ time: time(set, n - 1), value: v })
+    const ctx = makeContext(set, null)
+    b.candles.update(candle(set, n - 1))
+    for (const { api, plot } of b.plots) {
+      const p = point(set, plot, series(ctx, plot.field, plot.params), n - 1)
+      if (p) api.update(p)
     }
     b.count = n
   }, [set])

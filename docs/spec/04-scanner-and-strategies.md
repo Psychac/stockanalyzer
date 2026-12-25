@@ -1,6 +1,6 @@
 # 4. Scanner and strategies
 
-Source: `src/domain/scanner.ts`, `presets.ts`, `trade.ts`, `indicators.ts`. All deterministic and independent of React and providers.
+Source: `src/domain/scanner.ts`, `trade.ts`, and the registry folders `indicators/` (fields and chart studies) and `scanners/` (presets). All deterministic and independent of React and providers.
 
 ## 4.1 Scanner config
 

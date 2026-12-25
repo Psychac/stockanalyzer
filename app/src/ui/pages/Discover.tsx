@@ -1,3 +1,4 @@
+import { isSynthetic } from '../../providers/registry'
 import { useMemo, useRef, useState } from 'react'
 import { useLive } from '../../stores/live'
 import { useMarket } from '../../stores/market'
@@ -235,7 +236,7 @@ export function Discover() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/60 px-4 py-3">
                 <div>
                   <div className="font-semibold">{matches.length} match{matches.length === 1 ? '' : 'es'} <span className="font-normal text-mute">of {lastRun.universeSize}{lastRun.universe ? ` · ${lastRun.universe}` : ''}</span></div>
-                  <div className="text-[11px] text-mute">Ran {dateTime(lastRun.ranAt)} · config v{lastRun.scannerVersion} · {lastRun.source === 'demo' ? 'demo data' : lastRun.source === 'market' ? 'end-of-day data' : 'live data'}{stale && <span className="ml-1 text-warn">· scanner changed since this run, re-run</span>}</div>
+                  <div className="text-[11px] text-mute">Ran {dateTime(lastRun.ranAt)} · config v{lastRun.scannerVersion} · {isSynthetic(lastRun.source) ? 'demo data' : lastRun.source === 'market' ? 'end-of-day data' : 'live data'}{stale && <span className="ml-1 text-warn">· scanner changed since this run, re-run</span>}</div>
                 </div>
                 {!lastRun.matchesOnly && <label className="flex cursor-pointer items-center gap-2 text-xs text-mute"><input type="checkbox" className="accent-[var(--color-accent)]" checked={showAll} onChange={e => setShowAll(e.target.checked)} />Show non-matches</label>}
               </div>

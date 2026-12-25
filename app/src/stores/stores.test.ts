@@ -21,7 +21,7 @@ vi.mock('../db/db', () => {
     db: { shortlist: table(), scanners: table(), scanRuns: table() },
     cacheFor: () => ({ get: nothing, put: nothing }), marketCache: { get: nothing, put: nothing },
     DEFAULT_SETTINGS: {}, saveSettings: nothing, loadSettings: async () => ({}), loadMarketMeta: async () => ({}), clearMarketCache: nothing,
-    saveDataSource: nothing, saveBreeze: nothing, saveCredentials: nothing, clearSession: nothing, loadCredentials: async () => null, loadBreeze: async () => null, loadDataSource: async () => 'market',
+    saveDataSource: nothing, saveLogin: nothing, clearSession: nothing, loadLogin: async () => null, loadDataSource: async () => 'market',
   }
 })
 vi.mock('../providers/fyers/provider', () => ({ FyersProvider: class { constructor() { return h.provider as object } } }))
@@ -33,7 +33,7 @@ vi.mock('../market/client', async original => ({
 }))
 
 import { setSource, star, unstar } from './app'
-import { dropSession, patchFyers, useConnection } from './connection'
+import { dropSession, loginOf, patchLogin, useConnection } from './connection'
 import { benchmarkFor, loadMarket, resetLive, useLive } from './live'
 import { clearMarketData, historyOf, loadMarketData, useMarket } from './market'
 import { runWatchlistScan, useScanners } from './scanners'
@@ -47,7 +47,7 @@ const BARS = [bar('2026-12-21', 100), bar('2026-12-22', 101)]
 const setOf = (instrument: Instrument, source: DataSource, candles = BARS): CandleSet => ({ instrument, timeframe: '1D', candles, source, asOf: candles[candles.length - 1].t })
 const quote = (id: string, ltp: number): Quote => ({ instrumentId: id, ltp, prevClose: 101, at: NOW, source: 'fyers' })
 const watch = (...ids: string[]) => useWatchlist.setState({ shortlist: ids.map(instrumentId => ({ instrumentId, status: 'watching', note: '', addedAt: 1, source: 't' })) })
-const session = () => ({ appId: 'A', accessToken: 'T', expiresAt: NOW + 3_600_000 }) as NonNullable<ReturnType<typeof useConnection.getState>['fyers']['session']>
+const session = () => ({ appId: 'A', accessToken: 'T', expiresAt: NOW + 3_600_000 })
 const fakeProvider = (over: Partial<MarketDataProvider> = {}): MarketDataProvider => ({
   id: 'fyers', label: 'FYERS', isLive: true, connect: async () => undefined, disconnect: async () => undefined, getConnectionStatus: () => ({ state: 'connected', since: 0 }),
   getHistoricalCandles: async i => setOf(i, 'fyers'), getQuotes: async () => [], ...over,
@@ -57,7 +57,7 @@ const sources = () => new Set([...useLive.getState().sets.values()].map(s => s.s
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW })
-  patchFyers({ session: session() })
+  patchLogin('fyers', { session: session() })
   useConnection.setState({ source: 'market' })
   watch('NSE:TCS')
   resetLive()
@@ -123,7 +123,7 @@ describe('switching the data source', () => {
     connect.reject(new ProviderError('expired', 'auth'))
     await first
     expect(useLive.getState().feed).toMatchObject({ mode: 'demo', message: null })
-    expect(useConnection.getState().fyers.session).toBeNull()
+    expect(loginOf('fyers').session).toBeNull()
   })
 })
 
@@ -174,11 +174,11 @@ it('refreshing the same source keeps the current prices until new ones arrive', 
 })
 
 it('a rejected session does not remove the one that replaced it', async () => {
-  const old = useConnection.getState().fyers.session
+  const old = loginOf('fyers').session
   const fresh = session()
-  patchFyers({ session: fresh })
+  patchLogin('fyers', { session: fresh })
   await dropSession(old)
-  expect(useConnection.getState().fyers.session).toBe(fresh)
+  expect(loginOf('fyers').session).toBe(fresh)
 })
 
 it('never measures demo prices against a real index, or the reverse', async () => {

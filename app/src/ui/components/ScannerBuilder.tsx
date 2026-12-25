@@ -1,23 +1,23 @@
 import { useMemo, useState } from 'react'
 import {
-  FIELDS, FIELD_MAP, OPERATORS, fieldOperand, newGroup, newRule, valueOperand, validateTree,
+  OPERATORS, fieldOperand, newGroup, newRule, valueOperand, validateTree,
   type Group, type Node, type Operand, type Rule, type ScannerConfig,
 } from '../../domain/scanner'
-
-const GROUPS = ['Price & volume', 'Trend', 'Momentum', 'Volatility', 'Lookback', 'Relative'] as const
+import { FIELDS } from '../../domain/fields'
+import { FIELD_GROUPS } from '../../domain/indicator'
 
 function OperandEditor({ o, onChange, allowValue, tf }: { o: Operand; onChange: (o: Operand) => void; allowValue: boolean; tf: ScannerConfig['timeframe'] }) {
-  const def = o.kind === 'field' ? FIELD_MAP[o.field] : null
+  const def = o.kind === 'field' ? FIELDS.get(o.field) : null
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       <select
         className="field !py-1.5 text-xs sm:!w-auto sm:max-w-[190px] sm:!py-1"
         value={o.kind === 'value' ? '__value__' : o.field}
-        onChange={e => onChange(e.target.value === '__value__' ? valueOperand(0) : fieldOperand(e.target.value, Object.fromEntries(FIELD_MAP[e.target.value].params.map(p => [p.name, p.default]))))}
+        onChange={e => onChange(e.target.value === '__value__' ? valueOperand(0) : fieldOperand(e.target.value, Object.fromEntries((FIELDS.get(e.target.value)?.params ?? []).map(p => [p.name, p.default]))))}
       >
-        {GROUPS.map(g => (
+        {FIELD_GROUPS.map(g => (
           <optgroup key={g} label={g}>
-            {FIELDS.filter(f => f.group === g && (!f.intradayOnly || tf !== '1D')).map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
+            {FIELDS.list.filter(f => f.group === g && (!f.intradayOnly || tf !== '1D')).map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
           </optgroup>
         ))}
         {allowValue && <option value="__value__">Number…</option>}

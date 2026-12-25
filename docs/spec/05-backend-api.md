@@ -19,7 +19,7 @@ Vercel serverless functions under `app/api/`. The backend holds **public market 
 
 ## 5.2 Ingest behaviour
 
-Source files (public, per session): NSE `sec_bhavdata_full_DDMMYYYY.csv` and BSE `BhavCopy_BSE_CM_0_0_0_YYYYMMDD_F_0000.CSV`. Index levels from Upstox daily candles; NSE metadata from Upstox's instrument master; industries from the Nifty Total Market list.
+Source files (public, per session): NSE `sec_bhavdata_full_DDMMYYYY.csv` and BSE `BhavCopy_BSE_CM_0_0_0_YYYYMMDD_F_0000.CSV`. Index levels from Upstox daily candles; NSE metadata from Upstox's instrument master; industries from the Nifty Total Market list. Each is a module in `api/_lib/sources`.
 
 1. Read the manifest. If its `dataVersion` is older than `DATA_VERSION` (currently **2**), rebuild automatically.
 2. Advance day by day from the last stored date to the latest session, within the time budget. An interrupted run resumes. About 1.4 s per trading day, so a one-year backfill takes about 6 minutes.

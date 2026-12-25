@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useConnection } from '../../stores/connection'
+import { useCurrentEntry } from '../../stores/connection'
 import { useLive } from '../../stores/live'
 import { useMarket } from '../../stores/market'
 import { go } from '../../stores/nav'
@@ -17,7 +17,6 @@ import { staleNote } from '../../market/freshness'
 
 export function Dashboard() {
   const status = useLive(s => s.marketStatus)
-  const source = useConnection(s => s.source)
   const sets = useLive(s => s.sets)
   const benchmark = useLive(s => s.benchmark)
   const shortlist = useWatchlist(s => s.shortlist)
@@ -27,7 +26,7 @@ export function Dashboard() {
   const indexLevels = useLive(s => s.indexLevels)
   const indexSpark = useMarket(s => s.indexSpark)
   const [moversEx, setMoversEx] = useState<'NSE' | 'BSE'>('NSE')
-  const demo = source === 'demo'
+  const demo = !!useCurrentEntry()?.synthetic
 
   // The watchlist: stocks you starred. Their prices come from the live source when one is connected, else the end-of-day files.
   const watch = useMemo(() => {

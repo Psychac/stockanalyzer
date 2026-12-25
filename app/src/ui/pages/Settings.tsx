@@ -1,15 +1,14 @@
-import { useEffect, useState, useRef } from 'react'
+import { Suspense, lazy, useEffect, useState, useRef } from 'react'
 import { exportData, importData, db } from '../../db/db'
-import { disconnectFyers, reloadUserData, removeMarketData, setSource } from '../../stores/app'
-import { connectFyers, useConnection } from '../../stores/connection'
-import { loadMarket, useLive } from '../../stores/live'
+import { reloadUserData, removeMarketData, setSource } from '../../stores/app'
+import { useConnection } from '../../stores/connection'
+import { useLive } from '../../stores/live'
 import { loadMarketData, useMarket } from '../../stores/market'
 import { useProblems } from '../../stores/problems'
 import { setSettings, useSettings } from '../../stores/settings'
-import { Disclaimer, PageHeader } from '../components/bits'
-import { redirectUri } from '../../providers/fyers/auth'
+import { Disclaimer, PageHeader, Skeleton } from '../components/bits'
+import { PROVIDERS } from '../../providers/registry'
 import { dateTime } from '../format'
-import { BreezePanel } from '../components/BreezePanel'
 import { useAuth } from '../../market/auth'
 import { SignIn, SignOutButton } from '../components/SignIn'
 import { IngestLimited, adoptServerCooldown, cooldownLeft, markIngestSuccess, runIngest, type IngestMode, waitText } from '../../market/admin'
@@ -95,87 +94,38 @@ export function SettingsPage() {
   )
 }
 
+const SOURCES = [{ id: 'market', label: 'End-of-day' }, ...PROVIDERS.list]
+/** Each provider's own login form, loaded the first time it is shown. */
+const PANELS = PROVIDERS.list.flatMap(p => (p.panel ? [{ id: p.id, Panel: lazy(p.panel) }] : []))
+
 function MarketDataCard() {
-  const { source, fyers } = useConnection()
-  const feed = useLive(s => s.feed)
+  const source = useConnection(s => s.source)
   const loading = useLive(s => s.marketStatus === 'loading')
-  const [appId, setAppId] = useState(fyers.appId)
-  const [secret, setSecret] = useState('')
-  const [remember, setRemember] = useState(fyers.hasSecret)
-  const [copied, setCopied] = useState(false)
-  const redirect = redirectUri()
-  const session = fyers.session
-  const canConnect = appId.trim().length > 0 && (secret.trim().length > 0)
+  const entry = PROVIDERS.get(source)
 
   return (
     <section className="card space-y-4 p-5 lg:col-span-2">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="font-semibold">Price source</h2><p className="text-xs text-mute">Where prices for your watchlist come from. End-of-day uses the shared market data and needs no account. FYERS and Breeze add live NSE prices for the stocks you star. Remembered on this device.</p></div>
-        <div className="flex rounded-xl bg-bg/60 p-1 text-sm">
-          {([['market', 'End-of-day'], ['fyers', 'FYERS'], ['breeze', 'ICICI Breeze'], ['demo', 'Demo']] as const).map(([k, label]) => (
-            <button key={k} disabled={loading} onClick={() => source !== k && void setSource(k)} className={`rounded-lg px-3 py-1.5 transition disabled:opacity-50 ${source === k ? 'bg-panel2 text-ink' : 'text-mute hover:text-ink'}`}>{label}</button>
+        <div><h2 className="font-semibold">Price source</h2><p className="text-xs text-mute">Where prices for your watchlist come from. End-of-day uses the shared market data and needs no account. A broker adds live NSE prices for the stocks you star. Remembered on this device.</p></div>
+        <div className="flex flex-wrap rounded-xl bg-bg/60 p-1 text-sm">
+          {SOURCES.map(({ id, label }) => (
+            <button key={id} disabled={loading} onClick={() => source !== id && void setSource(id)} className={`rounded-lg px-3 py-1.5 transition disabled:opacity-50 ${source === id ? 'bg-panel2 text-ink' : 'text-mute hover:text-ink'}`}>{label}</button>
           ))}
         </div>
       </div>
 
       {source === 'market' && (
         <div className="rounded-xl border border-accent/30 bg-accent/5 p-3 text-xs text-mute">
-          <span className="font-medium text-accent">End-of-day data, no broker needed.</span> Prices come from the daily NSE and BSE files published by your shared backend, so every listed stock is available and nothing is pre-selected. Prices update once a day after the close. Connect FYERS or Breeze above for live NSE prices on your watchlist.
+          <span className="font-medium text-accent">End-of-day data, no broker needed.</span> Prices come from the daily NSE and BSE files published by your shared backend, so every listed stock is available and nothing is pre-selected. Prices update once a day after the close. Connect a broker above for live NSE prices on your watchlist.
         </div>
       )}
 
-      {source === 'demo' && (
-        <div className="rounded-xl border border-warn/30 bg-warn/5 p-3 text-xs text-mute">
-          <span className="font-medium text-warn">Synthetic demo stocks.</span> Their prices are generated so the app can be explored with no setup. Real data: switch to End-of-day, FYERS or Breeze. Search always finds real stocks.
-        </div>
-      )}
-
-      {source === 'breeze' && <BreezePanel />}
-
-      {source === 'fyers' && (
-        <div className="grid gap-5 lg:grid-cols-2">
-          <div className="space-y-3">
-            <div className={`rounded-xl border p-3 text-sm ${session ? 'border-up/30 bg-up/5' : 'border-line'}`}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">{session ? 'Connected' : 'Not connected'}</span>
-                {session && <span className="chip border-up/40 text-up">Session active</span>}
-              </div>
-              <p className="mt-1 text-xs text-mute">
-                {session ? `Signed in as ${session.appId}. FYERS sessions end at 06:30 IST (${dateTime(session.expiresAt)}); reconnect each trading day.` : 'Log in with your FYERS app to load live NSE prices. Without a session the app shows data saved on this device.'}
-              </p>
-            </div>
-            {fyers.loginError && <p className="rounded-lg border border-down/40 bg-down/5 p-2.5 text-xs text-down">{fyers.loginError}</p>}
-            {feed.message && source === 'fyers' && <p className="text-xs text-warn">{feed.message}</p>}
-
-            <label className="block"><span className="label">App ID</span><input className="field mt-1" placeholder="XXXXXXXXXX-100" autoComplete="off" value={appId} onChange={e => setAppId(e.target.value)} /></label>
-            <label className="block"><span className="label">App secret</span><input className="field mt-1" type="password" autoComplete="off" placeholder={fyers.hasSecret ? 'Saved on this device. Enter again to change' : ''} value={secret} onChange={e => setSecret(e.target.value)} /></label>
-            <label className="flex items-start gap-2 text-xs text-mute">
-              <input type="checkbox" className="mt-0.5 accent-[var(--color-accent)]" checked={remember} onChange={e => setRemember(e.target.checked)} />
-              <span>Remember the secret on this device so reconnecting only needs a tap. It is stored unencrypted in this browser's local database and is never included in backups. Leave unchecked to type it each day.</span>
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <button className="btn btn-primary" disabled={!canConnect} onClick={() => connectFyers(appId, secret, remember)}>{session ? 'Reconnect' : 'Connect FYERS'}</button>
-              {session && <button className="btn" onClick={() => void disconnectFyers()}>Disconnect</button>}
-              <button className="btn" disabled={loading} onClick={() => void loadMarket()}>{loading ? 'Loading…' : 'Refresh data'}</button>
-            </div>
-          </div>
-
-          <div className="space-y-3 text-xs text-mute">
-            <div className="rounded-xl border border-line p-3">
-              <div className="label mb-1">Redirect URL for your FYERS app</div>
-              <code className="block break-all rounded-lg bg-bg/60 p-2 text-[11px] text-ink">{redirect}</code>
-              <button className="btn btn-sm mt-2" onClick={() => { void navigator.clipboard?.writeText(redirect); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>{copied ? 'Copied' : 'Copy'}</button>
-              <p className="mt-2">FYERS only redirects to the exact URL registered on the app, so register this one unchanged.</p>
-            </div>
-            <ol className="list-decimal space-y-1.5 pl-4">
-              <li>In your FYERS API dashboard, create an <span className="text-ink">individual</span> app.</li>
-              <li>Paste the redirect URL above.</li>
-              <li>Grant <span className="text-ink">Market Data</span> permission only. This app never places orders, so give it no trading rights.</li>
-              <li>Enter the App ID and secret here and connect.</li>
-            </ol>
-            <p>The secret is used once at login to prove your identity (as a hash). Prices come straight from FYERS to this device; there is no server in between.</p>
-            <p>Free plan limits: 50 data calls a minute and 100 live symbols. Requests are paced below that, and the first load takes a minute or two.</p>
-          </div>
+      <Suspense fallback={<Skeleton className="h-96" />}>
+        {PANELS.map(({ id, Panel }) => id === source && <Panel key={id} />)}
+      </Suspense>
+      {entry?.about && (
+        <div className={`rounded-xl border p-3 text-xs text-mute ${entry.synthetic ? 'border-warn/30 bg-warn/5' : 'border-accent/30 bg-accent/5'}`}>
+          <span className={`font-medium ${entry.synthetic ? 'text-warn' : 'text-accent'}`}>{entry.about.title}</span> {entry.about.text}
         </div>
       )}
     </section>

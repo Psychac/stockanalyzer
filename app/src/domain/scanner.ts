@@ -1,63 +1,8 @@
 import { z } from 'zod'
 import type { Candle, CandleSet, Series, Timeframe } from './types'
-import * as ind from './indicators'
+import { FIELDS } from './fields'
+import type { EvalContext } from './indicator'
 import { istDate } from './time'
-
-/* ───────────────────────── Field registry ───────────────────────── */
-
-export type Unit = 'price' | 'volume' | 'percent' | 'oscillator' | 'ratio' | 'money' | 'macd'
-
-export interface ParamDef { name: string; label: string; default: number; min: number; max: number }
-
-export interface FieldDef {
-  key: string
-  label: string
-  group: 'Price & volume' | 'Trend' | 'Momentum' | 'Volatility' | 'Lookback' | 'Relative'
-  unit: Unit
-  params: ParamDef[]
-  /** Only valid on intraday timeframes. */
-  intradayOnly?: boolean
-  compute: (ctx: EvalContext, p: Record<string, number>) => Series
-}
-
-const period = (def: number, min = 2, max = 400): ParamDef => ({ name: 'period', label: 'Period', default: def, min, max })
-
-export const FIELDS: FieldDef[] = [
-  { key: 'close', label: 'Close', group: 'Price & volume', unit: 'price', params: [], compute: c => c.closes },
-  { key: 'open', label: 'Open', group: 'Price & volume', unit: 'price', params: [], compute: c => c.candles.map(x => x.o) },
-  { key: 'high', label: 'High', group: 'Price & volume', unit: 'price', params: [], compute: c => c.candles.map(x => x.h) },
-  { key: 'low', label: 'Low', group: 'Price & volume', unit: 'price', params: [], compute: c => c.candles.map(x => x.l) },
-  { key: 'volume', label: 'Volume', group: 'Price & volume', unit: 'volume', params: [], compute: c => c.candles.map(x => x.v) },
-  { key: 'tradedValue', label: 'Traded value (₹)', group: 'Price & volume', unit: 'money', params: [], compute: c => c.candles.map(x => x.c * x.v) },
-  { key: 'avgTradedValue', label: 'Avg traded value (₹)', group: 'Price & volume', unit: 'money', params: [period(20)], compute: (c, p) => ind.sma(c.candles.map(x => x.c * x.v), p.period) },
-  { key: 'pctChange', label: '% change over N bars', group: 'Price & volume', unit: 'percent', params: [period(1, 1)], compute: (c, p) => ind.pctReturn(c.closes, p.period) },
-  { key: 'gap', label: 'Gap % vs prior close', group: 'Price & volume', unit: 'percent', params: [], compute: c => c.candles.map((x, i) => (i > 0 ? (x.o / c.candles[i - 1].c - 1) * 100 : null)) },
-  { key: 'relVolume', label: 'Relative volume', group: 'Price & volume', unit: 'ratio', params: [period(20)], compute: (c, p) => ind.relVolume(c.candles, p.period) },
-  { key: 'sma', label: 'SMA', group: 'Trend', unit: 'price', params: [period(50)], compute: (c, p) => ind.sma(c.closes, p.period) },
-  { key: 'ema', label: 'EMA', group: 'Trend', unit: 'price', params: [period(20)], compute: (c, p) => ind.ema(c.closes, p.period) },
-  { key: 'vwap', label: 'VWAP (session)', group: 'Trend', unit: 'price', params: [], intradayOnly: true, compute: c => ind.vwap(c.candles) },
-  { key: 'rsi', label: 'RSI', group: 'Momentum', unit: 'oscillator', params: [period(14)], compute: (c, p) => ind.rsi(c.closes, p.period) },
-  { key: 'macd', label: 'MACD line', group: 'Momentum', unit: 'macd', params: [], compute: c => ind.macd(c.closes).macd },
-  { key: 'macdSignal', label: 'MACD signal', group: 'Momentum', unit: 'macd', params: [], compute: c => ind.macd(c.closes).signal },
-  { key: 'macdHist', label: 'MACD histogram', group: 'Momentum', unit: 'macd', params: [], compute: c => ind.macd(c.closes).hist },
-  { key: 'atr', label: 'ATR', group: 'Volatility', unit: 'price', params: [period(14)], compute: (c, p) => ind.atr(c.candles, p.period) },
-  { key: 'atrPct', label: 'ATR % of close', group: 'Volatility', unit: 'percent', params: [period(14)], compute: (c, p) => ind.atr(c.candles, p.period).map((a, i) => (a !== null ? (a / c.closes[i]) * 100 : null)) },
-  { key: 'highest', label: 'Highest high (prior N bars)', group: 'Lookback', unit: 'price', params: [period(20)], compute: (c, p) => ind.highestPrior(c.candles.map(x => x.h), p.period) },
-  { key: 'lowest', label: 'Lowest low (prior N bars)', group: 'Lookback', unit: 'price', params: [period(20)], compute: (c, p) => ind.lowestPrior(c.candles.map(x => x.l), p.period) },
-  { key: 'prevClose', label: 'Prior close', group: 'Lookback', unit: 'price', params: [], compute: c => c.closes.map((_, i) => (i > 0 ? c.closes[i - 1] : null)) },
-  {
-    key: 'relStrength', label: 'Return vs benchmark (pp)', group: 'Relative', unit: 'percent', params: [period(63, 5)],
-    // benchmarkCloses is already aligned to this stock's candles by date (see makeContext).
-    compute: (c, p) => {
-      if (!c.benchmarkCloses) return c.closes.map(() => null)
-      const own = ind.pctReturn(c.closes, p.period)
-      const bench = ind.pctReturn(c.benchmarkCloses, p.period)
-      return own.map((v, i) => (v !== null && bench[i] !== null ? v - (bench[i] as number) : null))
-    },
-  },
-]
-
-export const FIELD_MAP: Record<string, FieldDef> = Object.fromEntries(FIELDS.map(f => [f.key, f]))
 
 /* ───────────────────────── Rule model ───────────────────────── */
 
@@ -140,7 +85,7 @@ export function newGroup(mode: 'ALL' | 'ANY' = 'ALL', children: Node[] = []): Gr
 export function validateRule(rule: Rule, tf: Timeframe): string | null {
   for (const side of [rule.left, rule.right]) {
     if (side.kind === 'field') {
-      const def = FIELD_MAP[side.field]
+      const def = FIELDS.get(side.field)
       if (!def) return `Unknown field "${side.field}"`
       if (def.intradayOnly && tf === '1D') return `${def.label} needs an intraday timeframe`
       for (const p of def.params) {
@@ -151,8 +96,8 @@ export function validateRule(rule: Rule, tf: Timeframe): string | null {
   }
   if (rule.left.kind === 'value') return 'Left side must be a field'
   if (rule.right.kind === 'field') {
-    const l = FIELD_MAP[rule.left.field]
-    const r = FIELD_MAP[rule.right.field]
+    const l = FIELDS.get(rule.left.field)
+    const r = FIELDS.get(rule.right.field)
     if (l && r && l.unit !== r.unit) return `Cannot compare ${l.unit} (${l.label}) with ${r.unit} (${r.label})`
   }
   if (rule.op === 'withinPct' && !(rule.pct !== undefined && rule.pct >= 0)) return 'Set a tolerance %'
@@ -168,14 +113,6 @@ export function validateTree(node: Node, tf: Timeframe): string | null {
 }
 
 /* ───────────────────────── Evaluation ───────────────────────── */
-
-export interface EvalContext {
-  candles: Candle[]
-  closes: number[]
-  benchmarkCloses: number[] | null
-  timeframe: Timeframe
-  cache: Map<string, Series>
-}
 
 /** Benchmark closes sampled on each of the stock's own bar dates, carrying the last value over any gap. */
 function alignToDates(own: Candle[], bench: Candle[]): number[] {
@@ -195,7 +132,8 @@ export function makeContext(set: CandleSet, benchmark: CandleSet | null): EvalCo
 }
 
 export function series(ctx: EvalContext, field: string, params: Record<string, number> = {}): Series {
-  const def = FIELD_MAP[field]
+  const def = FIELDS.get(field)
+  if (!def) throw new Error(`Unknown field "${field}"`)
   const full: Record<string, number> = {}
   for (const p of def.params) full[p.name] = params[p.name] ?? p.default
   const key = field + JSON.stringify(full)
@@ -212,7 +150,7 @@ function operandSeries(ctx: EvalContext, o: Operand): { at: (i: number) => numbe
 
 export function operandLabel(o: Operand): string {
   if (o.kind === 'value') return fmtNum(o.value)
-  const def = FIELD_MAP[o.field]
+  const def = FIELDS.get(o.field)
   if (!def) return o.field
   const ps = def.params.map(p => o.params[p.name] ?? p.default)
   return ps.length ? `${def.label.replace(/ \(.*\)| over N bars/, '')}(${ps.join(',')})` : def.label

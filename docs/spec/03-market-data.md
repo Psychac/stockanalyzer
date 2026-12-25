@@ -2,7 +2,7 @@
 
 ## 3.1 Data sources
 
-`DataSource = 'demo' | 'fyers' | 'breeze' | 'market'`. The source decides where the **watchlist's** prices come from; market-wide scans always use the backend's end-of-day data regardless of source. Default for new installs: `market`.
+`DataSource` is a provider id (`demo`, `fyers`, `breeze`; see the providers registry in doc 2) or `market`. The source decides where the **watchlist's** prices come from; market-wide scans always use the backend's end-of-day data regardless of source. Default for new installs: `market`.
 
 | Source | Needs | Coverage | Freshness |
 |---|---|---|---|

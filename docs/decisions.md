@@ -4,6 +4,12 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-25 | A registry is a folder of modules. A small Vite plugin writes the folder's `index.ts`, which is committed and checked in CI | Adding one is then really one file, and the same list works in the browser and in Vercel functions, which later jobs need for indicators and scanners | `import.meta.glob` (works only inside Vite); a hand-kept list (a second file to change) |
+| 2026-12-25 | An indicator module declares its scanner fields and its chart studies together | One file adds it to both places. Parameter forms and warm-up come in Phase 2 | Separate field and chart registries |
+| 2026-12-25 | Fields, chart studies and presets keep their ids; broker logins keep their stored shape | Saved scanners, chart choices and logins carry over without a migration | Rename and migrate |
+| 2026-12-25 | A broker's Settings form belongs to its provider and loads when first shown | A provider can be added without touching Settings, and the forms stay out of the first download | A generic form built from a field list |
+| 2026-12-25 | End-of-day data is not a provider | It is the shared base everything falls back to, not a connection to choose, log in to or poll | A provider with most of the interface empty |
+| 2026-12-25 | The ingest joins the jobs registry in the jobs step, using the same helper | Until job history and Run now exist, nothing would read the entry | Register it now, unused |
 | 2026-12-25 | Publish whatever index bars the source has, each shown with its own date | Bars that did not end on the exact day asked for were thrown away, so a late source or a holiday published nothing and the levels froze at 18 Dec | Keep waiting for the exact day |
 | 2026-12-25 | Replaced data files stay for at least 2 hours before a later run deletes them | A cached manifest up to 65 minutes old still points at them | Shorten the manifest cache, which costs more function calls |
 | 2026-12-24 | State is one small store per area in `src/stores`, with actions as plain functions; `app.ts` holds the ones that span stores | Each store can be read and tested alone, and none imports `app.ts` | One store built from slices |

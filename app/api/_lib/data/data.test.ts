@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_SESSIONS, applyDay, candlesOf, emptyHistory, prune, type DayRow, type Exchange } from './history.js'
 import { nseDate, parseBse, parseNse, splitCsv } from './parse.js'
-import { DATA_VERSION, INDICES, advance, bseUrl, nseUrl, type Deps } from './ingest.js'
+import { DATA_VERSION, advance, type Deps } from './ingest.js'
+import { bseUrl } from '../sources/bse.js'
+import { nseUrl } from '../sources/nse.js'
+import { INDICES } from '../sources/upstoxIndices.js'
 import { memoryStore } from './store.js'
 import { buildPulse } from './pulse.js'
 

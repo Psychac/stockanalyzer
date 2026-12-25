@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { connectBreezeWithCode, disconnectBreeze } from '../../stores/app'
-import { checkBreezeHelper, connectBreeze, useConnection } from '../../stores/connection'
+import { disconnect, signInTo } from '../../stores/app'
+import { useLogin } from '../../stores/connection'
 import { loadMarket, useLive } from '../../stores/live'
 import { runBreezeDiagnostics, type DiagStep } from '../../providers/breeze/diagnostics'
-import { breezeRedirectUri } from '../../providers/breeze/session'
+import { beginLogin, breezeRedirectUri, exchangeSession, helperInfo, type BreezeSession, type HelperInfo } from '../../providers/breeze/session'
 import { dateTime } from '../format'
 import { useAuth } from '../../market/auth'
 import { SignIn } from './SignIn'
@@ -11,18 +11,25 @@ import { SignIn } from './SignIn'
 const dotClass = (s: DiagStep['status']) => (s === 'ok' ? 'bg-up/20 text-up' : s === 'fail' ? 'bg-down/15 text-down' : 'bg-warn/20 text-warn')
 const dotGlyph = (s: DiagStep['status']) => (s === 'ok' ? '✓' : s === 'fail' ? '✗' : '!')
 
-export function BreezePanel() {
-  const breeze = useConnection(s => s.breeze)
+async function connectWithCode(appKey: string, code: string) {
+  const session = await exchangeSession(appKey.trim(), code.trim())
+  return { fields: { appKey: session.appKey }, session }
+}
+
+export default function BreezePanel() {
+  const login = useLogin('breeze')
+  const [relay, setRelay] = useState<HelperInfo | null>(null)
   const feed = useLive(s => s.feed)
   const loading = useLive(s => s.marketStatus === 'loading')
-  const [appKey, setAppKey] = useState(breeze.appKey)
+  const [appKey, setAppKey] = useState(login.fields.appKey ?? '')
   const [code, setCode] = useState('')
   const [steps, setSteps] = useState<DiagStep[] | null>(null)
   const [running, setRunning] = useState(false)
   const auth = useAuth()
-  const session = breeze.session
-  const helperTone = breeze.helper === 'ok' ? 'border-up/30 bg-up/5 text-mute' : breeze.helper === 'missing' ? 'border-down/40 bg-down/5 text-down' : 'border-line text-mute'
-  useEffect(() => { void checkBreezeHelper() }, [auth.signedIn])
+  const session = login.session as BreezeSession | null
+  const helper = !relay ? 'unknown' : relay.available ? 'ok' : 'missing'
+  const helperTone = helper === 'ok' ? 'border-up/30 bg-up/5 text-mute' : helper === 'missing' ? 'border-down/40 bg-down/5 text-down' : 'border-line text-mute'
+  useEffect(() => { void helperInfo().then(setRelay) }, [auth.signedIn])
 
   async function diagnose() {
     setRunning(true)
@@ -34,14 +41,14 @@ export function BreezePanel() {
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="space-y-3">
         <div className={`rounded-xl border p-3 text-xs ${helperTone}`}>
-          <span className="font-medium text-ink">Breeze relay: {breeze.helper === 'ok' ? 'running' : breeze.helper === 'missing' ? 'not available' : 'checking…'}</span>
+          <span className="font-medium text-ink">Breeze relay: {helper === 'ok' ? 'running' : helper === 'missing' ? 'not available' : 'checking…'}</span>
           <p className="mt-1">
-            {breeze.helper === 'missing'
+            {helper === 'missing'
               ? 'Breeze blocks browsers (no CORS, and its login call is a GET with a body), so it needs a small relay on the same server as this app: npm run dev locally, or the api/ folder deployed on Vercel. A plain static host cannot use Breeze.'
               : 'Calls to ICICI are passed through the relay on this app’s own server. It stores nothing and only forwards your own login and history requests.'}
           </p>
         </div>
-        {breeze.needsLogin && !auth.signedIn && (
+        {relay?.needsLogin && !auth.signedIn && (
           <div className="rounded-xl border border-line p-3">
             <SignIn why="This relay only answers a signed-in browser." />
           </div>
@@ -58,7 +65,7 @@ export function BreezePanel() {
               : 'Log in with ICICI to load NSE prices. Without a session the app shows data saved on this device.'}
           </p>
         </div>
-        {breeze.loginError && <p className="rounded-lg border border-down/40 bg-down/5 p-2.5 text-xs text-down">{breeze.loginError}</p>}
+        {login.error && <p className="rounded-lg border border-down/40 bg-down/5 p-2.5 text-xs text-down">{login.error}</p>}
         {feed.message && <p className="text-xs text-warn">{feed.message}</p>}
 
         <label className="block">
@@ -66,10 +73,10 @@ export function BreezePanel() {
           <input className="field mt-1" autoComplete="off" value={appKey} onChange={e => setAppKey(e.target.value)} />
         </label>
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-primary" disabled={!appKey.trim() || breeze.helper === 'missing'} onClick={() => connectBreeze(appKey)}>
+          <button className="btn btn-primary" disabled={!appKey.trim() || helper === 'missing'} onClick={() => beginLogin(appKey.trim())}>
             {session ? 'Log in again' : 'Log in with ICICI'}
           </button>
-          {session && <button className="btn" onClick={() => void disconnectBreeze()}>Disconnect</button>}
+          {session && <button className="btn" onClick={() => void disconnect('breeze')}>Disconnect</button>}
           <button className="btn" disabled={loading} onClick={() => void loadMarket()}>{loading ? 'Loading…' : 'Refresh data'}</button>
         </div>
 
@@ -82,8 +89,8 @@ export function BreezePanel() {
             <input className="field" placeholder="API_Session value" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} />
             <button
               className="btn"
-              disabled={!appKey.trim() || !code.trim() || breeze.helper === 'missing'}
-              onClick={() => { void connectBreezeWithCode(appKey, code); setCode('') }}
+              disabled={!appKey.trim() || !code.trim() || helper === 'missing'}
+              onClick={() => { void signInTo('breeze', () => connectWithCode(appKey, code)); setCode('') }}
             >
               Connect
             </button>

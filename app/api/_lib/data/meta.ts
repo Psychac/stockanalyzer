@@ -14,9 +14,6 @@ export interface Meta {
   sector: Record<string, string>
 }
 
-export const UPSTOX_NSE_MASTER = 'https://assets.upstox.com/market-quote/instruments/exchange/NSE.json.gz'
-export const INDUSTRY_LISTS = ['https://www.niftyindices.com/IndexConstituent/ind_niftytotalmarket_list.csv']
-
 /** Equity rows only: the NSE_EQ segment also holds bonds, G-secs and ETFs. EQ wins over BE if a symbol is in both. */
 export function parseUpstoxNse(rows: unknown): Meta['nse'] {
   const out: Meta['nse'] = {}

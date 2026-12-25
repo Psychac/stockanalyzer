@@ -1,8 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { ScannerConfig, ScanRun } from '../domain/scanner'
 import type { Candle, DataSource } from '../domain/types'
-import type { FyersCredentials, FyersSession } from '../providers/fyers/types'
-import type { BreezeSession } from '../providers/breeze/session'
+import type { Login, Session } from '../providers/entry'
 import type { CandleCache } from '../providers/loader'
 import type { Exchange, History } from '../../api/_lib/data/history'
 import type { MarketCache } from '../market/client'
@@ -36,13 +35,9 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = { capital: 500000, riskPct: 1, maxPositionPct: 25, roundTripCostPct: 0.3, rr1: 2, rr2: 3 }
 
-/** Secrets live here, in their own table, and are never read by export. */
-export interface StoredCredentials extends FyersCredentials { session?: FyersSession }
-/** Breeze needs no secret: the app key identifies the app and the daily session proves the login. */
-export interface StoredBreeze { appKey: string; session?: BreezeSession }
-
 class AppDB extends Dexie {
   candles!: Table<{ id: string; candles: Candle[]; fetchedAt: number }, string>
+  /** One row per provider. Secrets live here, in their own table, and are never read by export. */
   credentials!: Table<{ key: string } & Record<string, unknown>, string>
   market!: Table<{ ex: string; history: History; date: string; rev?: number }, string>
   scanners!: Table<ScannerConfig, string>
@@ -98,30 +93,26 @@ export async function clearMarketCache() {
   await db.settings.bulkDelete(['marketMeta:NSE', 'marketMeta:BSE'])
 }
 
-export async function loadCredentials(): Promise<StoredCredentials | null> {
-  const row = await db.credentials.get('fyers')
+/** What a provider's last login left on this device, or null. */
+export async function loadLogin(provider: string): Promise<{ fields: Record<string, string>; session: Session | null } | null> {
+  const row = await db.credentials.get(provider)
   if (!row) return null
-  const { key: _key, ...rest } = row
-  return rest as unknown as StoredCredentials
+  const { key: _key, session, ...rest } = row
+  const fields = Object.fromEntries(Object.entries(rest).filter((e): e is [string, string] => typeof e[1] === 'string'))
+  return { fields, session: (session as Session | undefined) ?? null }
 }
-export const saveCredentials = (c: StoredCredentials) => db.credentials.put({ key: 'fyers', ...c })
-
-export async function loadBreeze(): Promise<StoredBreeze | null> {
-  const row = await db.credentials.get('breeze')
-  if (!row) return null
-  const { key: _key, ...rest } = row
-  return rest as unknown as StoredBreeze
-}
-export const saveBreeze = (c: StoredBreeze) => db.credentials.put({ key: 'breeze', ...c })
-export const clearSession = async () => {
-  const c = await loadCredentials()
-  if (c) await saveCredentials({ appId: c.appId, secret: c.secret })
+export const saveLogin = (provider: string, { fields, session }: { fields: Login['fields']; session?: Session }) =>
+  db.credentials.put({ ...fields, ...(session ? { session } : {}), key: provider })
+/** Drop the session but keep what was remembered for the next login. */
+export async function clearSession(provider: string) {
+  const saved = await loadLogin(provider)
+  if (saved) await saveLogin(provider, { fields: saved.fields })
 }
 
+/** New installs use the shared end-of-day data, which needs no broker. */
 export async function loadDataSource(): Promise<DataSource> {
   const v = (await db.settings.get('dataSource'))?.value
-  // New installs use the shared end-of-day data, which needs no broker. Demo stays available, and is remembered if chosen.
-  return v === 'fyers' || v === 'breeze' || v === 'demo' ? v : 'market'
+  return typeof v === 'string' ? v : 'market'
 }
 export const saveDataSource = (v: DataSource) => db.settings.put({ key: 'dataSource', value: v })
 

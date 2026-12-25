@@ -1,0 +1,39 @@
+import type { Exchange } from './data/history.js'
+import type { Meta } from './data/meta.js'
+import type { Parsed } from './data/parse.js'
+
+export interface Fetched { status: number; text: string }
+export interface FetchedJson { status: number; json: unknown }
+/** How sources reach the network. The ingest passes the real thing, with timeouts and retries; tests pass canned files. */
+export interface Net {
+  fetchText: (url: string) => Promise<Fetched>
+  fetchJson: (url: string) => Promise<FetchedJson>
+  /** A gzipped JSON file served as plain bytes. */
+  fetchGzJson: (url: string) => Promise<FetchedJson>
+}
+
+interface Base<Kind extends string, Raw, Out> {
+  id: string
+  order?: number
+  label: string
+  kind: Kind
+  /** Get the raw files for a day (YYYY-MM-DD). */
+  fetch(net: Net, date: string): Promise<Raw>
+  /** Pure, so it can be tested against saved files. */
+  parse(raw: Raw): Out
+}
+
+/** One exchange's prices for one day. `parse` gives null when the columns are not the expected ones. */
+export interface PriceSource extends Base<'prices', Fetched, Parsed | null> { exchange: Exchange }
+
+/** [date, open, high, low, close] */
+export type Bar = [string, number, number, number, number]
+export interface IndexBars { id: string; name: string; bars: Bar[] }
+/** Index history up to a day: bars or a problem for each index, so one bad index never loses the others. */
+export type IndexSource<Raw = unknown> = Base<'indices', Raw, (IndexBars | { id: string; name: string; problem: string })[]>
+
+/** ISIN, names and industries. `parse` throws when the file is unusable, so what was published before is kept. */
+export type CompanySource<Raw = unknown> = Base<'companies', Raw, Omit<Meta, 'date'>>
+
+/** Where published market data comes from. Each file in `sources/` default-exports one. */
+export type Source = PriceSource | IndexSource | CompanySource

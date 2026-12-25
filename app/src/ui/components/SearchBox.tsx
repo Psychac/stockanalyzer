@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useConnection } from '../../stores/connection'
+import type { Instrument } from '../../domain/types'
+import { rankMatches } from '../../domain/search'
+import { useCurrentEntry, useLogin } from '../../stores/connection'
 import { useLive } from '../../stores/live'
 import { loadSearchIndex, useMarket } from '../../stores/market'
-import { openChart, openMarketStock, openStock } from '../../stores/stocks'
-import { loadMaster, rankMatches, type MasterRow } from '../../providers/breeze/master'
+import { openChart, openMarketStock, openFromProvider } from '../../stores/stocks'
 
 type Hit = {
   id: string
@@ -11,35 +12,36 @@ type Hit = {
   name: string
   ex: 'NSE' | 'BSE'
   /** Where the price data comes from if you open it. */
-  kind: 'live' | 'market' | 'breeze'
+  kind: 'live' | 'market' | 'provider'
   sector?: string
-  row?: MasterRow
 }
 
-const KIND_LABEL: Record<Hit['kind'], string> = { live: 'Live', market: 'End-of-day', breeze: 'On demand' }
+const KIND_LABEL: Record<Hit['kind'], string> = { live: 'Live', market: 'End-of-day', provider: 'On demand' }
 
 /**
  * Global stock search across NSE and BSE. The market list (every liquid stock on both exchanges) is a small file, so searching
  * costs no price download. Opening a stock then loads that exchange's data once (about 6 MB, cached) unless it is already loaded,
- * or, for NSE stocks when Breeze is connected, fetches just that stock.
+ * or, for a stock only the connected live source lists, fetches just that stock.
  */
 export function SearchBox() {
-  const sessionOn = useConnection(s => !!s.breeze.session && s.source === 'breeze')
+  const entry = useCurrentEntry()
+  const session = useLogin(entry?.id ?? '').session
+  const catalog = entry && (!entry.login || session) ? entry.catalog : undefined
   const index = useMarket(s => s.searchIndex)
   const liveSets = useLive(s => s.sets)
-  const demo = useConnection(s => s.source === 'demo')
+  const demo = !!entry?.synthetic
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
   const [cursor, setCursor] = useState(0)
-  const [master, setMaster] = useState<MasterRow[] | null>(null)
+  const [listed, setListed] = useState<{ of: typeof catalog; items: Instrument[] } | null>(null)
   const box = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
     void loadSearchIndex()
-    // Breeze's own NSE list also covers illiquid names the market list leaves out.
-    if (sessionOn && !master) loadMaster().then(setMaster).catch(() => setMaster([]))
-  }, [open, sessionOn, master])
+    // A live source's own list also covers illiquid names the market list leaves out.
+    if (catalog && listed?.of !== catalog) catalog().then(items => setListed({ of: catalog, items }), () => setListed({ of: catalog, items: [] }))
+  }, [open, catalog, listed])
 
   useEffect(() => {
     const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
@@ -55,12 +57,11 @@ export function SearchBox() {
       if (out.has(id)) continue
       out.set(id, { id, symbol, name: name || symbol, ex: id.startsWith('BSE:') ? 'BSE' : 'NSE', kind: 'market', sector: sector || undefined })
     }
-    for (const r of master ?? []) {
-      const id = `NSE:${r.symbol}`
-      if (!out.has(id)) out.set(id, { id, symbol: r.symbol, name: r.name, ex: 'NSE', kind: 'breeze', row: r })
+    for (const i of catalog && listed?.of === catalog ? listed.items : []) {
+      if (!out.has(i.id)) out.set(i.id, { id: i.id, symbol: i.symbol, name: i.name, ex: i.exchange, kind: 'provider' })
     }
     return [...out.values()]
-  }, [index, master, liveSets])
+  }, [index, catalog, listed, liveSets])
 
   const hits = useMemo(() => (q.trim() ? rankMatches(all, q, h => h.symbol, h => h.name, 10) : []), [q, all])
 
@@ -68,7 +69,7 @@ export function SearchBox() {
     setOpen(false)
     setQ('')
     if (h.kind === 'live') openChart(h.id)
-    else if (h.kind === 'breeze' && h.row) void openStock(h.row)
+    else if (h.kind === 'provider') void openFromProvider(h.id)
     else void openMarketStock(h.id)
   }
 

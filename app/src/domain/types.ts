@@ -13,8 +13,8 @@ export interface Instrument {
   kind: 'equity' | 'index'
 }
 
-/** `market` is end-of-day data from the shared backend (NSE and BSE bhavcopy). */
-export type DataSource = 'demo' | 'fyers' | 'breeze' | 'market'
+/** A provider's id (see providers/registry.ts), or `market`: end-of-day data from the shared backend (NSE and BSE bhavcopy). */
+export type DataSource = string
 
 export interface Candle {
   /** Start of bar, UTC epoch milliseconds. */

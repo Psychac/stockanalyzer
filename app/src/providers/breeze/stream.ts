@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client'
 import type { Instrument } from '../../domain/types'
-import type { Quote } from '../types'
+import type { IndexTick, Quote } from '../types'
 import type { BreezeSession } from './session'
 import { BREEZE_BENCHMARK, lookupCode } from './codes'
 
@@ -35,13 +35,6 @@ export function parseTick(data: unknown, byToken: Map<string, Instrument>, now: 
   }
 }
 
-export interface IndexTick {
-  id: string
-  ltp: number
-  /** Null when the tick did not carry a previous close, so no change is shown rather than a made-up one. */
-  prevClose: number | null
-  at: number
-}
 
 /**
  * Index ticks use the same `4.1!<token>` channel with the index's string token (e.g. `4.1!NIFTY 50`). The field layout for

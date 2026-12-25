@@ -7,18 +7,21 @@ import { openChart, openIndex, setFor, useStocks } from '../../stores/stocks'
 import { useWatchlist } from '../../stores/watchlist'
 import { STRATEGIES, sizePosition } from '../../domain/trade'
 import { DataBadge, Disclaimer, ExchangeTag, NoData, PageHeader, ScoreRing, Skeleton, StarButton, StateBadge } from '../components/bits'
-import { PriceChart, type ChartOptions } from '../components/PriceChart'
+import { PriceChart, chartHeight, studiesFor, type ChartOptions } from '../components/PriceChart'
+import { STUDIES } from '../../domain/fields'
 import { dateOnly, pct, price, rupees, timeOnly, tone } from '../format'
 import { indexStats } from '../../indices'
 import { TF_NAME, TimeframeBar, useChartTimeframe, useTimeframeData, type TimeframeData } from '../components/timeframe'
 import { isIntraday } from '../../domain/timeframes'
 import type { Instrument, Timeframe } from '../../domain/types'
 
-const DEFAULT_OPTS: ChartOptions = { sma20: false, sma50: true, sma200: true, ema20: false, volume: true, rsi: false, macd: false }
-const TOGGLES: { key: keyof ChartOptions; label: string }[] = [
-  { key: 'sma20', label: 'SMA 20' }, { key: 'sma50', label: 'SMA 50' }, { key: 'sma200', label: 'SMA 200' }, { key: 'ema20', label: 'EMA 20' },
-  { key: 'volume', label: 'Volume' }, { key: 'rsi', label: 'RSI' }, { key: 'macd', label: 'MACD' },
-]
+const DEFAULT_OPTS: ChartOptions = Object.fromEntries(STUDIES.list.map(t => [t.id, !!t.on]))
+
+function StudyToggles({ isIndex, opts, setOpts }: { isIndex: boolean; opts: ChartOptions; setOpts: (o: ChartOptions) => void }) {
+  return studiesFor(isIndex).map(t => (
+    <button key={t.id} onClick={() => setOpts({ ...opts, [t.id]: !opts[t.id] })} className={`chip cursor-pointer transition ${opts[t.id] ? 'border-accent/60 bg-accent/10 text-accent' : 'hover:text-ink'}`}>{t.label}</button>
+  ))
+}
 
 export function Charts() {
   const status = useLive(s => s.marketStatus)
@@ -69,8 +72,6 @@ export function Charts() {
   const c = set.candles
   const last = c[c.length - 1]
   const chg = (last.c / c[c.length - 2].c - 1) * 100
-  const extraPanes = Number(opts.rsi) + Number(opts.macd)
-  const height = 420 + extraPanes * 130
   // Levels are drawn for every stock that has enough history. Without an active setup they are labelled as reference only.
   const hasLevels = plan.state !== 'data_insufficient' && plan.riskPerShare > 0
   const active = plan.state === 'entry_eligible' || plan.state === 'setup_forming'
@@ -94,13 +95,11 @@ export function Charts() {
       <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
         <section className="card p-3">
           <div className="mb-2 flex flex-wrap gap-1.5">
-            {TOGGLES.map(t => (
-              <button key={t.key} onClick={() => setOpts({ ...opts, [t.key]: !opts[t.key] })} className={`chip cursor-pointer transition ${opts[t.key] ? 'border-accent/60 bg-accent/10 text-accent' : 'hover:text-ink'}`}>{t.label}</button>
-            ))}
+            <StudyToggles isIndex={false} opts={opts} setOpts={setOpts} />
             <button onClick={() => setShowPlan(!showPlan)} className={`chip ml-auto cursor-pointer ${showPlan ? 'border-up/50 bg-up/10 text-up' : ''}`}>Trade plan overlay</button>
           </div>
           <div className="mb-2"><TimeframeBar tf={tf} onChange={setTf} /></div>
-          <ChartArea td={td} tf={tf} options={opts} plan={showPlan && hasLevels && tf === '1D' ? plan : null} height={height} />
+          <ChartArea td={td} tf={tf} options={opts} plan={showPlan && hasLevels && tf === '1D' ? plan : null} height={chartHeight(opts)} />
           {tf !== '1D' && <p className="mt-1 px-1 text-[10px] text-mute">The trade plan is built from daily candles, so its levels are drawn on the 1D chart only.</p>}
         </section>
 
@@ -194,8 +193,6 @@ function InstrumentPicker({ id }: { id: string | undefined }) {
   )
 }
 
-const INDEX_TOGGLES = TOGGLES.filter(t => t.key !== 'volume')
-
 /** An index is not tradable, so no trade plan or sizing: the picture, the levels, and how it has been trending. */
 function IndexView({ set, opts, setOpts }: { set: import('../../domain/types').CandleSet; opts: ChartOptions; setOpts: (o: ChartOptions) => void }) {
   const level = useLive(s => s.indexLevels.find(l => l.id === set.instrument.id))
@@ -204,8 +201,6 @@ function IndexView({ set, opts, setOpts }: { set: import('../../domain/types').C
   const last = c[c.length - 1]
   const shown = level?.ltp ?? last.c
   const chg = level?.prevClose ? (level.ltp / level.prevClose - 1) * 100 : stats?.changePct ?? null
-  const extraPanes = Number(opts.rsi) + Number(opts.macd)
-  const chartOpts = { ...opts, volume: false }
   const [tf, setTf] = useChartTimeframe()
   const td = useTimeframeData(set, tf)
   return (
@@ -223,12 +218,10 @@ function IndexView({ set, opts, setOpts }: { set: import('../../domain/types').C
       <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
         <section className="card p-3">
           <div className="mb-2 flex flex-wrap gap-1.5">
-            {INDEX_TOGGLES.map(t => (
-              <button key={t.key} onClick={() => setOpts({ ...opts, [t.key]: !opts[t.key] })} className={`chip cursor-pointer transition ${opts[t.key] ? 'border-accent/60 bg-accent/10 text-accent' : 'hover:text-ink'}`}>{t.label}</button>
-            ))}
+            <StudyToggles isIndex opts={opts} setOpts={setOpts} />
           </div>
           <div className="mb-2"><TimeframeBar tf={tf} onChange={setTf} /></div>
-          <ChartArea td={td} tf={tf} options={chartOpts} plan={null} height={420 + extraPanes * 130} />
+          <ChartArea td={td} tf={tf} options={opts} plan={null} height={chartHeight(opts)} />
         </section>
         {stats && (
           <aside className="space-y-4">

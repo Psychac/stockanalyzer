@@ -5,24 +5,20 @@ import { cacheFor } from '../db/db'
 import { indexLevel, sortLevels, type IndexLevel } from '../indices'
 import { BENCHMARK_FOR } from '../market/client'
 import { applyQuote } from '../providers/candles'
-import { demoProvider } from '../providers/demo'
+import type { ProviderEntry, Session } from '../providers/entry'
 import { ProviderError } from '../providers/errors'
 import { loadMarket as loadHistories } from '../providers/loader'
 import type { MarketDataProvider } from '../providers/types'
-import { BENCHMARK, DEMO_UNIVERSE } from '../providers/universe'
-import { BREEZE_INDICES } from '../providers/breeze/codes'
-import { adoptRow, loadMaster } from '../providers/breeze/master'
-import { BreezeProvider } from '../providers/breeze/provider'
-import { activeSession, createProvider, dropSession, useConnection, type BrokerSession } from './connection'
+import { isSynthetic } from '../providers/registry'
+import { BENCHMARK } from '../providers/universe'
+import { activeSession, canConnect, createProvider, currentEntry, dropSession, useConnection } from './connection'
 import { loadMarketData, useMarket } from './market'
 import { clearProblem, errText, reportProblem } from './problems'
 import { isWatched, useWatchlist, watchedExchanges } from './watchlist'
 
 const DEMO_BARS = 400
-/** One year of dailies fits a single FYERS history request. */
+/** One year of dailies: a single history request at every provider so far. */
 export const LIVE_BARS = 250
-/** FYERS quotes cost API calls, so poll gently. Breeze ticks arrive over a socket and polling them is free. */
-const POLL_MS: Record<'fyers' | 'breeze', number> = { fyers: 60_000, breeze: 4_000 }
 /** Give the socket this long to connect and deliver a first tick before warning that prices are not arriving. */
 const STREAM_GRACE_MS = 20_000
 
@@ -70,9 +66,9 @@ export const currentToken = () => token
 export const isCurrent = (t: number) => t === token
 
 let provider: MarketDataProvider | null = null
-let session: BrokerSession | null = null
+let session: Session | null = null
 let pollTimer: ReturnType<typeof setInterval> | null = null
-let streaming: BreezeProvider | null = null
+let streaming: MarketDataProvider | null = null
 let streamStartedAt = 0
 /** What was last folded into the candles per instrument, so a repeated tick is not re-applied or re-rendered. */
 const applied = new Map<string, string>()
@@ -91,13 +87,13 @@ export function stopLive(): number {
 /** Forget the old source's prices at once, before the new source has any. */
 export function resetLive() {
   stopLive()
-  breezeIndices.clear()
+  ownIndices.clear()
   set({ ...EMPTY, marketStatus: 'loading', marketError: null, feed: NO_FEED })
   recomputeIndices()
 }
 
 /** The broker rejected `rejected`. The session is dropped whoever is asking; only the load it belongs to may change the feed. */
-export async function onAuthLost(t: number, rejected: BrokerSession | null, message: string) {
+export async function onAuthLost(t: number, rejected: Session | null, message: string) {
   if (isCurrent(t)) {
     stopTimers()
     setFeed({ mode: get().sets.size ? 'cached' : 'none', message })
@@ -107,49 +103,49 @@ export async function onAuthLost(t: number, rejected: BrokerSession | null, mess
 function stopTimers() {
   if (pollTimer) clearInterval(pollTimer)
   pollTimer = null
-  streaming?.stopStream()
+  streaming?.stopStream?.()
   streaming = null
 }
 
 /* ── indices ── */
 
-/** Fetched from Breeze only when the shared backend has not published index bars. */
-const breezeIndices = new Map<string, Candle[]>()
+/** The provider's own indices, used only when the shared backend has not published index bars. */
+const ownIndices = new Map<string, { name: string; candles?: Candle[] }>()
 
-const indexNames = (): readonly { id: string; name: string }[] => {
-  const h = useMarket.getState().indexHistory
-  return h.size ? [...h].map(([id, { name }]) => ({ id, name })) : BREEZE_INDICES
-}
-export const indexCandles = (id: string) => useMarket.getState().indexHistory.get(id)?.candles ?? breezeIndices.get(id)
-export const indexName = (id: string) => indexNames().find(i => i.id === id)?.name
+const indexList = () => { const shared = useMarket.getState().indexHistory; return shared.size ? shared : ownIndices }
+export const indexCandles = (id: string) => useMarket.getState().indexHistory.get(id)?.candles ?? ownIndices.get(id)?.candles
+export const indexName = (id: string) => indexList().get(id)?.name
 
 function recomputeIndices(now = Date.now()) {
-  const ticks = new Map((streaming?.liveIndices() ?? []).map(t => [t.id, t]))
-  const levels = sortLevels(indexNames().map(ix => indexLevel(ix.id, ix.name, indexCandles(ix.id), ticks.get(ix.id), now)).filter((l): l is IndexLevel => !!l))
+  const ticks = new Map((streaming?.liveIndices?.() ?? []).map(t => [t.id, t]))
+  const levels = sortLevels([...indexList()].map(([id, { name }]) => indexLevel(id, name, indexCandles(id), ticks.get(id), now)).filter((l): l is IndexLevel => !!l))
   const prev = get().indexLevels
   const same = levels.length === prev.length && levels.every((l, i) => l.id === prev[i].id && l.ltp === prev[i].ltp && l.at === prev[i].at && l.live === prev[i].live && l.prevClose === prev[i].prevClose)
   if (!same) set({ indexLevels: levels })
 }
 useMarket.subscribe((s, prev) => { if (s.indexHistory !== prev.indexHistory) recomputeIndices() })
 
-/** Set by init, so Breeze waits for the shared index file before spending calls on the same bars. */
+/** Set by init, so a provider waits for the shared index file before spending calls on the same bars. */
 let indicesReady: Promise<void> = Promise.resolve()
 export const waitForIndices = (p: Promise<void>) => { indicesReady = p }
 
-async function loadBreezeIndices(t: number, p: BreezeProvider, now: number) {
-  const what = 'Breeze index history'
+async function loadOwnIndices(t: number, p: MarketDataProvider, source: DataSource, label: string, now: number) {
+  if (!p.indices) return
+  for (const { id, name } of p.indices) ownIndices.set(id, { ...ownIndices.get(id), name })
+  if (!p.getIndexCandles) return
+  const what = `${label} index history`
   await indicesReady
   if (!isCurrent(t) || useMarket.getState().indexHistory.size >= 4) return
-  const cache = cacheFor('breeze')
+  const cache = cacheFor(source)
   const need = lastSessionClose(now)
-  for (const ix of BREEZE_INDICES) {
-    const key = `IDX:${ix.id}`
+  for (const { id, name } of p.indices) {
+    const key = `IDX:${id}`
     const cached = await cache.get(key)
     let candles = cached?.candles
     if (!isCurrent(t)) return
     if (!cached || cached.fetchedAt < need) {
       try {
-        candles = await p.getIndexCandles(ix.code, now - 14 * 86_400_000)
+        candles = await p.getIndexCandles(id, now - 14 * 86_400_000)
         if (candles.length) await cache.put(key, candles, now)
         clearProblem(what)
       } catch (e) {
@@ -158,7 +154,7 @@ async function loadBreezeIndices(t: number, p: BreezeProvider, now: number) {
       }
     }
     if (!isCurrent(t)) return
-    if (candles?.length) breezeIndices.set(ix.id, candles)
+    if (candles?.length) ownIndices.set(id, { name, candles })
   }
   recomputeIndices(now)
 }
@@ -169,12 +165,12 @@ async function loadBreezeIndices(t: number, p: BreezeProvider, now: number) {
  */
 export function benchmarkFor(s: CandleSet): CandleSet | null {
   const own = get().benchmark
-  if (s.source === 'demo') return own?.source === 'demo' ? own : null
+  if (isSynthetic(s.source)) return own?.source === s.source ? own : null
   const ex = s.instrument.exchange
   const id = BENCHMARK_FOR[ex]
   const c = useMarket.getState().indexHistory.get(id)?.candles
   if (c?.length) return { instrument: { id, exchange: ex, symbol: id, name: 'Benchmark', sector: 'Index', kind: 'index' }, timeframe: '1D', candles: c, source: 'market', asOf: c[c.length - 1].t }
-  return ex === 'NSE' && own?.source !== 'demo' ? own : null
+  return ex === 'NSE' && !isSynthetic(own?.source) ? own : null
 }
 
 /* ── live quotes ── */
@@ -183,15 +179,15 @@ async function pollQuotes(t: number) {
   const p = provider
   const s = session
   const now = Date.now()
-  if (!isCurrent(t) || !p || !activeSession(now) || !isMarketOpen(now) || document.visibilityState !== 'visible') return
+  if (!isCurrent(t) || !p || !canConnect(now) || !isMarketOpen(now) || document.visibilityState !== 'visible') return
   try {
     const quotes = await p.getQuotes([...get().instruments, BENCHMARK, ...[...get().extras.values()].map(e => e.instrument)])
     if (!isCurrent(t)) return
     recomputeIndices(now)
     if (quotes.length === 0) {
-      const failed = streaming?.stream?.state === 'error'
-      if (!failed && now - streamStartedAt < STREAM_GRACE_MS) return
-      const why = streaming?.stream?.message ?? 'no prices have arrived yet'
+      const stream = streaming?.streamStatus?.()
+      if (!stream?.failed && now - streamStartedAt < STREAM_GRACE_MS) return
+      const why = stream?.message ?? 'no prices have arrived yet'
       setFeed({ mode: 'stale', message: `Live prices are not arriving (${why}). Showing end-of-day data.` })
       return
     }
@@ -226,12 +222,9 @@ async function pollQuotes(t: number) {
 /* ── the watchlist's live side ── */
 
 /** How a live source names an NSE stock, or undefined if it does not know it. BSE stocks have no live source here. */
-async function liveInstruments(source: DataSource, ids: string[]): Promise<Instrument[]> {
+async function liveInstruments(entry: ProviderEntry, ids: string[]): Promise<Instrument[]> {
   const symbols = ids.filter(id => id.startsWith('NSE:')).map(id => id.slice(4))
-  if (source === 'breeze') {
-    const bySym = new Map((await loadMaster()).map(r => [r.symbol, r]))
-    return symbols.flatMap(sym => { const r = bySym.get(sym); return r ? [adoptRow(r)] : [] })
-  }
+  if (entry.instruments) return entry.instruments(symbols)
   const known = new Map((useMarket.getState().searchIndex ?? []).map(i => [i[0], i]))
   return symbols.map(symbol => {
     const id = `NSE:${symbol}`
@@ -244,24 +237,24 @@ async function liveInstruments(source: DataSource, ids: string[]): Promise<Instr
 export async function attachLive(id: string) {
   const t = token
   const p = provider
-  const { source } = useConnection.getState()
-  if (!p || (source !== 'fyers' && source !== 'breeze') || !id.startsWith('NSE:') || !activeSession()) return
+  const entry = currentEntry()
+  if (!p || !entry || !id.startsWith('NSE:') || !canConnect()) return
   const what = `Live prices for ${id.slice(4)}`
   const unwanted = () => !isCurrent(t) || !isWatched(id) || get().sets.has(id)
   try {
-    const [inst] = await liveInstruments(source, [id])
+    const [inst] = await liveInstruments(entry, [id])
     if (!inst || unwanted()) return
     const cs = await p.getHistoricalCandles(inst, '1D', LIVE_BARS)
     if (unwanted() || cs.candles.length < 2) return
     applied.delete(id)
     set({ instruments: [...get().instruments, inst], sets: new Map(get().sets).set(id, cs) })
-    if (p instanceof BreezeProvider) p.watch(inst)
+    p.watch?.(inst)
     clearProblem(what)
   } catch (e) { reportProblem(what, e) }
 }
 
 export function detachLive(id: string) {
-  if (useConnection.getState().source === 'demo') return
+  if (currentEntry()?.synthetic) return
   const sets = new Map(get().sets)
   if (sets.delete(id)) set({ sets, instruments: get().instruments.filter(i => i.id !== id) })
 }
@@ -279,17 +272,8 @@ export async function loadMarket() {
   const put = (p: Partial<LiveState>) => { if (isCurrent(t)) set(p) }
   set({ marketStatus: 'loading', marketError: null, feed: NO_FEED })
 
-  if (source === 'demo') {
-    try {
-      const sets = new Map<string, CandleSet>()
-      await Promise.all(DEMO_UNIVERSE.map(async i => sets.set(i.id, await demoProvider.getHistoricalCandles(i, '1D', DEMO_BARS))))
-      const benchmark = await demoProvider.getHistoricalCandles(BENCHMARK, '1D', DEMO_BARS)
-      put({ instruments: DEMO_UNIVERSE, sets, benchmark, marketStatus: 'ready', feed: { ...NO_FEED, mode: 'demo' } })
-    } catch (e) { put({ marketStatus: 'error', marketError: errText(e) }) }
-    return
-  }
-
-  if (source === 'market') {
+  const entry = currentEntry()
+  if (!entry) {
     // No broker: everything comes from the shared end-of-day files. Nothing is pre-loaded; the watchlist's exchanges are read
     // from this device (or downloaded once) so its stocks have prices.
     set({ instruments: [], sets: new Map(), benchmark: null, marketStatus: 'ready', feed: { ...NO_FEED, mode: 'eod' } })
@@ -298,9 +282,20 @@ export async function loadMarket() {
     return
   }
 
+  if (entry.synthetic) {
+    try {
+      const made = entry.create(null)
+      const instruments = await made.getInstruments?.() ?? []
+      const sets = new Map(await Promise.all(instruments.map(async i => [i.id, await made.getHistoricalCandles(i, '1D', DEMO_BARS)] as const)))
+      const benchmark = await made.getHistoricalCandles(BENCHMARK, '1D', DEMO_BARS)
+      put({ instruments, sets, benchmark, marketStatus: 'ready', feed: { ...NO_FEED, mode: 'demo' } })
+    } catch (e) { put({ marketStatus: 'error', marketError: errText(e) }) }
+    return
+  }
+
   const p = provider = createProvider()
   const s = session = activeSession()
-  const label = source === 'breeze' ? 'Breeze' : 'FYERS'
+  const label = entry.short
   const cache = cacheFor(source)
   const now = Date.now()
   let instruments: Instrument[] = []
@@ -309,7 +304,7 @@ export async function loadMarket() {
     onProgress: (done, total) => { if (from && isCurrent(t)) setFeed({ progress: { done, total } }) },
   })
   try {
-    instruments = await liveInstruments(source, useWatchlist.getState().shortlist.map(i => i.instrumentId)).catch(e => {
+    instruments = await liveInstruments(entry, useWatchlist.getState().shortlist.map(i => i.instrumentId)).catch(e => {
       reportProblem('Broker stock list', e)
       return []
     })
@@ -331,23 +326,23 @@ export async function loadMarket() {
       sets: new Map([...result.sets].filter(([id]) => isWatched(id))),
       benchmark: result.benchmark, marketStatus: 'ready',
       feed: {
-        // Breeze reports LIVE only once a real tick arrives (the poll sets updatedAt); history alone is end-of-day.
+        // A stream reports LIVE only once a real tick arrives (the poll sets updatedAt); history alone is end-of-day.
         mode: !connected ? 'cached' : result.stale ? 'stale' : 'live',
-        updatedAt: connected && !(p instanceof BreezeProvider) ? now : null, progress: null,
+        updatedAt: connected && !p.startStream ? now : null, progress: null,
         message: !connected ? (get().feed.message ?? 'Not connected. Showing data saved on this device.') : result.warnings[0] ?? null,
       },
     })
     if (!connected) return
-    if (p instanceof BreezeProvider) {
-      // Ticks need a moment to arrive, so Breeze waits for the first interval instead of polling an empty feed.
+    if (p.startStream) {
+      // Ticks need a moment to arrive, so a stream waits for the first interval instead of polling an empty feed.
       p.startStream([...get().instruments, BENCHMARK, ...[...get().extras.values()].map(e => e.instrument)])
       streaming = p
       streamStartedAt = Date.now()
-      void loadBreezeIndices(t, p, now)
     } else {
       void pollQuotes(t)
     }
-    pollTimer = setInterval(() => void pollQuotes(t), POLL_MS[source])
+    void loadOwnIndices(t, p, source, label, now)
+    pollTimer = setInterval(() => void pollQuotes(t), entry.pollMs)
     // Stocks starred while this load was running were not part of it.
     const loaded = new Set(instruments.map(i => i.id))
     for (const w of useWatchlist.getState().shortlist) if (!loaded.has(w.instrumentId)) void attachLive(w.instrumentId)

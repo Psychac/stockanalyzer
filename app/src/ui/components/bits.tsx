@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { CandleSet } from '../../domain/types'
 import { STATE_LABEL, type SignalState } from '../../domain/trade'
 import { setSource, star, unstar } from '../../stores/app'
-import { useConnection } from '../../stores/connection'
+import { useCurrentEntry } from '../../stores/connection'
 import { loadMarket, useLive } from '../../stores/live'
 import { useMarket } from '../../stores/market'
 import { go, useNav } from '../../stores/nav'
@@ -27,7 +27,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 /** Always visible: tells the user what the numbers on screen actually are (spec §5.5). */
 export function DataBadge({ set, compact }: { set?: CandleSet | null; compact?: boolean }) {
   const feed = useLive(s => s.feed)
-  const source = useConnection(s => s.source)
+  const entry = useCurrentEntry()
   const loading =useLive(s => s.marketStatus === 'loading')
   const now = Date.now()
   const open = isMarketOpen(now)
@@ -49,7 +49,7 @@ export function DataBadge({ set, compact }: { set?: CandleSet | null; compact?: 
   return (
     <span className={`chip ${color}`} title={view.tip}>
       <span className={`h-1.5 w-1.5 rounded-full ${dot} ${feed.mode === 'live' && open && feed.updatedAt ? 'animate-pulse' : ''}`} />
-      {!loading && (source === 'breeze' || source === 'fyers') && feed.mode !== 'none' && <span className="text-mute">{source === 'breeze' ? 'BREEZE' : 'FYERS'} ·</span>}
+      {!loading && entry && !entry.synthetic && feed.mode !== 'none' && <span className="text-mute">{entry.short.toUpperCase()} ·</span>}
       {view.text}
       {!compact && !loading && set && <span className="text-mute">· {set.candles[set.candles.length - 1]?.closed === false ? `${dateOnly(set.asOf)} session in progress` : `as of ${dateOnly(set.asOf)} close`}</span>}
     </span>
@@ -61,12 +61,12 @@ export function FeedBanner() {
   const feed = useLive(s => s.feed)
   const status = useLive(s => s.marketStatus)
   const route = useNav(s => s.route)
-  const source = useConnection(s => s.source)
+  const entry = useCurrentEntry()
   if (status === 'loading' && feed.progress) {
     const pct = Math.round((feed.progress.done / feed.progress.total) * 100)
     return (
       <div className="card mb-4 p-3">
-        <div className="flex justify-between text-xs"><span>Loading {source === 'breeze' ? 'Breeze' : 'FYERS'} history ({feed.progress.done}/{feed.progress.total}). Requests are paced to stay inside the free plan's limits.</span><span className="num text-mute">{pct}%</span></div>
+        <div className="flex justify-between text-xs"><span>Loading {entry?.short} history ({feed.progress.done}/{feed.progress.total}). Requests are paced to stay inside the free plan's limits.</span><span className="num text-mute">{pct}%</span></div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-panel2"><div className="h-full rounded-full bg-gradient-to-r from-accent to-up transition-all" style={{ width: `${pct}%` }} /></div>
       </div>
     )
@@ -101,13 +101,13 @@ export function Empty({ icon = '◌', title, children }: { icon?: string; title:
 /** Shown instead of a page's content when no market data could be loaded. */
 export function NoData() {
   const error = useLive(s => s.marketError)
-  const source = useConnection(s => s.source)
+  const entry = useCurrentEntry()
   return (
     <Empty icon="⚠" title="No market data">
       {error ?? 'Nothing has been loaded yet.'}
       <div className="mt-4 flex justify-center gap-2">
         <button className="btn btn-primary" onClick={() => go('settings')}>Open Settings</button>
-        {source !== 'demo' && <button className="btn" onClick={() => void setSource('demo')}>Use demo data</button>}
+        {!entry?.synthetic && <button className="btn" onClick={() => void setSource('demo')}>Use demo data</button>}
       </div>
     </Empty>
   )
@@ -200,12 +200,12 @@ export function IndexDate({ level }: { level: IndexLevel }) {
 
 export function IndexStrip() {
   const levels = useLive(s => s.indexLevels)
-  const source = useConnection(s => s.source)
+  const entry = useCurrentEntry()
   const status = useLive(s => s.marketStatus)
   // Demo data must never sit beside real index levels.
-  if (source === 'demo' || status !== 'ready') return null
+  if (entry?.synthetic || status !== 'ready') return null
   if (levels.length === 0) {
-    return <p className="mb-4 text-xs text-mute">Index levels are not available yet. They appear once the shared market data or Breeze provides them.</p>
+    return <p className="mb-4 text-xs text-mute">Index levels are not available yet. They appear once the shared market data or your broker provides them.</p>
   }
   return (
     <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))] md:overflow-visible md:px-0" aria-label="Market indices">

@@ -1,3 +1,4 @@
+import { isSynthetic } from '../../providers/registry'
 import { useEffect, useMemo, useState } from 'react'
 import type { Candle, CandleSet, Timeframe } from '../../domain/types'
 import { CHART_TFS, aggregate, isIntraday } from '../../domain/timeframes'
@@ -46,7 +47,7 @@ export function useTimeframeData(set: CandleSet | undefined, tf: Timeframe): Tim
   useEffect(() => {
     if (!set || !wantsIntraday || !intradayAvailable(tf)) return
     // Demo prices are synthetic. Real intraday candles beside them would show two different prices for one stock.
-    if (set.source === 'demo') {
+    if (isSynthetic(set.source)) {
       setState({ key, loading: false, error: 'Demo prices are synthetic, so real intraday candles are not shown with them. Choose a live data source in Settings, or open the stock from search or a market-wide scan. Daily, weekly and monthly work.' })
       return
     }

@@ -1,8 +1,8 @@
-import { loadSettings, saveBreeze, saveCredentials, saveDataSource } from '../db/db'
+import { loadSettings, saveDataSource } from '../db/db'
 import type { DataSource } from '../domain/types'
-import { completeLoginFromUrl as completeBreezeLogin, exchangeSession } from '../providers/breeze/session'
-import { completeLoginFromUrl } from '../providers/fyers/auth'
-import { forgetBreeze, forgetFyers, loadConnection, patchBreeze, patchFyers, useConnection } from './connection'
+import type { Login } from '../providers/entry'
+import { PROVIDERS } from '../providers/registry'
+import { acceptLogin, forgetLogin, loadConnection, loginOf, patchLogin, useConnection } from './connection'
 import { attachLive, detachLive, loadMarket, resetLive, useLive, waitForIndices } from './live'
 import { clearMarketData, loadCachedMarket, loadIndices, loadSearchIndex, refreshMarketMeta } from './market'
 import { followHash, go } from './nav'
@@ -27,27 +27,14 @@ export async function init() {
   // Watchlist stocks from the market-wide data need that data to show prices; read it from this device, no download.
   const exs = watchedExchanges()
   if (exs.length) void loadCachedMarket(exs)
-  try {
-    const done = await completeLoginFromUrl()
-    if (done) {
-      await saveCredentials({ ...done.credentials, session: done.session })
-      patchFyers({ appId: done.credentials.appId, hasSecret: !!done.credentials.secret, session: done.session, loginError: null })
-      await selectAfterLogin('fyers')
-    }
-  } catch (e) {
-    patchFyers({ loginError: errText(e) })
-    await selectAfterLogin('fyers')
-  }
-  try {
-    const bz = await completeBreezeLogin(useConnection.getState().breeze.appKey)
-    if (bz) {
-      await saveBreeze({ appKey: bz.appKey, session: bz })
-      patchBreeze({ appKey: bz.appKey, session: bz, loginError: null })
-      await selectAfterLogin('breeze')
-    }
-  } catch (e) {
-    patchBreeze({ loginError: errText(e) })
-    await selectAfterLogin('breeze')
+  for (const { id, login } of PROVIDERS.list) {
+    if (!login) continue
+    try {
+      const done = await login.complete(loginOf(id).fields)
+      if (!done) continue
+      await acceptLogin(id, done)
+    } catch (e) { patchLogin(id, { error: errText(e) }) }
+    await selectAfterLogin(id)
   }
   await loadMarket()
 }
@@ -72,27 +59,19 @@ export async function setSource(source: DataSource) {
   await Promise.all([saveDataSource(source), loadMarket()])
 }
 
-export async function disconnectFyers() {
-  await forgetFyers()
-  await loadMarket()
-}
-export async function disconnectBreeze() {
-  await forgetBreeze()
+export async function disconnect(provider: string) {
+  await forgetLogin(provider)
   await loadMarket()
 }
 
-/** Fallback when the redirect cannot return to this app: paste the API_Session code from the address bar. */
-export async function connectBreezeWithCode(appKey: string, apiSession: string) {
-  try {
-    const session = await exchangeSession(appKey.trim(), apiSession.trim())
-    await saveBreeze({ appKey: session.appKey, session })
-    patchBreeze({ appKey: session.appKey, session, loginError: null })
-  } catch (e) {
-    patchBreeze({ loginError: errText(e) })
+/** Log in from inside the app, for when a provider's redirect cannot return here: `work` is its own login call. */
+export async function signInTo(provider: string, work: () => Promise<Login>) {
+  try { await acceptLogin(provider, await work()) } catch (e) {
+    patchLogin(provider, { error: errText(e) })
     return
   }
-  if (useConnection.getState().source === 'breeze') await loadMarket()
-  else await setSource('breeze')
+  if (useConnection.getState().source === provider) await loadMarket()
+  else await setSource(provider)
 }
 
 export async function star(instrumentId: string, from: string) {
@@ -105,6 +84,6 @@ export async function unstar(instrumentId: string) {
 
 export async function removeMarketData() {
   await clearMarketData()
-  // Stocks opened from the market data are gone with it; live and Breeze-fetched ones stay.
+  // Stocks opened from the market data are gone with it; live ones stay.
   useLive.setState(s => ({ extras: new Map([...s.extras].filter(([, v]) => v.source !== 'market')) }))
 }

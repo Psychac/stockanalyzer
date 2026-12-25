@@ -24,5 +24,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      # The tests rewrite any registry index that is out of date (see app/vite/registries.ts); the committed one must match.
+      - run: git diff --exit-code -- src api
       # Type-checks (tsc) before it builds.
       - run: npm run build

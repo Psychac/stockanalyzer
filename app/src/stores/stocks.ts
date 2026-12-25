@@ -5,9 +5,7 @@ import { lastSessionClose } from '../domain/time'
 import { cacheFor } from '../db/db'
 import { finalizeCandles } from '../providers/candles'
 import { ProviderError } from '../providers/errors'
-import { BreezeProvider } from '../providers/breeze/provider'
-import { adoptRow, type MasterRow } from '../providers/breeze/master'
-import { activeSession, useConnection } from './connection'
+import { activeSession, canConnect, currentEntry } from './connection'
 import { LIVE_BARS, addExtra, currentProvider, currentToken, indexCandles, indexName, isCurrent, onAuthLost, useLive } from './live'
 import { historyOf, loadMarketData, marketSet, useMarket } from './market'
 import { go } from './nav'
@@ -65,21 +63,22 @@ export async function openMarketStock(id: string) {
   settle(id, null)
 }
 
-/** Open an NSE stock from Breeze's list: fetched on demand through Breeze. */
-export async function openStock(row: MasterRow) {
-  const id = `NSE:${row.symbol}`
+/** Open a stock from the live provider's own list, fetching just that stock from it. */
+export async function openFromProvider(id: string) {
   if (known(id)) return openChart(id)
   const t = currentToken()
   const provider = currentProvider()
   const session = activeSession()
+  const entry = currentEntry()
   useStocks.setState({ chartSymbol: id, extraStatus: { id, state: 'loading' } })
   go('charts')
-  if (useConnection.getState().source !== 'breeze' || !(provider instanceof BreezeProvider) || !session) {
-    return settle(id, { id, state: 'error', message: 'This stock can only be fetched live through ICICI Breeze. Open it from the search results instead, which use the end-of-day data.' })
+  if (!entry?.instruments || !provider || !canConnect()) {
+    return settle(id, { id, state: 'error', message: 'This stock can only be fetched while its live source is connected. Connect it in Settings, or pick a stock marked End-of-day in search.' })
   }
-  const inst = adoptRow(row)
   try {
-    const cache = cacheFor('breeze')
+    const [inst] = await entry.instruments([id.slice(4)])
+    if (!inst) throw new ProviderError(`${entry.short} does not know ${id.slice(4)}.`, 'api')
+    const cache = cacheFor(entry.id)
     const now = Date.now()
     const cached = await cache.get(inst.id)
     let candles = cached && cached.fetchedAt >= lastSessionClose(now) ? cached.candles : undefined
@@ -88,10 +87,10 @@ export async function openStock(row: MasterRow) {
       if (candles.length) await cache.put(inst.id, candles, now)
     }
     if (!isCurrent(t)) return settle(id, { id, state: 'error', message: 'The data source changed while this stock was loading. Open it again.' })
-    if (candles.length < 2) throw new ProviderError(`Breeze returned no daily history for ${inst.symbol}.`, 'api')
-    addExtra(id, { instrument: inst, timeframe: '1D', candles: finalizeCandles(candles, now), source: 'breeze', asOf: candles[candles.length - 1].t })
+    if (candles.length < 2) throw new ProviderError(`${entry.short} returned no daily history for ${inst.symbol}.`, 'api')
+    addExtra(id, { instrument: inst, timeframe: '1D', candles: finalizeCandles(candles, now), source: entry.id, asOf: candles[candles.length - 1].t })
     settle(id, null)
-    provider.watch(inst)
+    provider.watch?.(inst)
   } catch (e) {
     if (e instanceof ProviderError && e.kind === 'auth') await onAuthLost(t, session, e.message)
     settle(id, { id, state: 'error', message: errText(e) })

@@ -1,92 +1,84 @@
 import { create } from 'zustand'
 import type { DataSource } from '../domain/types'
-import { clearSession, loadBreeze, loadCredentials, loadDataSource, saveBreeze, saveCredentials } from '../db/db'
-import { FyersClient } from '../providers/fyers/client'
-import { FyersProvider } from '../providers/fyers/provider'
-import { beginLogin } from '../providers/fyers/auth'
-import type { FyersSession } from '../providers/fyers/types'
-import { BreezeClient } from '../providers/breeze/client'
-import { BreezeProvider } from '../providers/breeze/provider'
-import { beginLogin as beginBreezeLogin, defaultAppKey, helperInfo, type BreezeSession } from '../providers/breeze/session'
+import { clearSession, loadDataSource, loadLogin, saveLogin } from '../db/db'
+import type { Login, ProviderEntry, Session } from '../providers/entry'
+import { PROVIDERS } from '../providers/registry'
 import type { MarketDataProvider } from '../providers/types'
 
 /** Which data source is selected, and the broker logins behind it. (The app's own password sign-in is in market/auth.) */
 interface ConnectionState {
   source: DataSource
-  fyers: { appId: string; hasSecret: boolean; session: FyersSession | null; loginError: string | null }
-  breeze: { appKey: string; session: BreezeSession | null; loginError: string | null; helper: 'unknown' | 'ok' | 'missing'; needsLogin: boolean }
+  /** By provider id. */
+  logins: Record<string, LoginState>
 }
-export type BrokerSession = FyersSession | BreezeSession
+export interface LoginState {
+  /** What the login form remembers, e.g. an app id. A stored secret is only ever reported by `hasSecret`. */
+  fields: Record<string, string>
+  hasSecret: boolean
+  session: Session | null
+  error: string | null
+}
+const NO_LOGIN: LoginState = { fields: {}, hasSecret: false, session: null, error: null }
 
-export const useConnection = create<ConnectionState>(() => ({
-  source: 'demo',
-  fyers: { appId: '', hasSecret: false, session: null, loginError: null },
-  breeze: { appKey: '', session: null, loginError: null, helper: 'unknown', needsLogin: false },
-}))
+export const useConnection = create<ConnectionState>(() => ({ source: 'demo', logins: {} }))
+const get = useConnection.getState
 
-type Fyers = ConnectionState['fyers']
-type Breeze = ConnectionState['breeze']
-export const patchFyers = (p: Partial<Fyers>) => useConnection.setState(s => ({ fyers: { ...s.fyers, ...p } }))
-export const patchBreeze = (p: Partial<Breeze>) => useConnection.setState(s => ({ breeze: { ...s.breeze, ...p } }))
+export const loginOf = (provider: string) => get().logins[provider] ?? NO_LOGIN
+export const useLogin = (provider: string) => useConnection(s => s.logins[provider] ?? NO_LOGIN)
+export const patchLogin = (provider: string, p: Partial<LoginState>) =>
+  useConnection.setState(s => ({ logins: { ...s.logins, [provider]: { ...(s.logins[provider] ?? NO_LOGIN), ...p } } }))
 
-export const sessionValid = (s: { expiresAt: number } | null, now = Date.now()) => !!s && s.expiresAt > now
+const sessionValid = (s: Session | null, now = Date.now()) => !!s && s.expiresAt > now
+/** The parts of a login that may be shown: everything but the secret itself. */
+const visible = ({ secret, ...fields }: Login['fields']) => ({
+  fields: Object.fromEntries(Object.entries(fields).filter((e): e is [string, string] => !!e[1])), hasSecret: !!secret,
+})
+
+/** The selected provider, or undefined when prices come from the shared end-of-day data. */
+export const currentEntry = (): ProviderEntry | undefined => PROVIDERS.get(get().source)
+export const useCurrentEntry = () => useConnection(s => PROVIDERS.get(s.source))
 
 /** The selected source's session, or null when it needs none or has none that is still valid. */
-export function activeSession(now = Date.now()): BrokerSession | null {
-  const { source, fyers, breeze } = useConnection.getState()
-  const s = source === 'fyers' ? fyers.session : source === 'breeze' ? breeze.session : null
+export function activeSession(now = Date.now()): Session | null {
+  const s = loginOf(get().source).session
   return sessionValid(s, now) ? s : null
 }
-
-/** A provider for the selected source, or null when there is no usable session. */
-export function createProvider(): MarketDataProvider | null {
-  const { source, fyers, breeze } = useConnection.getState()
-  if (source === 'fyers' && sessionValid(fyers.session)) {
-    const sess = fyers.session!
-    return new FyersProvider(new FyersClient(() => ({ appId: sess.appId, accessToken: sess.accessToken })))
-  }
-  if (source === 'breeze' && sessionValid(breeze.session)) {
-    const sess = breeze.session!
-    return new BreezeProvider(new BreezeClient(() => sess), sess)
-  }
-  return null
+/** Whether the selected provider can be asked for prices: it needs no login, or has a valid session. */
+export function canConnect(now = Date.now()): boolean {
+  const entry = currentEntry()
+  return !!entry && (!entry.login || !!activeSession(now))
 }
 
+export const createProvider = (): MarketDataProvider | null => (canConnect() ? currentEntry()!.create(activeSession()) : null)
+
 /** Forget a session the broker rejected, unless it has already been replaced by a new login. */
-export async function dropSession(rejected: BrokerSession | null) {
-  const { fyers, breeze } = useConnection.getState()
-  if (!rejected) return
-  if (breeze.session === rejected) {
-    patchBreeze({ session: null })
-    await saveBreeze({ appKey: breeze.appKey })
-  } else if (fyers.session === rejected) {
-    patchFyers({ session: null })
-    await clearSession()
-  }
+export async function dropSession(rejected: Session | null) {
+  const provider = rejected && Object.keys(get().logins).find(id => get().logins[id].session === rejected)
+  if (!provider) return
+  patchLogin(provider, { session: null })
+  await clearSession(provider)
 }
 
 export async function loadConnection() {
-  const [source, creds, bz] = await Promise.all([loadDataSource(), loadCredentials(), loadBreeze()])
-  useConnection.setState({ source })
-  patchFyers({ appId: creds?.appId ?? '', hasSecret: !!creds?.secret, session: creds?.session && sessionValid(creds.session) ? creds.session : null, loginError: null })
-  patchBreeze({ appKey: bz?.appKey || defaultAppKey(), session: bz?.session && sessionValid(bz.session) ? bz.session : null, loginError: null })
+  const [source, ...logins] = await Promise.all([
+    loadDataSource(),
+    ...PROVIDERS.list.filter(p => p.login).map(async (p): Promise<[string, LoginState]> => {
+      const saved = await loadLogin(p.id)
+      const { fields, hasSecret } = visible(saved?.fields ?? {})
+      return [p.id, { fields: { ...p.login!.defaults?.(), ...fields }, hasSecret, session: saved && sessionValid(saved.session) ? saved.session : null, error: null }]
+    }),
+  ])
+  // A provider that is no longer part of the app falls back to the shared data.
+  useConnection.setState({ source: PROVIDERS.get(source) ? source : 'market', logins: Object.fromEntries(logins) })
 }
 
-export const connectFyers = (appId: string, secret: string, remember: boolean) => beginLogin(appId.trim(), secret.trim(), remember)
-export const connectBreeze = (appKey: string) => beginBreezeLogin(appKey.trim())
-
-/** Forget a login on request. FYERS also forgets a remembered secret. */
-export async function forgetFyers() {
-  const creds = await loadCredentials()
-  if (creds) await saveCredentials({ appId: creds.appId })
-  useConnection.setState({ fyers: { appId: creds?.appId ?? '', hasSecret: false, session: null, loginError: null } })
-}
-export async function forgetBreeze() {
-  await saveBreeze({ appKey: useConnection.getState().breeze.appKey })
-  patchBreeze({ session: null, loginError: null })
+export async function acceptLogin(provider: string, login: Login) {
+  await saveLogin(provider, login)
+  patchLogin(provider, { ...visible(login.fields), session: login.session, error: null })
 }
 
-export async function checkBreezeHelper() {
-  const info = await helperInfo()
-  patchBreeze({ helper: info.available ? 'ok' : 'missing', needsLogin: info.needsLogin })
+/** Forget a login on request, with any remembered secret. The other fields stay, for next time. */
+export async function forgetLogin(provider: string) {
+  await saveLogin(provider, { fields: loginOf(provider).fields })
+  patchLogin(provider, { hasSecret: false, session: null, error: null })
 }

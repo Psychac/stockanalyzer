@@ -1,5 +1,6 @@
 import type { CandleSet, Timeframe } from './types'
-import { makeContext, series, type EvalContext } from './scanner'
+import type { EvalContext } from './indicator'
+import { makeContext, series } from './scanner'
 
 /** Snapshot states. Persistent lifecycle tracking (target/stop/expired) arrives with the signals table. */
 export type SignalState = 'watching' | 'setup_forming' | 'entry_eligible' | 'missed_entry' | 'data_insufficient'

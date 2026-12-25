@@ -22,6 +22,7 @@ export class BreezeProvider implements MarketDataProvider {
   readonly id = 'breeze' as const
   readonly label = 'ICICI Breeze'
   readonly isLive = true
+  readonly indices = BREEZE_INDICES
   private status: ConnectionStatus = { state: 'disconnected', note: 'Not connected' }
   stream: BreezeStream | null = null
 
@@ -53,9 +54,11 @@ export class BreezeProvider implements MarketDataProvider {
     return this.fetchCode(code, fromMs, toMs)
   }
 
-  /** Daily bars for an NSE index by its Breeze stock_code (e.g. CNXBAN). */
-  getIndexCandles(code: string, sinceMs: number): Promise<Candle[]> {
-    return this.fetchCode(code, sinceMs, this.now())
+  /** Daily bars for one of `indices`. */
+  async getIndexCandles(id: string, sinceMs: number): Promise<Candle[]> {
+    const index = BREEZE_INDICES.find(i => i.id === id)
+    if (!index) throw new ProviderError(`Breeze has no index ${id}.`, 'api')
+    return this.fetchCode(index.code, sinceMs, this.now())
   }
 
   private async fetchCode(code: string, fromMs: number, toMs: number): Promise<Candle[]> {
@@ -100,6 +103,7 @@ export class BreezeProvider implements MarketDataProvider {
   watch(i: Instrument) { this.stream?.add(i) }
 
   stopStream() { this.stream?.stop(); this.stream = null }
+  streamStatus() { return { failed: this.stream?.state === 'error', message: this.stream?.message ?? null } }
 
   /** Whatever the live feed has delivered so far. Empty until the market is open and the socket is connected. */
   async getQuotes(_instruments: Instrument[]): Promise<Quote[]> { return this.stream?.latest() ?? [] }
