@@ -1,0 +1,236 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Candle, CandleSet, DataSource, Instrument } from '../domain/types'
+import { sessionOpen } from '../domain/time'
+import { ProviderError } from '../providers/errors'
+import type { MarketDataProvider, Quote } from '../providers/types'
+
+/** A Wednesday in market hours, so quotes are polled. */
+const NOW = Date.parse('2026-12-23T11:00:00+05:30')
+
+const h = vi.hoisted(() => {
+  Object.assign(globalThis, {
+    location: { hash: '' }, window: { addEventListener: () => undefined }, document: { visibilityState: 'visible' },
+  })
+  return { provider: null as unknown, manifest: null as unknown, sync: null as unknown }
+})
+
+vi.mock('../db/db', () => {
+  const table = () => ({ put: async () => undefined, update: async () => undefined, delete: async () => undefined, toArray: async () => [], orderBy: () => ({ reverse: () => ({ toArray: async () => [] }) }) })
+  const nothing = async () => undefined
+  return {
+    db: { shortlist: table(), scanners: table(), scanRuns: table() },
+    cacheFor: () => ({ get: nothing, put: nothing }), marketCache: { get: nothing, put: nothing },
+    DEFAULT_SETTINGS: {}, saveSettings: nothing, loadSettings: async () => ({}), loadMarketMeta: async () => ({}), clearMarketCache: nothing,
+    saveDataSource: nothing, saveBreeze: nothing, saveCredentials: nothing, clearSession: nothing, loadCredentials: async () => null, loadBreeze: async () => null, loadDataSource: async () => 'market',
+  }
+})
+vi.mock('../providers/fyers/provider', () => ({ FyersProvider: class { constructor() { return h.provider as object } } }))
+vi.mock('../market/client', async original => ({
+  ...(await original<typeof import('../market/client')>()),
+  fetchManifest: async () => h.manifest,
+  fetchSearchIndex: async () => null,
+  syncExchange: (...a: unknown[]) => (h.sync as (...a: unknown[]) => unknown)(...a),
+}))
+
+import { setSource, star, unstar } from './app'
+import { dropSession, patchFyers, useConnection } from './connection'
+import { benchmarkFor, loadMarket, resetLive, useLive } from './live'
+import { clearMarketData, historyOf, loadMarketData, useMarket } from './market'
+import { runWatchlistScan, useScanners } from './scanners'
+import { useWatchlist } from './watchlist'
+import { PRESETS } from '../domain/presets'
+
+const deferred = <T,>() => { let resolve!: (v: T) => void, reject!: (e: unknown) => void; const promise = new Promise<T>((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
+const settle = () => vi.advanceTimersByTimeAsync(0)
+const bar = (date: string, c: number): Candle => ({ t: sessionOpen(date), o: c, h: c, l: c, c, v: 1, closed: true })
+const BARS = [bar('2026-12-21', 100), bar('2026-12-22', 101)]
+const setOf = (instrument: Instrument, source: DataSource, candles = BARS): CandleSet => ({ instrument, timeframe: '1D', candles, source, asOf: candles[candles.length - 1].t })
+const quote = (id: string, ltp: number): Quote => ({ instrumentId: id, ltp, prevClose: 101, at: NOW, source: 'fyers' })
+const watch = (...ids: string[]) => useWatchlist.setState({ shortlist: ids.map(instrumentId => ({ instrumentId, status: 'watching', note: '', addedAt: 1, source: 't' })) })
+const session = () => ({ appId: 'A', accessToken: 'T', expiresAt: NOW + 3_600_000 }) as NonNullable<ReturnType<typeof useConnection.getState>['fyers']['session']>
+const fakeProvider = (over: Partial<MarketDataProvider> = {}): MarketDataProvider => ({
+  id: 'fyers', label: 'FYERS', isLive: true, connect: async () => undefined, disconnect: async () => undefined, getConnectionStatus: () => ({ state: 'connected', since: 0 }),
+  getHistoricalCandles: async i => setOf(i, 'fyers'), getQuotes: async () => [], ...over,
+})
+const lastClose = (id: string) => useLive.getState().sets.get(id)?.candles.at(-1)?.c
+const sources = () => new Set([...useLive.getState().sets.values()].map(s => s.source))
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW })
+  patchFyers({ session: session() })
+  useConnection.setState({ source: 'market' })
+  watch('NSE:TCS')
+  resetLive()
+})
+afterEach(async () => {
+  watch()
+  await setSource('market') // stops timers left by a live source
+  vi.useRealTimers()
+})
+
+describe('switching the data source', () => {
+  it('drops a slow load from the source that was left', async () => {
+    const slow = deferred<CandleSet>()
+    h.provider = fakeProvider({ getHistoricalCandles: () => slow.promise })
+    const first = setSource('fyers')
+    await settle()
+    await setSource('demo')
+    slow.resolve(setOf({ id: 'NSE:TCS', exchange: 'NSE', symbol: 'TCS', name: 'TCS', sector: 'IT', kind: 'equity' }, 'fyers'))
+    await first
+    expect(sources()).toEqual(new Set(['demo']))
+    expect(useLive.getState().feed.mode).toBe('demo')
+  })
+
+  it('stops asking the broker once nobody is waiting', async () => {
+    watch('NSE:A', 'NSE:B', 'NSE:C')
+    const slow = deferred<CandleSet>()
+    const history = vi.fn((_i: Instrument) => slow.promise)
+    h.provider = fakeProvider({ getHistoricalCandles: history })
+    const first = setSource('fyers')
+    await settle()
+    await setSource('demo')
+    slow.resolve(setOf(history.mock.calls[0][0], 'fyers'))
+    await first
+    expect(history).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes the old prices off the screen before the new source has answered', async () => {
+    await setSource('demo')
+    expect(useLive.getState().sets.size).toBeGreaterThan(0)
+    h.provider = fakeProvider({ connect: () => new Promise(() => undefined) })
+    void setSource('fyers')
+    expect(useLive.getState()).toMatchObject({ sets: new Map(), extras: new Map(), benchmark: null, marketStatus: 'loading' })
+  })
+
+  it('drops quotes that arrive after the switch', async () => {
+    const late = deferred<Quote[]>()
+    h.provider = fakeProvider({ getQuotes: () => late.promise })
+    await setSource('fyers')
+    await setSource('demo')
+    const before = lastClose('NSE:TCS')
+    late.resolve([quote('NSE:TCS', 9999)])
+    await settle()
+    expect(lastClose('NSE:TCS')).toBe(before)
+    expect(useLive.getState().feed.mode).toBe('demo')
+  })
+
+  it('a late sign-in failure does not touch the new source', async () => {
+    const connect = deferred<void>()
+    h.provider = fakeProvider({ connect: () => connect.promise })
+    const first = setSource('fyers')
+    await settle()
+    await setSource('demo')
+    connect.reject(new ProviderError('expired', 'auth'))
+    await first
+    expect(useLive.getState().feed).toMatchObject({ mode: 'demo', message: null })
+    expect(useConnection.getState().fyers.session).toBeNull()
+  })
+})
+
+describe('changes during a poll', () => {
+  it('keeps a removed stock removed, and still updates the others', async () => {
+    watch('NSE:TCS', 'NSE:INFY')
+    const late = deferred<Quote[]>()
+    h.provider = fakeProvider({ getQuotes: () => late.promise })
+    await setSource('fyers')
+    await unstar('NSE:TCS')
+    late.resolve([quote('NSE:TCS', 150), quote('NSE:INFY', 151)])
+    await settle()
+    expect([...useLive.getState().sets.keys()]).toEqual(['NSE:INFY'])
+    expect(lastClose('NSE:INFY')).toBe(151)
+  })
+
+  it('keeps a stock starred while the quotes were on their way', async () => {
+    const late = deferred<Quote[]>()
+    h.provider = fakeProvider({ getQuotes: () => late.promise })
+    await setSource('fyers')
+    await star('NSE:INFY', 't')
+    await settle()
+    late.resolve([quote('NSE:TCS', 150)])
+    await settle()
+    expect([...useLive.getState().sets.keys()].sort()).toEqual(['NSE:INFY', 'NSE:TCS'])
+    expect(lastClose('NSE:TCS')).toBe(150)
+  })
+})
+
+it('loads a stock that was starred while the source was still loading', async () => {
+  const slow = deferred<void>()
+  h.provider = fakeProvider({ connect: () => slow.promise })
+  const load = setSource('fyers')
+  await settle()
+  await star('NSE:INFY', 't')
+  slow.resolve()
+  await load
+  await settle()
+  expect([...useLive.getState().sets.keys()].sort()).toEqual(['NSE:INFY', 'NSE:TCS'])
+})
+
+it('refreshing the same source keeps the current prices until new ones arrive', async () => {
+  h.provider = fakeProvider()
+  await setSource('fyers')
+  h.provider = fakeProvider({ connect: () => new Promise(() => undefined) })
+  void loadMarket()
+  expect(lastClose('NSE:TCS')).toBe(101)
+})
+
+it('a rejected session does not remove the one that replaced it', async () => {
+  const old = useConnection.getState().fyers.session
+  const fresh = session()
+  patchFyers({ session: fresh })
+  await dropSession(old)
+  expect(useConnection.getState().fyers.session).toBe(fresh)
+})
+
+it('never measures demo prices against a real index, or the reverse', async () => {
+  await setSource('demo')
+  useMarket.setState({ indexHistory: new Map([['NSE:NIFTY500', { name: 'Nifty 500', candles: BARS }]]) })
+  const i: Instrument = { id: 'NSE:X', exchange: 'NSE', symbol: 'X', name: 'X', sector: '', kind: 'equity' }
+  expect(benchmarkFor(setOf(i, 'demo'))?.source).toBe('demo')
+  expect(benchmarkFor(setOf(i, 'market'))?.instrument.id).toBe('NSE:NIFTY500')
+  useMarket.setState({ indexHistory: new Map() })
+  expect(benchmarkFor(setOf(i, 'market'))).toBeNull()
+})
+
+it('drops a watchlist scan when the source changes part-way', async () => {
+  await setSource('demo')
+  const cfg = PRESETS[0]
+  const scan = runWatchlistScan(cfg)
+  await setSource('market')
+  await vi.advanceTimersByTimeAsync(10)
+  await scan
+  expect(useScanners.getState().runs[cfg.id]).toBeUndefined()
+})
+
+describe('market-wide data', () => {
+  beforeEach(async () => {
+    await clearMarketData()
+    h.manifest = { latestDate: '2026-12-22', snapshots: {}, deltas: [], urls: {} }
+  })
+  const history = { dates: ['2026-12-22'], stocks: {} }
+
+  it('downloads once when two callers want the same exchange', async () => {
+    const sync = vi.fn(async () => ({ history, date: '2026-12-22', kind: 'snapshot' }))
+    h.sync = sync
+    expect(await Promise.all([loadMarketData(['NSE']), loadMarketData(['NSE'])])).toEqual([true, true])
+    expect(sync).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays cleared when cleared during a download', async () => {
+    const slow = deferred<unknown>()
+    h.sync = () => slow.promise
+    const load = loadMarketData(['NSE'])
+    const clear = clearMarketData()
+    slow.resolve({ history, date: '2026-12-22', kind: 'snapshot' })
+    await Promise.all([load, clear])
+    expect(historyOf('NSE')).toBeUndefined()
+    expect(useMarket.getState().market.status).toBe('idle')
+  })
+
+  it('carries on after a failed download', async () => {
+    h.sync = async () => { throw new Error('offline') }
+    expect(await loadMarketData(['NSE'])).toBe(false)
+    expect(useMarket.getState().market).toMatchObject({ status: 'error', message: 'offline' })
+    h.sync = async () => ({ history, date: '2026-12-22', kind: 'snapshot' })
+    expect(await loadMarketData(['NSE'])).toBe(true)
+  })
+})

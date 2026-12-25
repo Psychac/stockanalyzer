@@ -1,5 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
-import { useApp, type Route } from '../store'
+import { init } from '../stores/app'
+import { useLive } from '../stores/live'
+import { go, useNav, type Route } from '../stores/nav'
 import { Dashboard } from './pages/Dashboard'
 import { Discover } from './pages/Discover'
 import { Shortlist } from './pages/Shortlist'
@@ -47,11 +49,9 @@ function Page({ route }: { route: Route }) {
 }
 
 export function App() {
-  const route = useApp(s => s.route)
-  const go = useApp(s => s.go)
-  const init = useApp(s => s.init)
-  const set = useApp(s => s.benchmark)
-  useEffect(() => { void init() }, [init])
+  const route = useNav(s => s.route)
+  const set = useLive(s => s.benchmark)
+  useEffect(() => { void init() }, [])
   useEffect(() => { window.scrollTo({ top: 0 }) }, [route])
 
   return (

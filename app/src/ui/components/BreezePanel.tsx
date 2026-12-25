@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useApp } from '../../store'
+import { connectBreezeWithCode, disconnectBreeze } from '../../stores/app'
+import { checkBreezeHelper, connectBreeze, useConnection } from '../../stores/connection'
+import { loadMarket, useLive } from '../../stores/live'
 import { runBreezeDiagnostics, type DiagStep } from '../../providers/breeze/diagnostics'
 import { breezeRedirectUri } from '../../providers/breeze/session'
 import { dateTime } from '../format'
@@ -10,16 +12,17 @@ const dotClass = (s: DiagStep['status']) => (s === 'ok' ? 'bg-up/20 text-up' : s
 const dotGlyph = (s: DiagStep['status']) => (s === 'ok' ? '✓' : s === 'fail' ? '✗' : '!')
 
 export function BreezePanel() {
-  const { breeze, feed, marketStatus, connectBreeze, connectBreezeWithCode, disconnectBreeze, checkBreezeHelper, loadMarket } = useApp()
+  const breeze = useConnection(s => s.breeze)
+  const feed = useLive(s => s.feed)
+  const loading = useLive(s => s.marketStatus === 'loading')
   const [appKey, setAppKey] = useState(breeze.appKey)
   const [code, setCode] = useState('')
   const [steps, setSteps] = useState<DiagStep[] | null>(null)
   const [running, setRunning] = useState(false)
   const auth = useAuth()
   const session = breeze.session
-  const loading = marketStatus === 'loading'
   const helperTone = breeze.helper === 'ok' ? 'border-up/30 bg-up/5 text-mute' : breeze.helper === 'missing' ? 'border-down/40 bg-down/5 text-down' : 'border-line text-mute'
-  useEffect(() => { void checkBreezeHelper() }, [checkBreezeHelper, auth.signedIn])
+  useEffect(() => { void checkBreezeHelper() }, [auth.signedIn])
 
   async function diagnose() {
     setRunning(true)

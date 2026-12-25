@@ -20,6 +20,8 @@ export interface LoadOptions {
   now: number
   cache: CandleCache
   onProgress?: (done: number, total: number) => void
+  /** Checked before each stock; true stops early, so a load nobody is waiting for spends no more API calls. */
+  cancelled?: () => boolean
 }
 
 export interface LoadResult {
@@ -49,6 +51,7 @@ export async function loadMarket(o: LoadOptions): Promise<LoadResult> {
   let done = 0
 
   for (const inst of all) {
+    if (o.cancelled?.()) break
     const cached = await o.cache.get(inst.id)
     let candles = cached?.candles ?? []
     const upToDate = !!cached && cached.fetchedAt >= needFetchedAfter

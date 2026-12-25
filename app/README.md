@@ -126,7 +126,7 @@ Why FYERS is the portable choice, what is verified and what is not: [`../docs/pr
 | `src/providers` | Provider contract, demo adapter, FYERS and Breeze adapters, cache-first loader |
 | `api/` | Breeze relay (Vercel functions plus the shared module the dev server also uses) |
 | `src/db` | Dexie schema, settings, candle cache, export/import. Credentials sit in a separate table that export never reads. |
-| `src/store.ts` | Zustand app state |
+| `src/stores/` | App state: one small Zustand store per area, with its actions |
 | `src/ui` | Pages and components |
 
 ## Not built yet

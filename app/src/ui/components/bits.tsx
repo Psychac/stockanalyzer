@@ -1,7 +1,12 @@
 import type { ReactNode } from 'react'
 import type { CandleSet } from '../../domain/types'
 import { STATE_LABEL, type SignalState } from '../../domain/trade'
-import { useApp } from '../../store'
+import { setSource, star, unstar } from '../../stores/app'
+import { useConnection } from '../../stores/connection'
+import { loadMarket, useLive } from '../../stores/live'
+import { go, useNav } from '../../stores/nav'
+import { openIndex } from '../../stores/stocks'
+import { useWatchlist } from '../../stores/watchlist'
 import { isMarketOpen } from '../../domain/time'
 import { dateOnly, pct, price, timeOnly, tone } from '../format'
 import { isGauge } from '../../indices'
@@ -20,9 +25,9 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 
 /** Always visible: tells the user what the numbers on screen actually are (spec §5.5). */
 export function DataBadge({ set, compact }: { set?: CandleSet | null; compact?: boolean }) {
-  const feed = useApp(s => s.feed)
-  const source = useApp(s => s.source)
-  const loading =useApp(s => s.marketStatus === 'loading')
+  const feed = useLive(s => s.feed)
+  const source = useConnection(s => s.source)
+  const loading =useLive(s => s.marketStatus === 'loading')
   const now = Date.now()
   const open = isMarketOpen(now)
   const view = loading ? { text: 'LOADING', tone: 'accent', tip: 'Loading market data…' } : {
@@ -52,12 +57,10 @@ export function DataBadge({ set, compact }: { set?: CandleSet | null; compact?: 
 
 /** Explains degraded states and load progress; renders nothing when everything is healthy. */
 export function FeedBanner() {
-  const feed = useApp(s => s.feed)
-  const status = useApp(s => s.marketStatus)
-  const go = useApp(s => s.go)
-  const loadMarket = useApp(s => s.loadMarket)
-  const route = useApp(s => s.route)
-  const source = useApp(s => s.source)
+  const feed = useLive(s => s.feed)
+  const status = useLive(s => s.marketStatus)
+  const route = useNav(s => s.route)
+  const source = useConnection(s => s.source)
   if (status === 'loading' && feed.progress) {
     const pct = Math.round((feed.progress.done / feed.progress.total) * 100)
     return (
@@ -96,10 +99,8 @@ export function Empty({ icon = '◌', title, children }: { icon?: string; title:
 
 /** Shown instead of a page's content when no market data could be loaded. */
 export function NoData() {
-  const error = useApp(s => s.marketError)
-  const go = useApp(s => s.go)
-  const setSource = useApp(s => s.setSource)
-  const source = useApp(s => s.source)
+  const error = useLive(s => s.marketError)
+  const source = useConnection(s => s.source)
   return (
     <Empty icon="⚠" title="No market data">
       {error ?? 'Nothing has been loaded yet.'}
@@ -161,14 +162,12 @@ export function Sparkline({ values, width = 84, height = 28 }: { values: number[
 }
 
 export function StarButton({ instrumentId, source }: { instrumentId: string; source: string }) {
-  const on = useApp(s => s.shortlist.some(x => x.instrumentId === instrumentId))
-  const add = useApp(s => s.addToShortlist)
-  const remove = useApp(s => s.removeFromShortlist)
+  const on = useWatchlist(s => s.shortlist.some(x => x.instrumentId === instrumentId))
   return (
     <button
       className={`grid h-8 w-8 place-items-center rounded-lg text-lg transition hover:bg-panel2 ${on ? 'text-warn' : 'text-mute'}`}
       aria-label={on ? 'Remove from shortlist' : 'Add to shortlist'}
-      onClick={e => { e.stopPropagation(); void (on ? remove(instrumentId) : add(instrumentId, source)) }}
+      onClick={e => { e.stopPropagation(); void (on ? unstar(instrumentId) : star(instrumentId, source)) }}
     >
       {on ? '★' : '☆'}
     </button>
@@ -189,10 +188,9 @@ export function ExchangeTag({ id, className = '' }: { id: string; className?: st
 }
 
 export function IndexStrip() {
-  const levels = useApp(s => s.indexLevels)
-  const source = useApp(s => s.source)
-  const status = useApp(s => s.marketStatus)
-  const openIndex = useApp(s => s.openIndex)
+  const levels = useLive(s => s.indexLevels)
+  const source = useConnection(s => s.source)
+  const status = useLive(s => s.marketStatus)
   // Demo data must never sit beside real index levels.
   if (source === 'demo' || status !== 'ready') return null
   if (levels.length === 0) {

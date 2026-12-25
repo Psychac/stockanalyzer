@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useApp } from '../../store'
+import { useLive } from '../../stores/live'
+import { useMarket } from '../../stores/market'
+import { go } from '../../stores/nav'
+import { useSettings } from '../../stores/settings'
+import { openChart, openIndex, setFor, useStocks } from '../../stores/stocks'
+import { useWatchlist } from '../../stores/watchlist'
 import { STRATEGIES, sizePosition } from '../../domain/trade'
 import { DataBadge, Disclaimer, ExchangeTag, NoData, PageHeader, ScoreRing, Skeleton, StarButton, StateBadge } from '../components/bits'
 import { PriceChart, type ChartOptions } from '../components/PriceChart'
@@ -16,14 +21,13 @@ const TOGGLES: { key: keyof ChartOptions; label: string }[] = [
 ]
 
 export function Charts() {
-  const status = useApp(s => s.marketStatus)
-  const shortlist = useApp(s => s.shortlist)
-  const setFor = useApp(s => s.setFor)
-  const settings = useApp(s => s.settings)
-  const chartSymbol = useApp(s => s.chartSymbol)
-  const extras = useApp(s => s.extras)
-  const extraStatus = useApp(s => s.extraStatus)
-  const feed = useApp(s => s.feed)
+  const status = useLive(s => s.marketStatus)
+  const shortlist = useWatchlist(s => s.shortlist)
+  const settings = useSettings()
+  const chartSymbol = useStocks(s => s.chartSymbol)
+  const extras = useLive(s => s.extras)
+  const extraStatus = useStocks(s => s.extraStatus)
+  const feed = useLive(s => s.feed)
 
   const [opts, setOpts] = useState<ChartOptions>(() => {
     try { return { ...DEFAULT_OPTS, ...JSON.parse(localStorage.getItem('chartOpts') ?? '{}') } } catch { return DEFAULT_OPTS }
@@ -34,10 +38,10 @@ export function Charts() {
 
   const id = chartSymbol ?? shortlist[0]?.instrumentId
   // Subscribing to these is what makes live prices, newly opened stocks and freshly loaded market data redraw the page.
-  const liveSets = useApp(s => s.sets)
-  const marketCounts = useApp(s => s.market.counts)
+  const liveSets = useLive(s => s.sets)
+  const marketCounts = useMarket(s => s.market.counts)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const set = useMemo(() => (id ? setFor(id) : undefined), [id, setFor, liveSets, extras, marketCounts])
+  const set = useMemo(() => (id ? setFor(id) : undefined), [id, liveSets, extras, marketCounts])
   const strategy = STRATEGIES.find(s => s.id === strategyId)!
   const isIndex = set?.instrument.kind === 'index'
   const [tf, setTf] = useChartTimeframe()
@@ -174,12 +178,9 @@ const Row = ({ k, v, cls = '' }: { k: string; v: string; cls?: string }) => (
 
 /** One picker for indices and stocks: indices from the dashboard's list, stocks from your watchlist plus anything you opened. */
 function InstrumentPicker({ id }: { id: string | undefined }) {
-  const shortlist = useApp(s => s.shortlist)
-  const setFor = useApp(s => s.setFor)
-  const extras = useApp(s => s.extras)
-  const levels = useApp(s => s.indexLevels)
-  const openChart = useApp(s => s.openChart)
-  const openIndex = useApp(s => s.openIndex)
+  const shortlist = useWatchlist(s => s.shortlist)
+  const extras = useLive(s => s.extras)
+  const levels = useLive(s => s.indexLevels)
   const byId = new Map<string, Instrument>()
   for (const s of shortlist) { const i = setFor(s.instrumentId)?.instrument; if (i) byId.set(i.id, i) }
   for (const e of extras.values()) if (e.instrument.kind !== 'index') byId.set(e.instrument.id, e.instrument)
@@ -197,7 +198,7 @@ const INDEX_TOGGLES = TOGGLES.filter(t => t.key !== 'volume')
 
 /** An index is not tradable, so no trade plan or sizing: the picture, the levels, and how it has been trending. */
 function IndexView({ set, opts, setOpts }: { set: import('../../domain/types').CandleSet; opts: ChartOptions; setOpts: (o: ChartOptions) => void }) {
-  const level = useApp(s => s.indexLevels.find(l => l.id === set.instrument.id))
+  const level = useLive(s => s.indexLevels.find(l => l.id === set.instrument.id))
   const stats = indexStats(set.candles)
   const c = set.candles
   const last = c[c.length - 1]
@@ -293,7 +294,6 @@ function ChartArea({ td, tf, options, plan, height }: { td: TimeframeData; tf: T
 }
 
 function EmptyChart() {
-  const go = useApp(s => s.go)
   return (
     <div className="card flex flex-col items-center gap-2 px-6 py-14 text-center">
       <div className="text-3xl text-mute">▤</div>

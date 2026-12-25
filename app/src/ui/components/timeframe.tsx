@@ -3,7 +3,7 @@ import type { Candle, CandleSet, Timeframe } from '../../domain/types'
 import { CHART_TFS, aggregate, isIntraday } from '../../domain/timeframes'
 import { isMarketOpen } from '../../domain/time'
 import { IntradayError, fetchIntraday, intradayAvailable, mergeBars, upstoxKey } from '../../market/intraday'
-import { useApp } from '../../store'
+import { isinFor } from '../../stores/market'
 
 const KEY = 'chartTf'
 const VALID = new Set(CHART_TFS.map(t => t.key))
@@ -31,7 +31,6 @@ const REFRESH_MS = 45_000
  * fetched for this one chart only, then refreshed every 45 s while the market is open and the page is visible.
  */
 export function useTimeframeData(set: CandleSet | undefined, tf: Timeframe): TimeframeData {
-  const isinFor = useApp(s => s.isinFor)
   const [intra, setIntra] = useState<{ key: string; set: CandleSet } | null>(null)
   const [state, setState] = useState<{ key: string; loading: boolean; error: string | null }>({ key: '', loading: false, error: null })
   const id = set?.instrument.id

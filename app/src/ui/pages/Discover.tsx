@@ -1,5 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
-import { allScanners, useApp } from '../../store'
+import { useLive } from '../../stores/live'
+import { useMarket } from '../../stores/market'
+import { allScanners, deleteScanner, runMarketScan, runWatchlistScan, saveScanner, useScanners } from '../../stores/scanners'
+import { openChart } from '../../stores/stocks'
+import { useWatchlist } from '../../stores/watchlist'
 import { PRESETS, REQUIRES_LABEL, blankScanner, duplicateScanner, isPreset } from '../../domain/presets'
 import { scannerSchema, ruleLabel, fmtNum, type Group, type NodeResult, type Node, type ScannerConfig, type ScanResult } from '../../domain/scanner'
 import { DataBadge, Disclaimer, Empty, ExchangeTag, PageHeader, ScoreRing, StarButton } from '../components/bits'
@@ -37,7 +41,6 @@ function Rules({ n, depth = 0 }: { n: Node; depth?: number }) {
 
 function ResultRow({ r, source }: { r: ScanResult; source: string }) {
   const [open, setOpen] = useState(false)
-  const openChart = useApp(s => s.openChart)
   return (
     <li className={`border-b border-line/50 last:border-0 ${r.matched ? '' : 'opacity-60'}`}>
       <div className="flex cursor-pointer items-center gap-3 px-3 py-2.5 transition hover:bg-panel2/40" onClick={() => setOpen(!open)}>
@@ -80,17 +83,13 @@ function ResultRow({ r, source }: { r: ScanResult; source: string }) {
 }
 
 export function Discover() {
-  const user = useApp(s => s.userScanners)
-  const runs = useApp(s => s.runs)
-  const status = useApp(s => s.marketStatus)
-  const instruments = useApp(s => s.instruments)
-  const benchmark = useApp(s => s.benchmark)
-  const run = useApp(s => s.run)
-  const runMarketScan = useApp(s => s.runMarketScan)
-  const market = useApp(s => s.market)
-  const scan = useApp(s => s.scan)
-  const save = useApp(s => s.saveScanner)
-  const del = useApp(s => s.deleteScanner)
+  const user = useScanners(s => s.userScanners)
+  const runs = useScanners(s => s.runs)
+  const status = useLive(s => s.marketStatus)
+  const instruments = useLive(s => s.instruments)
+  const benchmark = useLive(s => s.benchmark)
+  const market = useMarket(s => s.market)
+  const scan = useScanners(s => s.scan)
   const scanners = useMemo(() => allScanners(user), [user])
   const [selId, setSelId] = useState(PRESETS[0].id)
   const [editing, setEditing] = useState<{ cfg: ScannerConfig; isNew: boolean } | null>(null)
@@ -109,7 +108,7 @@ export function Discover() {
   const sel = scanners.find(s => s.id === selId) ?? scanners[0]
   const lastRun = runs[sel.id]
   const stale = lastRun && lastRun.scannerVersion !== sel.version
-  const marketSectors = useApp(s => s.marketSectors)
+  const marketSectors = useMarket(s => s.marketSectors)
   // Live/demo stocks and the market-wide list name sectors differently; both are offered, and a stock matches on its own name.
   const sectors = useMemo(() => [...new Set([...instruments.map(i => i.sector), ...marketSectors])].sort(), [instruments, marketSectors])
   const matches = lastRun?.results.filter(r => r.matched) ?? []
@@ -118,18 +117,18 @@ export function Discover() {
   const blocked = sel.requires ? REQUIRES_LABEL[sel.requires] : null
 
   const marketScan = universe !== 'watchlist'
-  const watchCount = useApp(s => s.shortlist.length)
+  const watchCount = useWatchlist(s => s.shortlist.length)
   const scanning = !!scan || market.status === 'loading'
   const onRun = () => {
     setLimit(100)
     if (marketScan) void runMarketScan(sel, universe, { listedOnce })
-    else void run(sel)
+    else void runWatchlistScan(sel)
     // On a phone the results sit below the fold; bring them into view.
     if (window.innerWidth < 1024) setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
   }
 
   const edit = () => setEditing(isPreset(sel.id) ? { cfg: duplicateScanner(sel, `${sel.name} (mine)`), isNew: true } : { cfg: sel, isNew: false })
-  const onSave = async (cfg: ScannerConfig) => { await save(cfg); setSelId(cfg.id); setEditing(null); setNote(null) }
+  const onSave = async (cfg: ScannerConfig) => { await saveScanner(cfg); setSelId(cfg.id); setEditing(null); setNote(null) }
 
   const exportOne = () => {
     const a = document.createElement('a')
@@ -142,7 +141,7 @@ export function Discover() {
     try {
       const parsed = scannerSchema.parse(JSON.parse(await f.text())) as ScannerConfig
       const copy = duplicateScanner(parsed, parsed.name)
-      await save(copy)
+      await saveScanner(copy)
       setSelId(copy.id)
       setNote(`Imported "${copy.name}".`)
     } catch (e) { setNote(`Import failed: ${e instanceof Error ? e.message.slice(0, 120) : 'invalid file'}`) }
@@ -210,8 +209,8 @@ export function Discover() {
                 <button className="btn btn-primary order-first w-full !py-2.5 sm:order-last sm:w-auto sm:!py-2" disabled={!!blocked || scanning || (!marketScan && (status !== 'ready' || watchCount === 0))} onClick={onRun}>{scanning ? 'Scanning…' : lastRun ? 'Re-run scan' : 'Run scan'}</button>
                 <button className="btn btn-sm sm:!px-3.5 sm:!py-2 sm:!text-sm" onClick={edit}>{isPreset(sel.id) ? 'Customize copy' : 'Edit'}</button>
                 {!isPreset(sel.id) && <>
-                  <button className="btn btn-sm sm:!px-3.5 sm:!py-2 sm:!text-sm" onClick={() => void save(duplicateScanner(sel)).then(() => setNote('Duplicated.'))}>Duplicate</button>
-                  <button className="btn btn-sm text-down sm:!px-3.5 sm:!py-2 sm:!text-sm" onClick={() => { if (confirm(`Delete "${sel.name}"?`)) { void del(sel.id); setSelId(PRESETS[0].id) } }}>Delete</button>
+                  <button className="btn btn-sm sm:!px-3.5 sm:!py-2 sm:!text-sm" onClick={() => void saveScanner(duplicateScanner(sel)).then(() => setNote('Duplicated.'))}>Duplicate</button>
+                  <button className="btn btn-sm text-down sm:!px-3.5 sm:!py-2 sm:!text-sm" onClick={() => { if (confirm(`Delete "${sel.name}"?`)) { void deleteScanner(sel.id); setSelId(PRESETS[0].id) } }}>Delete</button>
                 </>}
                 <button className="btn btn-sm sm:!px-3.5 sm:!py-2 sm:!text-sm" onClick={exportOne}>Export</button>
               </div>
@@ -261,8 +260,8 @@ export function Discover() {
 type Universe = 'watchlist' | 'NSE' | 'BSE' | 'ALL'
 
 function UniversePicker({ universe, onPick, listedOnce, onListedOnce }: { universe: Universe; onPick: (u: Universe) => void; listedOnce: boolean; onListedOnce: (v: boolean) => void }) {
-  const counts = useApp(s => s.market.counts)
-  const watchCount = useApp(s => s.shortlist.length)
+  const counts = useMarket(s => s.market.counts)
+  const watchCount = useWatchlist(s => s.shortlist.length)
   const opts: { key: Universe; label: string; hint?: string }[] = [
     { key: 'NSE', label: 'All NSE', hint: counts.NSE ? `${counts.NSE.toLocaleString('en-IN')}` : undefined },
     { key: 'BSE', label: 'All BSE', hint: counts.BSE ? `${counts.BSE.toLocaleString('en-IN')}` : undefined },
@@ -292,8 +291,8 @@ function UniversePicker({ universe, onPick, listedOnce, onListedOnce }: { univer
 
 /** Explains what a market-wide scan uses, and what it costs the first time. */
 function MarketNote() {
-  const market = useApp(s => s.market)
-  const index = useApp(s => s.searchIndex)
+  const market = useMarket(s => s.market)
+  const index = useMarket(s => s.searchIndex)
   const withSector = index ? index.filter(i => i[4]).length : 0
   return (
     <div className="mt-3 rounded-lg border border-line/70 bg-bg/40 p-2.5 text-xs text-mute">
@@ -309,8 +308,8 @@ function MarketNote() {
 }
 
 function ScanProgress() {
-  const market = useApp(s => s.market)
-  const scan = useApp(s => s.scan)
+  const market = useMarket(s => s.market)
+  const scan = useScanners(s => s.scan)
   const downloading = market.status === 'loading' && !scan
   const p = downloading ? (market.progress && market.progress.total ? market.progress.loaded / market.progress.total : 0) : scan ? scan.done / Math.max(1, scan.total) : 0
   const text = downloading

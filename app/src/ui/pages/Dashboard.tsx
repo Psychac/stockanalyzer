@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react'
-import { useApp } from '../../store'
+import { useConnection } from '../../stores/connection'
+import { useLive } from '../../stores/live'
+import { useMarket } from '../../stores/market'
+import { go } from '../../stores/nav'
+import { useSettings } from '../../stores/settings'
+import { openChart, openIndex, openMarketStock, setFor } from '../../stores/stocks'
+import { useWatchlist } from '../../stores/watchlist'
 import { STRATEGIES, type TradePlan } from '../../domain/trade'
 import { makeContext } from '../../domain/scanner'
 import type { Instrument } from '../../domain/types'
@@ -10,21 +16,16 @@ import { dateOnly, pct, price, tone } from '../format'
 import { staleNote } from '../../market/freshness'
 
 export function Dashboard() {
-  const status = useApp(s => s.marketStatus)
-  const source = useApp(s => s.source)
-  const sets = useApp(s => s.sets)
-  const benchmark = useApp(s => s.benchmark)
-  const shortlist = useApp(s => s.shortlist)
-  const settings = useApp(s => s.settings)
-  const pulse = useApp(s => s.pulse)
-  const marketCounts = useApp(s => s.market.counts)
-  const indexLevels = useApp(s => s.indexLevels)
-  const indexSpark = useApp(s => s.indexSpark)
-  const go = useApp(s => s.go)
-  const setFor = useApp(s => s.setFor)
-  const openChart = useApp(s => s.openChart)
-  const openIndex = useApp(s => s.openIndex)
-  const openMarketStock = useApp(s => s.openMarketStock)
+  const status = useLive(s => s.marketStatus)
+  const source = useConnection(s => s.source)
+  const sets = useLive(s => s.sets)
+  const benchmark = useLive(s => s.benchmark)
+  const shortlist = useWatchlist(s => s.shortlist)
+  const settings = useSettings()
+  const pulse = useMarket(s => s.pulse)
+  const marketCounts = useMarket(s => s.market.counts)
+  const indexLevels = useLive(s => s.indexLevels)
+  const indexSpark = useMarket(s => s.indexSpark)
   const [moversEx, setMoversEx] = useState<'NSE' | 'BSE'>('NSE')
   const demo = source === 'demo'
 

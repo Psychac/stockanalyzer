@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useApp } from '../../store'
+import { useConnection } from '../../stores/connection'
+import { useLive } from '../../stores/live'
+import { loadSearchIndex, useMarket } from '../../stores/market'
+import { openChart, openMarketStock, openStock } from '../../stores/stocks'
 import { loadMaster, rankMatches, type MasterRow } from '../../providers/breeze/master'
 
 type Hit = {
@@ -21,14 +24,10 @@ const KIND_LABEL: Record<Hit['kind'], string> = { live: 'Live', market: 'End-of-
  * or, for NSE stocks when Breeze is connected, fetches just that stock.
  */
 export function SearchBox() {
-  const sessionOn = useApp(s => !!s.breeze.session && s.source === 'breeze')
-  const index = useApp(s => s.searchIndex)
-  const loadSearchIndex = useApp(s => s.loadSearchIndex)
-  const openChart = useApp(s => s.openChart)
-  const liveSets = useApp(s => s.sets)
-  const demo = useApp(s => s.source === 'demo')
-  const openStock = useApp(s => s.openStock)
-  const openMarketStock = useApp(s => s.openMarketStock)
+  const sessionOn = useConnection(s => !!s.breeze.session && s.source === 'breeze')
+  const index = useMarket(s => s.searchIndex)
+  const liveSets = useLive(s => s.sets)
+  const demo = useConnection(s => s.source === 'demo')
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
   const [cursor, setCursor] = useState(0)
@@ -40,7 +39,7 @@ export function SearchBox() {
     void loadSearchIndex()
     // Breeze's own NSE list also covers illiquid names the market list leaves out.
     if (sessionOn && !master) loadMaster().then(setMaster).catch(() => setMaster([]))
-  }, [open, sessionOn, master, loadSearchIndex])
+  }, [open, sessionOn, master])
 
   useEffect(() => {
     const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }

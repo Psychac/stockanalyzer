@@ -1,6 +1,11 @@
 import { useEffect, useState, useRef } from 'react'
 import { exportData, importData, db } from '../../db/db'
-import { useApp } from '../../store'
+import { disconnectFyers, reloadUserData, removeMarketData, setSource } from '../../stores/app'
+import { connectFyers, useConnection } from '../../stores/connection'
+import { loadMarket, useLive } from '../../stores/live'
+import { loadMarketData, useMarket } from '../../stores/market'
+import { useProblems } from '../../stores/problems'
+import { setSettings, useSettings } from '../../stores/settings'
 import { Disclaimer, PageHeader } from '../components/bits'
 import { redirectUri } from '../../providers/fyers/auth'
 import { dateTime } from '../format'
@@ -20,9 +25,7 @@ const NumField = ({ label, value, onChange, suffix, step = 1 }: { label: string;
 )
 
 export function SettingsPage() {
-  const settings = useApp(s => s.settings)
-  const setSettings = useApp(s => s.setSettings)
-  const reload = useApp(s => s.reloadUserData)
+  const settings = useSettings()
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const patch = (p: Partial<typeof settings>) => void setSettings({ ...settings, ...p })
@@ -40,7 +43,7 @@ export function SettingsPage() {
   async function doImport(file: File) {
     try {
       const r = await importData(JSON.parse(await file.text()))
-      await reload()
+      await reloadUserData()
       setMsg({ ok: true, text: `Imported ${r.scanners} scanner(s) and ${r.shortlist} shortlist item(s).` })
     } catch (e) {
       setMsg({ ok: false, text: `Import failed: ${e instanceof Error ? e.message : String(e)}` })
@@ -93,14 +96,15 @@ export function SettingsPage() {
 }
 
 function MarketDataCard() {
-  const { source, fyers, feed, marketStatus, setSource, connectFyers, disconnectFyers, loadMarket } = useApp()
+  const { source, fyers } = useConnection()
+  const feed = useLive(s => s.feed)
+  const loading = useLive(s => s.marketStatus === 'loading')
   const [appId, setAppId] = useState(fyers.appId)
   const [secret, setSecret] = useState('')
   const [remember, setRemember] = useState(fyers.hasSecret)
   const [copied, setCopied] = useState(false)
   const redirect = redirectUri()
   const session = fyers.session
-  const loading = marketStatus === 'loading'
   const canConnect = appId.trim().length > 0 && (secret.trim().length > 0)
 
   return (
@@ -243,10 +247,9 @@ function IngestCard() {
 
 /** The market-wide end-of-day data downloaded from this project's own backend. */
 function MarketWideCard() {
-  const meta = useApp(s => s.marketMeta)
-  const market = useApp(s => s.market)
-  const loadMarketData = useApp(s => s.loadMarketData)
-  const clear = useApp(s => s.clearMarketData)
+  const meta = useMarket(s => s.marketMeta)
+  const market = useMarket(s => s.market)
+  const problems = Object.entries(useProblems(s => s.problems))
   const busy = market.status === 'loading'
   const total = (meta.NSE?.stocks ?? 0) + (meta.BSE?.stocks ?? 0)
   return (
@@ -271,8 +274,14 @@ function MarketWideCard() {
         })}
       </div>
       {market.message && <p className={`text-xs ${market.status === 'error' ? 'text-down' : 'text-warn'}`}>{market.message}</p>}
+      {problems.length > 0 && (
+        <div className="rounded-xl border border-warn/40 bg-warn/5 p-3 text-xs text-warn">
+          <p className="font-medium">Some data could not be loaded</p>
+          <ul className="mt-1 list-disc pl-4">{problems.map(([what, why]) => <li key={what}>{what}: {why}</li>)}</ul>
+        </div>
+      )}
       {total > 0 && (
-        <button className="btn btn-sm text-down" disabled={busy} onClick={() => { if (confirm('Remove the downloaded market-wide data from this device? You can download it again.')) void clear() }}>Remove downloaded data</button>
+        <button className="btn btn-sm text-down" disabled={busy} onClick={() => { if (confirm('Remove the downloaded market-wide data from this device? You can download it again.')) void removeMarketData() }}>Remove downloaded data</button>
       )}
     </section>
   )

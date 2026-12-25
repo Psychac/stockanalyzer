@@ -12,7 +12,7 @@ TypeScript, React 19, Vite 8, Tailwind 4, Zustand (state), Dexie over IndexedDB 
 | Providers | `src/providers` | `MarketDataProvider` contract plus adapters: `demo`, `fyers`, `breeze`. `loader.ts` is the cache-first loader. |
 | Market | `src/market` | Client for the shared backend (`client.ts`), intraday candles (`intraday.ts`), breadth summary for demo (`pulse.ts`). |
 | Persistence | `src/db` | Dexie schema, settings, candle cache, market cache, credentials, export/import. |
-| State | `src/store.ts` | One Zustand store: route, data source, loaded candle sets, feed status, shortlist, scanners, scan runs, indices. |
+| State | `src/stores/` | One small Zustand store per area: `nav`, `settings`, `connection` (data source and broker logins), `market` (shared end-of-day data), `live` (prices from the selected source), `watchlist`, `stocks` (what is being looked at), `scanners`, `problems` (failed background loads, listed in Settings). Actions are plain functions beside each store; those spanning several are in `app.ts`. Every load takes a token, and results from an older token are dropped. |
 | UI | `src/ui` | Pages (`pages/`) and components (`components/`). |
 | Backend | `api/` | Vercel functions. `api/_lib` holds shared modules (underscore keeps Vercel from routing them). |
 | Dev helper | `vite/breezeHelper.ts` | Serves the same Breeze relay inside `vite dev` and `vite preview`. |

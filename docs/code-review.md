@@ -49,17 +49,17 @@ Fix applied: no default. The proxies exist only when `MARKET_DATA_ORIGIN` is set
 
 ## Medium findings
 
-**7. Stale-snapshot overwrite in `pollQuotes`** (`src/store.ts`, about lines 238 to 277).
+**7. Stale-snapshot overwrite in `pollQuotes`. FIXED** (`src/stores/live.ts`, unit-tested) (`src/store.ts`, about lines 238 to 277).
 It reads `sets`, `extras` and `benchmark` before `await provider.getQuotes(...)`, then builds `new Map(sets)` from that old snapshot. If `attachLive` or `removeFromShortlist` changes `sets` during the await, the write reverts it. After a source switch, the old source's data can land in the new source's state.
 Fix: re-read `get()` after the await and give each load a generation token.
 
-**8. No concurrency control on `loadMarket` or `setSource`.**
+**8. No concurrency control on `loadMarket` or `setSource`. FIXED** (load token in `src/stores/live.ts`, unit-tested).
 Rapid switching interleaves loads. `scanRunning` guards market scans only; the watchlist `run` has no guard.
 
 **9. Import is only half validated. FIXED** (`src/db/backup.ts`, unit-tested).
 Scanners go through Zod, but shortlist rows and settings are written as-is, so a hand-edited file with `capital: "x"` gives NaN sizing. The `schema` field is written but never checked.
 
-**10. `store.ts` structure.**
+**10. `store.ts` structure. FIXED** (split into `src/stores/`; failed background loads are listed in Settings).
 Module-level mutable state (`pollTimer`, `streaming`, `streamStartedAt`) sits beside closure maps (`applied`, `marketHist`, `setCache`). The benchmark builder is duplicated in `marketBenchmark` and `runMarketScan`, and the two differ on the NSE fallback. There are 15 `catch` sites, several empty, which hides real failures.
 Suggested slices: live feed, market data, scanners, shortlist, auth.
 
@@ -78,11 +78,11 @@ The ingest sends a browser-like user agent to NSE and BSE and redistributes thei
 ## Low findings
 
 - Holidays are not modelled in market hours, bar finality or `validUntil`.
-- `init` registers a `hashchange` listener with no teardown; StrictMode registers it twice in dev.
+- (Fixed) `init` registers a `hashchange` listener with no teardown; StrictMode registers it twice in dev.
 - A failed FYERS or Breeze login switches the saved data source to that provider.
 - The scanner schema accepts `15m`, which cannot run.
 - Chart effects depend on `options` object identity; a new object each render rebuilds the chart. Not confirmed whether `Charts.tsx` memoises it.
-- `openStock` falls back to `get().instruments[0]?.id ?? id` when Breeze is unavailable.
+- (Fixed) `openStock` falls back to `get().instruments[0]?.id ?? id` when Breeze is unavailable.
 - The Breeze live path is covered only by synthetic ticks. There are no component or browser tests, although `main.tsx` mentions browser tests injecting state.
 - The commit history includes a "dummy commit".
 

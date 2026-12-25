@@ -4,6 +4,10 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-24 | State is one small store per area in `src/stores`, with actions as plain functions; `app.ts` holds the ones that span stores | Each store can be read and tested alone, and none imports `app.ts` | One store built from slices |
+| 2026-12-24 | One load token for the selected source; downloads of market files run one at a time | Late results are dropped in one place, and two callers share one download | Abort signals through every provider |
+| 2026-12-24 | Synthetic demo prices are never compared with a real index, or the reverse | A demo watchlist scan used the real Nifty 500 for relative strength | Leave it |
+| 2026-12-24 | Failed background loads are listed in Settings until the Data screen exists | They were swallowed | A banner on every page |
 | 2026-12-24 | Private database: Turso | Free tier has 5 GB, 10M row writes a month and 1-day restore | Supabase: 500 MB, no backups, pauses after a week idle |
 | 2026-12-24 | Password only in Phase 0; add a 6-digit code in Phase 4, before holdings are stored | Nothing sensitive is stored until then | Add the code now |
 | 2026-12-24 | Keep the current styling through Phase 0; settle the visual design before the navigation step | Structure first, so screens are reworked once | Redesign screens now |

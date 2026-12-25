@@ -1,19 +1,19 @@
 import { STATUSES, type ShortlistStatus } from '../../db/db'
-import { useApp } from '../../store'
+import { unstar } from '../../stores/app'
+import { useLive } from '../../stores/live'
+import { useMarket } from '../../stores/market'
+import { go } from '../../stores/nav'
+import { openChart, setFor } from '../../stores/stocks'
+import { updateItem, useWatchlist } from '../../stores/watchlist'
 import { Empty, ExchangeTag, PageHeader, Sparkline } from '../components/bits'
 import { dateOnly, pct, price, tone } from '../format'
 
 export function Shortlist() {
-  const shortlist = useApp(s => s.shortlist)
-  const setFor = useApp(s => s.setFor)
-  const marketStatus = useApp(s => s.market.status)
-  // Subscriptions that make market stocks and live prices resolve once their data arrives (setFor reads the store directly).
-  useApp(s => s.market.counts)
-  useApp(s => s.sets)
-  const update = useApp(s => s.updateShortlist)
-  const remove = useApp(s => s.removeFromShortlist)
-  const openChart = useApp(s => s.openChart)
-  const go = useApp(s => s.go)
+  const shortlist = useWatchlist(s => s.shortlist)
+  const marketStatus = useMarket(s => s.market.status)
+  // Subscriptions that make market stocks and live prices resolve once their data arrives (setFor reads the stores directly).
+  useMarket(s => s.market.counts)
+  useLive(s => s.sets)
 
   if (shortlist.length === 0) {
     return (
@@ -45,7 +45,7 @@ export function Shortlist() {
                     <article key={item.instrumentId} className="card p-4">
                       <div className="flex items-center gap-2 font-semibold">{item.instrumentId.replace(/^\w+:/, '')}<ExchangeTag id={item.instrumentId} /></div>
                       <p className="mt-1 text-xs text-mute">{marketStatus === 'loading' ? 'Loading market data…' : 'Prices need the market-wide data. Run a scan on All NSE or All BSE in Discover to load it.'}</p>
-                      <button className="btn btn-sm btn-ghost mt-2 text-down" onClick={() => void remove(item.instrumentId)}>Remove</button>
+                      <button className="btn btn-sm btn-ghost mt-2 text-down" onClick={() => void unstar(item.instrumentId)}>Remove</button>
                     </article>
                   )
                 }
@@ -62,13 +62,13 @@ export function Shortlist() {
                       <div className="text-right"><div className="num font-medium">₹{price(last)}</div><div className={`num text-xs ${tone(chg)}`}>{pct(chg)}</div></div>
                     </div>
                     <div className="mt-2 flex items-center justify-between"><Sparkline values={c.slice(-40).map(x => x.c)} width={120} height={28} /><span className="text-[11px] text-mute">via {item.source} · {dateOnly(item.addedAt)}</span></div>
-                    <textarea className="field mt-3 min-h-[52px] resize-y text-xs" placeholder="Notes: thesis, levels, what would change your mind" defaultValue={item.note} onBlur={e => e.target.value !== item.note && void update(item.instrumentId, { note: e.target.value })} />
+                    <textarea className="field mt-3 min-h-[52px] resize-y text-xs" placeholder="Notes: thesis, levels, what would change your mind" defaultValue={item.note} onBlur={e => e.target.value !== item.note && void updateItem(item.instrumentId, { note: e.target.value })} />
                     <div className="mt-3 flex items-center gap-2">
-                      <select className="field !w-auto flex-1 !py-1 text-xs" value={item.status} onChange={e => void update(item.instrumentId, { status: e.target.value as ShortlistStatus })} aria-label="Status">
+                      <select className="field !w-auto flex-1 !py-1 text-xs" value={item.status} onChange={e => void updateItem(item.instrumentId, { status: e.target.value as ShortlistStatus })} aria-label="Status">
                         {STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
                       </select>
                       <button className="btn btn-sm" onClick={() => openChart(item.instrumentId)}>Plan</button>
-                      <button className="btn btn-sm btn-ghost text-down" onClick={() => void remove(item.instrumentId)} aria-label="Remove">✕</button>
+                      <button className="btn btn-sm btn-ghost text-down" onClick={() => void unstar(item.instrumentId)} aria-label="Remove">✕</button>
                     </div>
                   </article>
                 )
