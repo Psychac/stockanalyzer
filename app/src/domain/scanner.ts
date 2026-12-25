@@ -387,6 +387,9 @@ export function scanStock(config: ScannerConfig, set: CandleSet, benchmark: Cand
   if (collectRules(tree).some(r => r.missing)) warnings.push('Some conditions lacked enough history and were treated as not met')
   if (!set.candles[n - 1].closed) warnings.push('Latest candle is still forming')
   if (!benchmark) warnings.push('No benchmark data: relative strength unavailable')
+  else if (benchmark.candles.length && istDate(benchmark.candles[benchmark.candles.length - 1].t) < istDate(set.candles[n - 1].t)) {
+    warnings.push(`Benchmark ends ${istDate(benchmark.candles[benchmark.candles.length - 1].t)}, before this stock: relative strength is approximate`)
+  }
   return { ...base, matched: tree.pass, excludedBy: null, score: combineScore(factors), factors, tree, warnings }
 }
 

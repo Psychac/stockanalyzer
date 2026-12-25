@@ -1,10 +1,11 @@
+import { createHash } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
 import { admissible, applyDay, emptyHistory, mergeHistories, prune, sliceOf, type DayRow, type History } from './history.js'
 import { parseBse, parseNse, type Parsed } from './parse.js'
 import { buildPulse } from './pulse.js'
 import { afterClose } from './refresh.js'
 import { buildSearchIndex, enrichHistory, enrichRow, INDUSTRY_LISTS, parseIndustryCsv, parseUpstoxNse, UPSTOX_NSE_MASTER, type Meta } from './meta.js'
-import { emptyManifest, type Manifest, type Store } from './store.js'
+import { emptyManifest, type FileRef, type Manifest, type Store } from './store.js'
 
 /**
  * Daily ingest. One routine serves both the nightly cron (one new day) and the first-time backfill (about a year of days):
@@ -55,11 +56,18 @@ export interface Result {
   staged?: boolean
   /** Set when metadata could not be refreshed; prices are unaffected. */
   metaError?: string
+  /** Indices that failed to load or end before the stocks do. They keep their last known bars, under their own date. */
+  indexIssues?: string[]
   latestDate: string | null
   wrote: string[]
 }
 
 const DAY = 86_400_000
+/**
+ * How long a replaced file stays downloadable. The manifest endpoint may serve a copy up to 65 minutes old (s-maxage plus
+ * stale-while-revalidate in api/data/manifest.ts), and everything that copy points at must still exist.
+ */
+export const RETIRE_MS = 2 * 3600_000
 const IST = 5.5 * 3600_000
 export const istDay = (ms: number) => new Date(ms + IST).toISOString().slice(0, 10)
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
@@ -137,23 +145,55 @@ async function fetchMeta(deps: Deps, date: string): Promise<Meta> {
   return { date, nse, sector }
 }
 
-async function fetchIndices(deps: Deps, date: string): Promise<IndexFile> {
-  const from = addDays(date, -400)
+const lastDay = (i: IndexFile['items'][number] | undefined) => i?.bars[i.bars.length - 1]?.[0] ?? ''
+
+/**
+ * Index bars up to `target`. The source can lag the exchange files by hours, and has nothing new on a holiday, so whatever it has
+ * is used and an index it fails on keeps its published bars. Every bar carries its date, which is what the app shows. Null when
+ * nothing changed.
+ */
+async function refreshIndices(deps: Deps, target: string, stocksDate: string, previous: Manifest) {
+  const from = addDays(target, -400)
+  const old = previous.indices ? await deps.store.getJson<IndexFile>(previous.indices.file) : null
   const items: IndexFile['items'] = []
+  const issues: string[] = []
+  let loaded = 0
   for (const ix of INDICES) {
-    const url = `https://api.upstox.com/v3/historical-candle/${encodeURIComponent(ix.key)}/days/1/${date}/${from}`
+    const kept = old?.items.find(i => i.id === ix.id)
+    let item = kept
     try {
-      const r = await deps.fetchJson(url)
+      const r = await deps.fetchJson(`https://api.upstox.com/v3/historical-candle/${encodeURIComponent(ix.key)}/days/1/${target}/${from}`)
       const candles = ((r.json as { data?: { candles?: unknown[][] } })?.data?.candles ?? []) as [string, number, number, number, number][]
-      if (r.status !== 200 || !candles.length) continue
-      const bars = candles.map(c => [String(c[0]).slice(0, 10), c[1], c[2], c[3], c[4]] as [string, number, number, number, number]).reverse()
-      // The source can lag the exchange files by hours. Bars ending before `date` would be shown as that day's close, so leave
-      // the index out and let a later run fetch it again.
-      if (bars[bars.length - 1][0] !== date) continue
-      items.push({ id: ix.id, name: ix.name, bars })
-    } catch { /* one index failing must not block the stocks */ }
+      if (r.status !== 200 || !candles.length) throw new Error(r.status !== 200 ? `HTTP ${r.status}` : 'no bars returned')
+      const fresh = { id: ix.id, name: ix.name, bars: candles.map(c => [String(c[0]).slice(0, 10), c[1], c[2], c[3], c[4]] as [string, number, number, number, number]).reverse() }
+      loaded++
+      if (lastDay(fresh) >= lastDay(kept)) item = fresh
+      if (lastDay(item) < stocksDate) issues.push(`${ix.name}: ends ${lastDay(item)}`)
+    } catch (e) {
+      issues.push(`${ix.name}: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    if (item) items.push(item)
   }
-  return { date, items }
+  if (!loaded) return { issues, file: null }
+  const date = items.map(lastDay).sort()[0]
+  // Named by content: files are cached for a year, so different bars must never share a name.
+  const file = `indices-${date}-${createHash('sha256').update(JSON.stringify(items)).digest('hex').slice(0, 8)}.json.gz`
+  if (file === previous.indices?.file) return { issues, file: null }
+  const url = await deps.store.putJson(file, { date, items } satisfies IndexFile)
+  return { issues, file: { file, date } satisfies FileRef, url }
+}
+
+/** Publish `manifest`, then delete what was retired long enough ago. Files in `drop` are retired now. */
+async function publish(deps: Deps, manifest: Manifest, drop: string[]) {
+  const now = deps.now()
+  const used = new Set([...filesOf(manifest), ...(manifest.staging ? filesOf(manifest.staging) : [])])
+  const waiting = new Map((manifest.retired ?? []).map(r => [r.file, r.at]))
+  for (const f of drop) if (!waiting.has(f)) waiting.set(f, now)
+  const retired = [...waiting].filter(([f]) => !used.has(f)).map(([file, at]) => ({ file, at }))
+  const due = retired.filter(r => now - r.at >= RETIRE_MS).map(r => r.file)
+  // The manifest goes out first: clients only ever see a complete set of files.
+  await deps.store.putManifest({ ...manifest, retired: retired.filter(r => !due.includes(r.file)) })
+  await deps.store.remove(due)
 }
 
 export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
@@ -215,16 +255,14 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
     const ixDate = previous.indices?.date ?? ''
     const target = afterClose(t0) && today > (previous.latestDate ?? '') ? today : previous.latestDate
     if (!rebuild && previous.latestDate && target && ixDate < target) {
-      const ix = await fetchIndices(deps, target)
-      if (ix.items.length) {
-        const file = `indices-${ix.date}.json.gz`
-        const urls = { ...previous.urls, [file]: await deps.store.putJson(file, ix) }
-        const old = previous.indices && previous.indices.file !== file ? [previous.indices.file] : []
+      const ix = await refreshIndices(deps, target, previous.latestDate, previous)
+      if (ix.issues.length) res.indexIssues = ix.issues
+      if (ix.file) {
+        const urls = { ...previous.urls, [ix.file.file]: ix.url }
+        const old = previous.indices ? [previous.indices.file] : []
         for (const f of old) delete urls[f]
-        res.wrote.push(file)
-        await deps.store.putManifest({ ...previous, indices: { file, date: ix.date }, urls, updatedAt: new Date(deps.now()).toISOString() })
-        res.wrote.push('manifest.json')
-        await deps.store.remove(old)
+        res.wrote.push(ix.file.file, 'manifest.json')
+        await publish(deps, { ...previous, indices: ix.file, urls, updatedAt: new Date(deps.now()).toISOString() }, old)
       }
     }
     return res
@@ -289,32 +327,28 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
     next.pulse = { file: pulseFile, date: res.latestDate!, rev: next.rev }
   }
 
-  const ix = newDays.length && publishing ? await fetchIndices(deps, res.latestDate!) : { date: res.latestDate!, items: [] }
-  if (ix.items.length) {
-    const file = `indices-${ix.date}.json.gz`
-    urls[file] = await deps.store.putJson(file, ix)
-    if (m.indices && m.indices.file !== file) stale.push(m.indices.file)
-    res.wrote.push(file)
-    next.indices = { file, date: ix.date }
-    // A rebuild on the same date reuses the file name: the file just written must not be removed as "previous".
-    for (let i = stale.indexOf(file); i >= 0; i = stale.indexOf(file)) stale.splice(i, 1)
-  } else if (rebuild && publishing && previous.indices && previous.urls[previous.indices.file]) {
-    // The index fetch gave nothing: keep the previous file rather than publishing no indices at all.
-    next.indices = previous.indices
-    urls[previous.indices.file] = previous.urls[previous.indices.file]
-    for (let i = stale.indexOf(previous.indices.file); i >= 0; i = stale.indexOf(previous.indices.file)) stale.splice(i, 1)
+  if (publishing) {
+    const ix = await refreshIndices(deps, res.latestDate!, res.latestDate!, previous)
+    if (ix.issues.length) res.indexIssues = ix.issues
+    if (ix.file) {
+      urls[ix.file.file] = ix.url
+      res.wrote.push(ix.file.file)
+      if (previous.indices) stale.push(previous.indices.file)
+      next.indices = ix.file
+    } else if (previous.indices) {
+      // Nothing newer: keep what is published (a rebuild starts from an empty manifest, so it has to be carried over).
+      next.indices = previous.indices
+      urls[previous.indices.file] = previous.urls[previous.indices.file]
+    }
   }
 
   if (discarded) stale.push(...filesOf(discarded))
-  // Never remove a file the manifest being published still points at, nor, while staging, anything clients are using now.
+  // Never drop a file the manifest being published still points at, nor, while staging, anything clients are using now.
   const keep = new Set([...filesOf(next), ...(publishing ? [] : filesOf(previous))])
   const doomed = [...new Set(stale)].filter(f => !keep.has(f))
   for (const f of doomed) delete urls[f]
-  // Publish the manifest last: clients only ever see a complete set of files. Old files go after, so a client that
-  // fetched the previous manifest a moment ago can still finish downloading.
-  await deps.store.putManifest(publishing ? next : { ...previous, staging: next })
+  await publish(deps, publishing ? { ...next, retired: previous.retired } : { ...previous, staging: next }, doomed)
   res.wrote.push('manifest.json')
-  await deps.store.remove(doomed)
   return res
 }
 

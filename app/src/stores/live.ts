@@ -127,7 +127,7 @@ function recomputeIndices(now = Date.now()) {
   const ticks = new Map((streaming?.liveIndices() ?? []).map(t => [t.id, t]))
   const levels = sortLevels(indexNames().map(ix => indexLevel(ix.id, ix.name, indexCandles(ix.id), ticks.get(ix.id), now)).filter((l): l is IndexLevel => !!l))
   const prev = get().indexLevels
-  const same = levels.length === prev.length && levels.every((l, i) => l.id === prev[i].id && l.ltp === prev[i].ltp && l.live === prev[i].live && l.prevClose === prev[i].prevClose)
+  const same = levels.length === prev.length && levels.every((l, i) => l.id === prev[i].id && l.ltp === prev[i].ltp && l.at === prev[i].at && l.live === prev[i].live && l.prevClose === prev[i].prevClose)
   if (!same) set({ indexLevels: levels })
 }
 useMarket.subscribe((s, prev) => { if (s.indexHistory !== prev.indexHistory) recomputeIndices() })

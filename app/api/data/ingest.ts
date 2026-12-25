@@ -45,6 +45,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }, { 'retry-after': String(secs) })
     }
     const r = await advance(realDeps(store), { budgetMs: 240_000, refreshMeta, rebuild })
+    if (r.indexIssues) console.warn('Indices behind:', r.indexIssues.join('; '))
     await store.putJson(STATE_FILE, recordRun(state, mode, r, Date.now())).catch(() => { /* losing the record only loosens the limit */ })
     // 502 for a stop that needs attention, so a failing cron shows as failed in Vercel's logs; the body is the same either way.
     send(res, isProblemStop(r) ? 502 : 200, r)

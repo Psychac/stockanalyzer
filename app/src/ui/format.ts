@@ -16,6 +16,9 @@ export function dateTime(ms: number) {
 export function dateOnly(ms: number) {
   return new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })
 }
+export function dayMonth(ms: number) {
+  return new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })
+}
 export function timeOnly(ms: number) {
   return new Date(ms).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
 }

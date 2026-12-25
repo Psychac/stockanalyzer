@@ -3,7 +3,7 @@ import { COOLDOWN_MS, waitText, type IngestMode } from '../../api/_lib/data/thro
 export { COOLDOWN_MS, waitText }
 export type { IngestMode }
 
-export interface IngestReply { limited?: boolean; retryAfterSec?: number; applied?: string[]; skipped?: string[]; stopped?: string | null; latestDate?: string | null; rebuilt?: boolean; metaError?: string; error?: string }
+export interface IngestReply { limited?: boolean; retryAfterSec?: number; applied?: string[]; skipped?: string[]; stopped?: string | null; latestDate?: string | null; rebuilt?: boolean; metaError?: string; indexIssues?: string[]; error?: string }
 export type Post = (url: string) => Promise<{ status: number; json: unknown }>
 
 const BUDGET_STOP = 'time budget'
@@ -66,6 +66,8 @@ export async function runIngest(mode: IngestMode, post: Post = realPost, onRun?:
       const problem = !!out.note || (!!r.stopped && !waiting)
       if (r.stopped && !out.note) out.note = waiting ? 'Today\'s exchange files are not published yet; the data is as fresh as it can be.' : r.stopped
       out.status = problem ? 'partial' : out.days.length || out.rebuilt ? 'updated' : 'current'
+      // Usually the index source is just later than the exchanges; the app asks for them again by itself.
+      if (r.indexIssues?.length) out.note = [out.note, `Indices behind: ${r.indexIssues.join('; ')}.`].filter(Boolean).join(' ')
       return out
     }
   }

@@ -4,12 +4,13 @@ import { STATE_LABEL, type SignalState } from '../../domain/trade'
 import { setSource, star, unstar } from '../../stores/app'
 import { useConnection } from '../../stores/connection'
 import { loadMarket, useLive } from '../../stores/live'
+import { useMarket } from '../../stores/market'
 import { go, useNav } from '../../stores/nav'
 import { openIndex } from '../../stores/stocks'
 import { useWatchlist } from '../../stores/watchlist'
 import { isMarketOpen } from '../../domain/time'
-import { dateOnly, pct, price, timeOnly, tone } from '../format'
-import { isGauge } from '../../indices'
+import { dateOnly, dayMonth, pct, price, timeOnly, tone } from '../format'
+import { isBehind, isGauge, type IndexLevel } from '../../indices'
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
@@ -187,6 +188,16 @@ export function ExchangeTag({ id, className = '' }: { id: string; className?: st
   return <span className={`chip !py-0 text-[10px] ${ex === 'BSE' ? 'text-warn' : 'text-accent'} ${className}`} title={ex === 'BSE' ? 'Bombay Stock Exchange' : 'National Stock Exchange'}>{ex}</span>
 }
 
+/** LIVE, or the date of the close shown; amber when the stocks on screen are from a later session. */
+export function IndexDate({ level }: { level: IndexLevel }) {
+  const behind = isBehind(level, useMarket(s => s.publishedDate))
+  return (
+    <span className={level.live ? 'text-up' : behind ? 'text-warn' : ''} title={behind ? 'Older than the stock prices. The index source has not published the latest close yet.' : undefined}>
+      {level.live ? 'LIVE' : dayMonth(level.at)}
+    </span>
+  )
+}
+
 export function IndexStrip() {
   const levels = useLive(s => s.indexLevels)
   const source = useConnection(s => s.source)
@@ -205,7 +216,7 @@ export function IndexStrip() {
           <button key={l.id} onClick={() => openIndex(l.id)} className="card min-w-[8.25rem] shrink-0 cursor-pointer px-3 py-2.5 text-left transition hover:!border-accent/50 md:min-w-0" title={`${l.name} (${exchangeOf(l.id)}) · ${l.live ? 'live tick' : 'last daily close'}. Open chart`}>
             <div className="flex items-center justify-between gap-2 text-[11px] text-mute">
               <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{l.name}</span></span>
-              <span className={`flex shrink-0 items-center gap-1 ${l.live ? 'text-up' : ''}`}><span className={`h-1.5 w-1.5 rounded-full ${l.live ? 'animate-pulse bg-up' : 'bg-mute'}`} />{l.live ? 'LIVE' : 'EOD'}</span>
+              <span className={`flex shrink-0 items-center gap-1 ${l.live ? 'text-up' : ''}`}><span className={`h-1.5 w-1.5 rounded-full ${l.live ? 'animate-pulse bg-up' : 'bg-mute'}`} /><IndexDate level={l} /></span>
             </div>
             <div className="num mt-0.5 text-base font-semibold">{price(l.ltp)}</div>
             <div className="flex items-center justify-between">

@@ -4,6 +4,8 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-25 | Publish whatever index bars the source has, each shown with its own date | Bars that did not end on the exact day asked for were thrown away, so a late source or a holiday published nothing and the levels froze at 18 Dec | Keep waiting for the exact day |
+| 2026-12-25 | Replaced data files stay for at least 2 hours before a later run deletes them | A cached manifest up to 65 minutes old still points at them | Shorten the manifest cache, which costs more function calls |
 | 2026-12-24 | State is one small store per area in `src/stores`, with actions as plain functions; `app.ts` holds the ones that span stores | Each store can be read and tested alone, and none imports `app.ts` | One store built from slices |
 | 2026-12-24 | One load token for the selected source; downloads of market files run one at a time | Late results are dropped in one place, and two callers share one download | Abort signals through every provider |
 | 2026-12-24 | Synthetic demo prices are never compared with a real index, or the reverse | A demo watchlist scan used the real Nifty 500 for relative strength | Leave it |

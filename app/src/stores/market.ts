@@ -16,6 +16,8 @@ interface MarketState {
   marketSectors: string[]
   /** Daily bars per index (Nifty, Sensex, ...). */
   indexHistory: ReadonlyMap<string, IndexHistory>
+  /** Latest session the shared data covers, known as soon as the manifest is read. */
+  publishedDate: string | null
   /** Recent closes per index, for the dashboard's sparkline. */
   indexSpark: Record<string, number[]>
   /** Whole-market summary; null until published. */
@@ -26,7 +28,7 @@ interface MarketState {
 
 export const useMarket = create<MarketState>(() => ({
   market: { status: 'idle', message: null, progress: null, date: null, counts: {} },
-  searchIndex: null, marketSectors: [], indexHistory: new Map(), indexSpark: {}, pulse: null, marketMeta: {},
+  searchIndex: null, marketSectors: [], indexHistory: new Map(), indexSpark: {}, publishedDate: null, pulse: null, marketMeta: {},
 }))
 const get = useMarket.getState
 const set = useMarket.setState
@@ -144,6 +146,7 @@ const PULSE = 'Market summary'
 export async function loadIndices(askBackend = true) {
   try {
     const manifest = await fetchManifest()
+    set({ publishedDate: manifest.latestDate })
     if (askBackend) void catchUp(manifest).then(changed => {
       if (!changed) return
       void loadIndices(false)

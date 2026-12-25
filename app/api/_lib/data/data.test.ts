@@ -123,9 +123,9 @@ describe('history', () => {
 })
 
 /** Fake exchanges: a map of date -> {nse, bse} availability, with a settable "now". */
-function world(opts: { today: string; metaFails?: boolean; htmlHolidays?: string[]; holidays?: string[]; nseOnly?: string[]; stale?: string[]; fail?: string[] }) {
+function world(opts: { today: string; metaFails?: boolean; htmlHolidays?: string[]; holidays?: string[]; nseOnly?: string[]; stale?: string[]; fail?: string[]; hour?: string; indexLast?: string; indexFails?: string[] }) {
   const calls: string[] = []
-  const nowMs = Date.parse(`${opts.today}T14:30:00Z`)
+  const nowMs = Date.parse(`${opts.today}T${opts.hour ?? '14:30'}:00Z`)
   const dateOf = (url: string) => {
     const m = /(\d{2})(\d{2})(\d{4})\.csv/.exec(url)
     return m ? `${m[3]}-${m[2]}-${m[1]}` : /(\d{4})(\d{2})(\d{2})_F_0000/.exec(url)!.slice(1).join('-')
@@ -151,7 +151,8 @@ function world(opts: { today: string; metaFails?: boolean; htmlHolidays?: string
   }
   const fetchJson: Deps['fetchJson'] = async url => {
     calls.push(url)
-    return { status: 200, json: { data: { candles: [[`${opts.today}T00:00:00+05:30`, 1, 2, 0.5, 1.5, 0, 0], ['2026-01-02T00:00:00+05:30', 1, 2, 0.5, 1.2, 0, 0]] } } }
+    if (opts.indexFails?.some(k => url.includes(encodeURIComponent(k)))) return { status: 403, json: null }
+    return { status: 200, json: { data: { candles: [[`${opts.indexLast ?? opts.today}T00:00:00+05:30`, 1, 2, 0.5, 1.5, 0, 0], ['2026-01-02T00:00:00+05:30', 1, 2, 0.5, 1.2, 0, 0]] } } }
   }
   // Upstox's NSE master: AAA is the NSE listing of the same company as BSE 500001 (they share an ISIN), plus a bond that must be ignored.
   const fetchGzJson: Deps['fetchGzJson'] = async url => {
@@ -178,7 +179,7 @@ describe('ingest', () => {
     expect(r.wrote.some(f => f.startsWith('delta'))).toBe(false)
     const m = store.manifest()!
     expect(m).toMatchObject({ latestDate: '2026-10-28', deltas: [], snapshots: { NSE: { date: '2026-10-28' }, BSE: { date: '2026-10-28' } } })
-    expect(m.indices?.file).toBe('indices-2026-10-28.json.gz')
+    expect(m.indices?.file).toMatch(/^indices-2026-10-28-[0-9a-f]{8}\.json\.gz$/)
     const idx = await store.getJson<{ items: { id: string; bars: unknown[][] }[] }>(m.indices!.file)
     expect(idx!.items).toHaveLength(INDICES.length)
     expect(idx!.items[0].bars[0][0]).toBe('2026-01-02') // oldest first
@@ -193,11 +194,11 @@ describe('ingest', () => {
     const before = store.puts()
     const r = await advance({ store, ...world({ today: '2026-10-28' }) })
     expect(r.applied).toEqual(['2026-10-28'])
-    expect(r.wrote).toEqual(['delta-NSE-2026-10-28.json.gz', 'delta-BSE-2026-10-28.json.gz', 'pulse-2026-10-28-r1.json.gz', 'indices-2026-10-28.json.gz', 'manifest.json'])
+    expect(r.wrote).toEqual(['delta-NSE-2026-10-28.json.gz', 'delta-BSE-2026-10-28.json.gz', 'pulse-2026-10-28-r1.json.gz', store.manifest()!.indices!.file, 'manifest.json'])
     expect(store.puts() - before).toBe(5)
-    expect(store.files.has('pulse-2026-10-27-r1.json.gz')).toBe(false) // yesterday's summary is replaced
+    expect(store.files.has('pulse-2026-10-27-r1.json.gz')).toBe(true) // replaced, but a cached manifest may still point at it
     expect(store.manifest()!.deltas.map(d => d.date)).toEqual(['2026-10-28', '2026-10-28'])
-    expect(store.files.has('indices-2026-10-27.json.gz')).toBe(false) // previous indices file cleaned up
+    expect(store.manifest()!.retired!.map(r => r.file.slice(0, 18)).sort()).toEqual(['indices-2026-10-27', 'pulse-2026-10-27-r'])
 
     const again = await advance({ store, ...world({ today: '2026-10-28' }) })
     expect(again.applied).toEqual([])
@@ -228,7 +229,11 @@ describe('ingest', () => {
     const m = store.manifest()!
     expect(new Set(m.deltas.map(d => d.date)).size).toBeLessThanOrEqual(7)
     expect(m.snapshots.NSE!.date >= '2026-10-12').toBe(true) // rolled by the weekly metadata refresh at the latest
-    expect([...store.files.keys()].filter(f => f.startsWith('snapshot'))).toHaveLength(2) // one per exchange, older ones removed
+    const waiting = new Set(m.retired!.map(r => r.file))
+    expect([...store.files.keys()].filter(f => f.startsWith('snapshot') && !waiting.has(f))).toHaveLength(2) // one per exchange
+    // Nothing piles up: every stored file is in use or was retired by the latest run that changed something.
+    expect([...store.files.keys()].filter(f => !m.urls[f] && !waiting.has(f))).toEqual([])
+    expect(m.retired!.every(r => r.at === Date.parse('2026-10-15T14:30:00Z'))).toBe(true)
   })
 
   it('does not file a day until both exchanges have published it', async () => {
@@ -295,6 +300,67 @@ describe('ingest', () => {
   })
 })
 
+describe('replaced files', () => {
+  it('can still be downloaded through the previous manifest, and are deleted by a later run', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-26' }) }, { startDate: '2026-10-26' })
+    const cached = store.manifest()!
+    await advance({ store, ...world({ today: '2026-10-27' }) })
+    for (const f of Object.keys(cached.urls)) expect(store.files.has(f), f).toBe(true)
+    await advance({ store, ...world({ today: '2026-10-28' }) })
+    expect(store.files.has(cached.pulse!.file)).toBe(false)
+    expect(store.files.has(cached.indices!.file)).toBe(false)
+    for (const f of Object.keys(store.manifest()!.urls)) expect(store.files.has(f), f).toBe(true)
+  })
+})
+
+describe('indices', () => {
+  const read = async (store: ReturnType<typeof memoryStore>) => (await store.getJson<{ items: { id: string; bars: [string][] }[] }>(store.manifest()!.indices!.file))!.items
+  const ends = async (store: ReturnType<typeof memoryStore>) => Object.fromEntries((await read(store)).map(i => [i.id, i.bars.at(-1)![0]]))
+
+  it('publishes late bars under their own date, then catches up the next morning without a new trading day', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-26' }) }, { startDate: '2026-10-26' })
+    const late = await advance({ store, ...world({ today: '2026-10-28', indexLast: '2026-10-27' }) })
+    expect(store.manifest()).toMatchObject({ latestDate: '2026-10-28', indices: { date: '2026-10-27' } })
+    expect(late.indexIssues).toContain('Nifty 50: ends 2026-10-27')
+    const morning = await advance({ store, ...world({ today: '2026-10-29', hour: '03:00', holidays: ['2026-10-29'], indexLast: '2026-10-28' }) })
+    expect(morning.applied).toEqual([])
+    expect(morning.indexIssues).toBeUndefined()
+    expect(store.manifest()!.indices!.date).toBe('2026-10-28')
+  })
+
+  it('catches up on a holiday, when the source has no bar for today', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-28', indexLast: '2026-10-23' }) }, { startDate: '2026-10-27' })
+    const r = await advance({ store, ...world({ today: '2026-10-29', holidays: ['2026-10-29'], indexLast: '2026-10-28' }) })
+    expect(store.manifest()!.indices!.date).toBe('2026-10-28')
+    expect(r.indexIssues).toBeUndefined()
+  })
+
+  it('one failing index keeps its old bars and does not hold back the others', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-27' }) }, { startDate: '2026-10-27' })
+    const r = await advance({ store, ...world({ today: '2026-10-28', indexFails: ['BSE_INDEX|SENSEX'] }) })
+    expect(await ends(store)).toMatchObject({ 'BSE:SENSEX': '2026-10-27', 'NSE:NIFTY50': '2026-10-28' })
+    expect(r.indexIssues).toEqual(['Sensex: HTTP 403'])
+    expect(store.manifest()!.indices!.date).toBe('2026-10-27') // still asked for again
+  })
+
+  it('keeps the published file when the source is down, and never goes back to older bars', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-27' }) }, { startDate: '2026-10-27' })
+    const file = store.manifest()!.indices!.file
+    const down = await advance({ store, ...world({ today: '2026-10-28', indexFails: ['INDEX'] }) })
+    expect(down.applied).toEqual(['2026-10-28'])
+    expect(down.indexIssues).toHaveLength(INDICES.length)
+    expect(store.manifest()!.indices!.file).toBe(file)
+    expect(store.manifest()!.urls[file]).toBeTruthy()
+    await advance({ store, ...world({ today: '2026-10-28', indexLast: '2026-10-20' }) })
+    expect((await ends(store))['NSE:NIFTY50']).toBe('2026-10-27')
+  })
+})
+
 describe('metadata: ISIN, names, industry, search list', () => {
   it('fills NSE ISIN and name from the instrument master, industry by ISIN for both exchanges, and ignores bonds and derivatives', async () => {
     const store = memoryStore()
@@ -324,7 +390,7 @@ describe('metadata: ISIN, names, industry, search list', () => {
     expect(nse!.stocks['NSE:AAA'].isin).toBeUndefined()
   })
 
-  it('refreshing metadata with no new day rewrites the snapshots under a new revision and removes the old files', async () => {
+  it('refreshing metadata with no new day rewrites the snapshots under a new revision and retires the old files', async () => {
     const store = memoryStore()
     await advance({ store, ...world({ today: '2026-10-28', metaFails: true }) }, { startDate: '2026-10-27' }) // published without metadata
     const before = store.manifest()!
@@ -335,7 +401,7 @@ describe('metadata: ISIN, names, industry, search list', () => {
     expect(after.rev).toBe(2)
     expect(after.snapshots.NSE!.date).toBe(before.snapshots.NSE!.date) // same day...
     expect(after.snapshots.NSE!.file).not.toBe(before.snapshots.NSE!.file) // ...new file name, so no CDN or cache can serve the old bytes
-    expect(store.files.has(before.snapshots.NSE!.file)).toBe(false)
+    expect(after.retired!.map(r => r.file)).toContain(before.snapshots.NSE!.file)
     const nse = await store.getJson<{ stocks: Record<string, { sector?: string }> }>(after.snapshots.NSE!.file)
     expect(nse!.stocks['NSE:AAA'].sector).toBe('Capital Goods')
   })
@@ -351,7 +417,7 @@ describe('metadata: ISIN, names, industry, search list', () => {
 })
 
 describe('rebuild', () => {
-  it('replaces the whole published set from scratch and removes every old file', async () => {
+  it('replaces the whole published set from scratch and retires every old file', async () => {
     const store = memoryStore()
     await advance({ store, ...world({ today: '2026-10-28' }) }, { startDate: '2026-10-27' })
     const old = store.manifest()!
@@ -362,8 +428,8 @@ describe('rebuild', () => {
     expect(now.rev).toBe(old.rev + 1)
     const nse = await store.getJson<{ dates: string[] }>(now.snapshots.NSE!.file)
     expect(nse!.dates).toHaveLength(3)
-    // Metadata is still valid, so it is kept. The indices file is rewritten under the same name (same date), so it stays too.
-    for (const f of oldFiles.filter(f => !f.startsWith('meta-') && !f.startsWith('indices-'))) expect(store.files.has(f), f).toBe(false)
+    // Metadata is still valid and the indices have not changed, so both are kept.
+    expect(now.retired!.map(r => r.file).sort()).toEqual(oldFiles.filter(f => !f.startsWith('meta-') && !f.startsWith('indices-')).sort())
     expect(now.meta).toEqual(old.meta)
     // Every file the manifest points at must be downloadable: a missing url is what made the index strip vanish.
     expect(now.urls[now.indices!.file]).toBeTruthy()
@@ -488,7 +554,7 @@ describe('automatic rebuild when the data version is outdated', () => {
     expect(done.latestDate).toBe('2026-10-28')
     expect(done.dataVersion).toBe(DATA_VERSION)
     expect(done.staging).toBeUndefined()
-    for (const f of liveFiles.filter(f => !f.startsWith('meta-') && !f.startsWith('indices-'))) expect(store.files.has(f), f).toBe(false)
+    for (const f of liveFiles.filter(f => !f.startsWith('meta-'))) expect(done.retired!.map(r => r.file), f).toContain(f)
     for (const f of Object.keys(done.urls)) expect(store.files.has(f), f).toBe(true)
     const nse = await store.getJson<{ dates: string[] }>(done.snapshots.NSE!.file)
     expect(nse!.dates[0]).toBe('2026-10-19')

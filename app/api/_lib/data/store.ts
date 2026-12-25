@@ -14,6 +14,7 @@ export interface Manifest {
   snapshots: Partial<Record<'NSE' | 'BSE', FileRef>>
   /** Single-day updates after the snapshots, oldest first, one file per exchange per day. */
   deltas: (FileRef & { ex: 'NSE' | 'BSE' })[]
+  /** `date` is the last session every index has; some may be newer. */
   indices: FileRef | null
   /** Company metadata (ISIN, names, industries) and the search list, both rebuilt when a snapshot is written. */
   meta: FileRef | null
@@ -27,6 +28,8 @@ export interface Manifest {
    * up with `latestDate`, so a rebuild cut short by the time budget never publishes a partial history.
    */
   staging?: Manifest
+  /** Files no longer used, waiting to be deleted: a cached copy of an older manifest may still point at them. */
+  retired?: { file: string; at: number }[]
   /** Public URLs by file name, so clients need no knowledge of the storage host. */
   urls: Record<string, string>
 }

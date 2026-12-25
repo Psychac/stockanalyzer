@@ -18,7 +18,12 @@ describe('refresh gate', () => {
     expect(needsRefresh(null, now)).toBe(true)
   })
 
-  it('does not ask during the session, whatever is published', () => {
-    expect(needsRefresh({ latestDate: '2026-10-28', indices: null }, ist('2026-10-29T11:00:00'))).toBe(false)
+  it('asks at any hour while the indices end before the stocks', () => {
+    expect(needsRefresh({ latestDate: '2026-10-28', indices: { date: '2026-10-27' } }, ist('2026-10-29T08:00:00'))).toBe(true)
+    expect(needsRefresh({ latestDate: '2026-10-28', indices: null }, ist('2026-10-31T08:00:00'))).toBe(true)
+  })
+
+  it('does not ask during the session when stocks and indices agree', () => {
+    expect(needsRefresh({ latestDate: '2026-10-28', indices: { date: '2026-10-28' } }, ist('2026-10-29T11:00:00'))).toBe(false)
   })
 })

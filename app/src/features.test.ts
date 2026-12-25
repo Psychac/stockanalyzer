@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { sessionOpen } from './domain/time'
 import type { Candle, CandleSet } from './domain/types'
 import { pulseFromSets } from './market/pulse'
-import { INDEX_ORDER, indexLevel, indexStats, isGauge, sortLevels } from './indices'
+import { INDEX_ORDER, indexLevel, isBehind, indexStats, isGauge, sortLevels } from './indices'
 import { DEMO_UNIVERSE } from './providers/universe'
 import { BREEZE_CODES, BREEZE_INDICES, lookupCode, registerExtra } from './providers/breeze/codes'
 import { adoptRow, loadMaster, rankMatches } from './providers/breeze/master'
@@ -71,6 +71,11 @@ describe('index levels', () => {
     expect(indexLevel('i', 'Nifty', undefined, undefined, now)).toBeNull()
     expect(indexLevel('i', 'Nifty', [], undefined, now)).toBeNull()
     expect(indexLevel('i', 'Nifty', eod, undefined, now)).toMatchObject({ ltp: 24200, prevClose: 24100, live: false })
+  })
+  it('knows when a close is older than the stocks beside it', () => {
+    const l = indexLevel('i', 'Nifty', eod, undefined, now)!
+    const day = new Date(l.at + 5.5 * 3600_000).toISOString().slice(0, 10)
+    expect([isBehind(l, day), isBehind(l, '2026-12-31'), isBehind(l, null), isBehind({ ...l, live: true }, '2026-12-31')]).toEqual([false, true, false, false])
   })
   it('prefers a live tick from today, using its own previous close when present', () => {
     expect(indexLevel('i', 'Nifty', eod, { ltp: 24300, prevClose: 24210, at: ist('2026-10-27T10:59') }, now)).toMatchObject({ ltp: 24300, prevClose: 24210, live: true })

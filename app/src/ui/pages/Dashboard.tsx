@@ -11,7 +11,7 @@ import { makeContext } from '../../domain/scanner'
 import type { Instrument } from '../../domain/types'
 import { pulseFromSets } from '../../market/pulse'
 import type { ExchangePulse, PulseMover } from '../../market/client'
-import { DataBadge, Disclaimer, ExchangeTag, IndexStrip, NoData, PageHeader, Skeleton, Sparkline, StateBadge, StarButton } from '../components/bits'
+import { DataBadge, Disclaimer, ExchangeTag, IndexDate, IndexStrip, NoData, PageHeader, Skeleton, Sparkline, StateBadge, StarButton } from '../components/bits'
 import { dateOnly, pct, price, tone } from '../format'
 import { staleNote } from '../../market/freshness'
 
@@ -85,7 +85,7 @@ export function Dashboard() {
         {nifty ? (
           <section className="card flex cursor-pointer items-center justify-between gap-4 p-5 transition hover:!border-accent/50" role="button" tabIndex={0} onClick={() => openIndex('NSE:NIFTY50')} onKeyDown={e => { if (e.key === 'Enter') openIndex('NSE:NIFTY50') }}>
             <div>
-              <div className="label flex items-center gap-2">Nifty 50 <ExchangeTag id="NSE:NIFTY50" /> <span className={nifty.live ? 'text-up' : ''}>{nifty.live ? 'LIVE' : 'EOD'}</span></div>
+              <div className="label flex items-center gap-2">Nifty 50 <ExchangeTag id="NSE:NIFTY50" /> <IndexDate level={nifty} /></div>
               <div className="num mt-1 text-3xl font-semibold">{price(nifty.ltp)}</div>
               <div className={`num mt-1 text-sm font-medium ${niftyChg === null ? 'text-mute' : tone(niftyChg)}`}>{niftyChg === null ? '—' : pct(niftyChg)}</div>
             </div>

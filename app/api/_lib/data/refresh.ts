@@ -21,8 +21,12 @@ export function afterClose(now: number): boolean {
 
 export interface Published { latestDate: string | null; indices: { date: string } | null }
 
-/** After the close, anything published before today may have a newer version waiting. */
+/**
+ * After the close, anything published before today may have a newer version waiting. Indices that end before the stocks do are
+ * known to be behind, so they are asked for at any hour.
+ */
 export function needsRefresh(m: Published | null, now: number): boolean {
+  if (m?.latestDate && (m.indices?.date ?? '') < m.latestDate) return true
   if (!afterClose(now)) return false
   const today = istDate(now)
   return !m || (m.latestDate ?? '') < today || (m.indices?.date ?? '') < today

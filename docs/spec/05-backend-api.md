@@ -37,12 +37,12 @@ Response: `{ applied[], skipped[], stopped, rebuilt?, metaError?, latestDate, wr
 | `data/manifest.json` | See below. Cached 5 minutes. |
 | `snapshot-<EX>-<date>-r<rev>.json.gz` | Whole exchange history (`History`: `dates[]`, `stocks{}`), up to 260 sessions |
 | `delta-<EX>-<date>.json.gz` | One exchange, one day: `DayRow[]` |
-| `indices-<date>.json.gz` | Index OHLC bars (about 270 each) |
+| `indices-<date>-<hash>.json.gz` | Index OHLC bars (about 270 each). `<date>` is the last session every index has; one that lags or fails keeps its older bars and is asked for again |
 | `search-<date>-r<rev>.json.gz` | `[id, symbol, name, isin, sector]` per stock |
 | `meta-<date>-r<rev>.json.gz` | NSE symbol to ISIN and name; ISIN to industry |
 | `pulse-<date>-r<rev>.json.gz` | Breadth, 52-week highs and lows, top movers per exchange |
 
-Manifest fields: `version`, `dataVersion`, `latestDate`, `snapshots{NSE,BSE}`, `deltas[]`, `indices`, `meta`, `search`, `pulse`, `rev`, `updatedAt`, `urls{file: publicUrl}`. Files are immutable per name and cached for a year; a same-date rewrite gets a new `-rN` name so neither the CDN nor a device cache serves stale bytes.
+Manifest fields: `version`, `dataVersion`, `latestDate`, `snapshots{NSE,BSE}`, `deltas[]`, `indices`, `meta`, `search`, `pulse`, `rev`, `updatedAt`, `urls{file: publicUrl}`, `retired[]`. A replaced file is retired, not deleted: it stays downloadable for at least 2 hours, because a cached manifest can be up to 65 minutes old, and a later run deletes it. Files are immutable per name and cached for a year; a same-date rewrite gets a new `-rN` name so neither the CDN nor a device cache serves stale bytes.
 
 ## 5.4 Hosting constraints (Vercel Hobby)
 

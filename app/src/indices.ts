@@ -66,6 +66,9 @@ export function indexStats(candles: Candle[]): IndexStats | null {
 /** A volatility gauge: a rise is not "good", so it is shown without up or down colouring. */
 export const isGauge = (id: string) => id === 'NSE:INDIAVIX'
 
+/** True when the stocks shown beside this level are from a later session, so the two must not be read together. */
+export const isBehind = (l: IndexLevel, stocksDate: string | null) => !l.live && !!stocksDate && istDate(l.at) < stocksDate
+
 export interface LiveIndexTick { ltp: number; prevClose: number | null; at: number }
 
 /**

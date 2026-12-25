@@ -4,7 +4,7 @@ import { REFRESH_COOLDOWN_MS, REFRESH_STATE_FILE, needsRefresh } from '../_lib/d
 import { blobStore } from '../_lib/data/store.js'
 
 /**
- * Catch-up when the app is opened after the market has closed, so nobody waits for the nightly run to see today's close. No sign-in
+ * Catch-up when the app is opened after the market has closed, or while indices lag the stocks, so nobody waits for the nightly run. No sign-in
  * is needed: it only republishes public exchange data, exits at once when the data is already current, and runs at most once
  * every few minutes however many people ask. A rebuild (changed data rules) is left to the nightly run.
  */
@@ -29,8 +29,9 @@ export default async function handler(_req: IncomingMessage, res: ServerResponse
     // Claimed before running, so people arriving together do not all start one.
     await store.putJson(REFRESH_STATE_FILE, { at: now }).catch(() => { /* losing it only loosens the limit */ })
     const r = await advance(realDeps(store), { budgetMs: 45_000 })
+    if (r.indexIssues) console.warn('Indices behind:', r.indexIssues.join('; '))
     const after = await store.getManifest()
-    const changed = after?.latestDate !== before.latestDate || after?.indices?.date !== before.indices?.date
+    const changed = after?.latestDate !== before.latestDate || after?.indices?.file !== before.indices?.file
     send(res, 200, { ran: true, changed, applied: r.applied, stopped: r.stopped })
   } catch (e) {
     send(res, 500, { error: e instanceof Error ? e.message : String(e) })
