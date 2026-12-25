@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { COOKIE, SESSION_DAYS, createAuthHandler, createLoginGuard, isAuthorized, mintSession, validSession } from './auth'
+import { COOKIE, SESSION_DAYS, createAuthHandler, createLoginGuard, hasCronSecret, hasSession, mintSession, validSession } from './auth'
 
 const NOW = 1_800_000_000_000
 const env = { APP_PASSWORD: 'correct horse', CRON_SECRET: 'cron-secret' }
@@ -23,17 +23,20 @@ describe('session cookie', () => {
   })
 })
 
-describe('isAuthorized', () => {
-  it('accepts a signed-in cookie or the cron secret, and nothing else', () => {
-    expect(isAuthorized(req({ cookie: `${COOKIE}=${mintSession(env.APP_PASSWORD, NOW)}` }), env, NOW)).toBe(true)
-    expect(isAuthorized(req({ cookie: `a=b; ${COOKIE}=${mintSession(env.APP_PASSWORD, NOW)}` }), env, NOW)).toBe(true)
-    expect(isAuthorized(req({ authorization: 'Bearer cron-secret' }), env, NOW)).toBe(true)
-    expect(isAuthorized(req({ authorization: 'Bearer nope' }), env, NOW)).toBe(false)
-    expect(isAuthorized(req({}), env, NOW)).toBe(false)
+describe('who may call', () => {
+  const cookie = (v: string) => req({ cookie: `a=b; ${COOKIE}=${v}` })
+  const bearer = (v: string) => req({ authorization: `Bearer ${v}` })
+  it('keeps the signed-in cookie and the cron secret apart', () => {
+    expect(hasSession(cookie(mintSession(env.APP_PASSWORD, NOW)), env, NOW)).toBe(true)
+    expect(hasSession(bearer('cron-secret'), env, NOW)).toBe(false)
+    expect(hasCronSecret(bearer('cron-secret'), env)).toBe(true)
+    expect(hasCronSecret(cookie(mintSession(env.APP_PASSWORD, NOW)), env)).toBe(false)
+    expect(hasCronSecret(bearer('nope'), env)).toBe(false)
+    expect(hasSession(req({}), env, NOW) || hasCronSecret(req({}), env)).toBe(false)
   })
   it('never matches an unset secret, so an empty header cannot get in', () => {
-    expect(isAuthorized(req({ authorization: 'Bearer ' }), { CRON_SECRET: '' }, NOW)).toBe(false)
-    expect(isAuthorized(req({ cookie: `${COOKIE}=${mintSession('', NOW)}` }), {}, NOW)).toBe(false)
+    expect(hasCronSecret(bearer(''), { CRON_SECRET: '' })).toBe(false)
+    expect(hasSession(cookie(mintSession('', NOW)), {}, NOW)).toBe(false)
   })
 })
 
@@ -68,7 +71,7 @@ describe('auth endpoint', () => {
     expect(set).toMatch(/SameSite=Strict/)
     expect(set).toMatch(/Secure/)
     const cookie = set.split(';')[0]
-    expect(isAuthorized(req({ cookie }), env)).toBe(true)
+    expect(hasSession(req({ cookie }), env)).toBe(true)
     expect((await call(h, 'GET', undefined, { cookie })).json).toEqual({ configured: true, signedIn: true })
   })
   it('refuses a wrong password and a cross-origin sign-in, and reports when no password is configured', async () => {

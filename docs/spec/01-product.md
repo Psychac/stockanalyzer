@@ -59,6 +59,7 @@ Searches every liquid NSE and BSE stock from a small list (tens of KB, no price 
 - **Config**: every tunable value as YAML, with a note per version and a history to view and restore. A mistake is refused with its line number. Shown once the device has reached the private database.
 - **Price source**: End-of-day (default), Demo, FYERS, ICICI Breeze, each with its connection form and instructions. Breeze has a staged **Run test** (relay, session, history call, symbol map, live feed).
 - **Market-wide data**: what is downloaded per exchange (date, revision, stock count), refresh, and remove.
+- **Jobs**: every job on the server with its Run now buttons, and the latest runs: when, what started them, progress, how they ended, and any warning. Needs the sign-in.
 - **Backup and restore**: export and import JSON (scanners, shortlist, settings). **Credentials are never exported.**
 - **Local data**: erase everything on the device. What is shared comes back at the next sync.
 

@@ -55,7 +55,7 @@ per user. Sites like Chartink avoid this by ingesting bulk data once on a server
 
 ## Stage 1 as built (2026-10-28)
 
-Code: `app/api/_lib/data/` (parse, history, ingest, store), endpoints `api/data/ingest.ts` (cron and manual backfill) and
+Code: `app/api/_lib/data/` (parse, history, ingest, store), job `api/_lib/jobs/ingest.ts` behind `api/jobs.ts` (cron and Run now) and
 `api/data/manifest.ts` (public). Reachability from a Vercel (Mumbai) deployment was confirmed for NSE, BSE and Upstox before building.
 
 Measured against the live exchange files:
@@ -74,10 +74,8 @@ Setup on Vercel:
 
 1. Project, Storage, create a **Blob** store (public) and connect it. That adds `BLOB_READ_WRITE_TOKEN`.
 2. Add environment variables `CRON_SECRET` and `APP_PASSWORD` (long random strings). Vercel sends `CRON_SECRET` to the cron as a
-   bearer token. `APP_PASSWORD` is what you type once per device in Settings to use the Update button and the Breeze relay.
-   The ingest endpoint accepts either, and refuses to run if neither is set.
-3. Backfill once: `curl -H "Authorization: Bearer <CRON_SECRET>" https://<deployment>/api/data/ingest`, repeating while the
-   response has `"stopped": "time budget reached; run again to continue"`.
+   bearer token. `APP_PASSWORD` is what you type once per device in Settings to run jobs and use the Breeze relay.
+3. Backfill once: sign in and press **Update now** under Settings, Jobs. It repeats until it has caught up.
 4. The cron then runs daily at 14:30 UTC (20:00 IST, within Vercel's one-hour window on Hobby).
 
 ## Metadata, search and de-duplication (2026-10-28)

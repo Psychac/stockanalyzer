@@ -4,6 +4,14 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-25 | One `/api/jobs` endpoint for the cron, Run now and the history; `/api/data/ingest` is gone | A new job needs no new function, and the Hobby plan allows 12 (10 used) | One function per job |
+| 2026-12-25 | The nightly run accepts only the cron secret, and everything else only the sign-in | Each key opens one thing | Either key for both, as before |
+| 2026-12-25 | A long run stays one row in `job_runs` and is continued by the next plain run | The history shows runs, not calls | A row per call |
+| 2026-12-25 | `job_runs` has an extra column, `touched_at`, and rows are kept 180 days | Tells a run whose function was killed from one still working, so it never blocks the next | A fixed time limit from the start |
+| 2026-12-25 | Jobs run without a history when the private database does not answer | An outage there must not stop market data | Fail the run |
+| 2026-12-25 | The catch-up on opening the app goes through the same runner | It cannot collide with the nightly run, and shows in the history | Leave it outside |
+| 2026-12-25 | Run now asks the server whether a repeat is needed, instead of the app keeping its own countdown | One place for the rule, and the reply says how long to wait | Keep the countdown on the buttons |
+| 2026-12-25 | Manual checks are collected in `docs/manual-checks.md` | They can be done in one sitting | List them in each step's report |
 | 2026-12-25 | Config starts with three sections: position sizing, market data (liquidity floors, indices) and scanner defaults | These are the tunable values that exist today. Jobs join in the jobs step, the rest with their phase | Write every section of the plan now, unused |
 | 2026-12-25 | Position sizing is part of the config, saved with a button | One place for tunable values, with history. Saving on every keystroke would make a version each time | A separate settings table |
 | 2026-12-25 | The server parses and checks YAML; the app only receives checked values | Keeps the YAML library out of the download, and an invalid version can never be saved | Check in the browser too |

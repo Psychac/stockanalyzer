@@ -7,7 +7,7 @@ import { readJson, sameOrigin, send } from './http.js'
  * in the page or in browser storage. There are no accounts and nothing is stored on the server: the cookie is an expiry time
  * plus an HMAC keyed from the password, so changing the password signs every device out.
  *
- * The scheduled cron and scripts keep using `Authorization: Bearer $CRON_SECRET` for the ingest endpoint.
+ * The scheduled cron and scripts keep using `Authorization: Bearer $CRON_SECRET` for the nightly run.
  */
 export const COOKIE = 'sa_session'
 export const SESSION_DAYS = 30
@@ -49,9 +49,8 @@ export function cookieOf(req: IncomingMessage, name: string): string | undefined
 
 export const hasSession = (req: IncomingMessage, env: Env = process.env, now = Date.now()) => validSession(cookieOf(req, COOKIE), env.APP_PASSWORD, now)
 
-/** A signed-in browser, or the cron/script secret. Either one alone is enough; an unset secret never matches. */
-export function isAuthorized(req: IncomingMessage, env: Env = process.env, now = Date.now()): boolean {
-  if (hasSession(req, env, now)) return true
+/** The scheduled cron and scripts, for the nightly run only. An unset secret never matches. */
+export function hasCronSecret(req: IncomingMessage, env: Env = process.env): boolean {
   const secret = env.CRON_SECRET
   return !!secret && same(String(req.headers.authorization ?? ''), `Bearer ${secret}`)
 }

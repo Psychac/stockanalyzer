@@ -1,0 +1,42 @@
+import type { z } from 'zod'
+import type { Config } from '../../src/config/schema.js'
+import entries from './jobs/index.js'
+import { registry, type Entry } from './registry.js'
+
+/** `schedule`: the nightly run. `manual`: Run now. `app`: someone opened the app while the data was behind. */
+export type Trigger = 'schedule' | 'manual' | 'app'
+
+export interface JobContext {
+  config: Config
+  trigger: Trigger
+  /** This call goes on with a run that ran out of time, so do not start over. */
+  resumed: boolean
+  /** Stop starting new work after this long and return `more`. */
+  budgetMs: number
+  /** Say how far it is. Cheap to call often: only some of it is saved. */
+  progress(text: string): void
+}
+
+export interface JobResult {
+  /** `more`: out of time with work left. The next call goes on from what was already stored. */
+  state: 'done' | 'more' | 'failed'
+  /** One sentence for the person reading the run history. For `failed`, the reason. */
+  summary: string
+  /** Things that went wrong without stopping it. */
+  warnings?: string[]
+}
+
+/** Work that runs without anyone waiting for it. Each file in `jobs/` default-exports one. A job must be safe to run twice. */
+export interface Job<P = Record<string, unknown>> extends Entry {
+  label: string
+  about: string
+  /** Checks the parameters. `{}` must be valid: it is what the nightly run uses. */
+  params: z.ZodType<P>
+  /** The ways to run it by hand, shown as buttons. `confirm` is asked first. */
+  actions: { label: string; params: P; confirm?: string }[]
+  /** Say no to a run by hand, for example because the same one just finished. */
+  refuse?(params: P): Promise<{ why: string; retryAfterMs: number } | null>
+  run(params: P, ctx: JobContext): Promise<JobResult>
+}
+
+export const JOBS = registry<Job>('job', entries as unknown as Job[])

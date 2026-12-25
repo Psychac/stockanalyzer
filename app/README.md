@@ -112,7 +112,7 @@ app but is not a login on its own. Do not hard-code it in source or commit it: t
 
 1. Import the GitHub repo in Vercel and set **Root Directory** to `app`. The Vite preset and `vercel.json` do the rest.
 2. Add `APP_PASSWORD` (any long random string). It is the one password for the deployment: on the Settings page, sign in
-   once per device to use the Breeze relay and the Update button. Without it the relay refuses every call that reaches ICICI.
+   once per device to use the Breeze relay and run jobs. Without it the relay refuses every call that reaches ICICI.
 3. In the Breeze portal set the redirect URL to the callback address above.
 4. Open the deployed app, choose ICICI Breeze, log in, and press **Run test**.
 
@@ -131,7 +131,7 @@ Why FYERS is the portable choice, what is verified and what is not: [`../docs/pr
 |---|---|
 | `src/domain` | Indicators, typed rule engine, ranking, presets, strategies, position sizing. No React, no provider imports. |
 | `src/providers` | Provider contract, demo adapter, FYERS and Breeze adapters, cache-first loader |
-| `api/` | Vercel functions: market data ingest, private data (config, watchlist, scanners), sign-in, Breeze relay |
+| `api/` | Vercel functions: jobs (the nightly market data ingest), published data, private data (config, watchlist, scanners), sign-in, Breeze relay |
 | `src/config` | Every tunable value: schema, built-in values, YAML |
 | `src/db` | Dexie schema, settings, candle cache, export/import. Credentials sit in a separate table that export never reads. |
 | `src/stores/` | App state: one small Zustand store per area, with its actions |

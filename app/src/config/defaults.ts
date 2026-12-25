@@ -11,6 +11,10 @@ sizing:
   rr1: 2 # first target, in multiples of the risk
   rr2: 3 # second target
 
+# Work that runs by itself. The time (20:00 IST) is set in vercel.json.
+jobs:
+  nightly: [ ingest ] # in this order
+
 # The nightly market data
 market:
   # A stock joins on a day its turnover reaches the first value (rupees), and leaves when its average falls below the second.

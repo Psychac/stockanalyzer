@@ -13,10 +13,10 @@ TypeScript, React 19, Vite 8, Tailwind 4, Zustand (state), Dexie over IndexedDB 
 | Market | `src/market` | Client for the shared backend (`client.ts`), intraday candles (`intraday.ts`), breadth summary for demo (`pulse.ts`). |
 | Config | `src/config` | The Zod schema of the config, its built-in values and their YAML text. Runs in the app and on the server; only the server parses YAML. |
 | Persistence | `src/db` | Dexie schema, the queue of unsent changes, settings, candle cache, market cache, credentials, export/import. |
-| State | `src/stores/` | One small Zustand store per area: `nav`, `config` (the config in use, position sizing included), `sync` (shares changes with the private database), `connection` (data source and broker logins), `market` (shared end-of-day data), `live` (prices from the selected source), `watchlist`, `stocks` (what is being looked at), `scanners`, `problems` (failed background loads, listed in Settings). Actions are plain functions beside each store; those spanning several are in `app.ts`. Every load takes a token, and results from an older token are dropped. |
+| State | `src/stores/` | One small Zustand store per area: `nav`, `config` (the config in use, position sizing included), `sync` (shares changes with the private database), `jobs` (jobs on the server and their runs), `connection` (data source and broker logins), `market` (shared end-of-day data), `live` (prices from the selected source), `watchlist`, `stocks` (what is being looked at), `scanners`, `problems` (failed background loads, listed in Settings). Actions are plain functions beside each store; those spanning several are in `app.ts`. Every load takes a token, and results from an older token are dropped. |
 | UI | `src/ui` | Pages (`pages/`) and components (`components/`). |
 | Backend | `api/` | Vercel functions. `api/_lib` holds shared modules (underscore keeps Vercel from routing them). |
-| Vite plugins | `vite/` | `registries.ts` writes the registry indexes (2.3). `breezeHelper.ts` serves the same Breeze relay inside `vite dev` and `vite preview`. `privateApi.ts` serves `/api/sync` and `/api/config` there from a local SQLite file. |
+| Vite plugins | `vite/` | `registries.ts` writes the registry indexes (2.3). `breezeHelper.ts` serves the same Breeze relay inside `vite dev` and `vite preview`. `privateApi.ts` serves `/api/sync`, `/api/config` and `/api/jobs` there from a local SQLite file. |
 
 `api/_lib/data/history.ts` is pure TypeScript and imported by **both** the server ingest and the browser client, so both apply daily updates identically.
 
@@ -30,6 +30,7 @@ Each folder below holds one entry per file, as its default export. Adding a file
 | Built-in scanners | `src/domain/scanners` | A scanner config with a fixed `preset:` id |
 | Providers | `src/providers/entries` | Labels, polling interval, how to create it, and optionally its login, stock list and Settings panel |
 | Data sources | `api/_lib/sources` | `fetch(net, date)` and a pure `parse(raw)`, of kind `prices`, `indices` or `companies` |
+| Jobs | `api/_lib/jobs` | `run(params, ctx)`, a schema for its parameters, its Run now buttons, and optionally when to refuse a repeat |
 
 `vite/registries.ts` lists each folder's files in its `index.ts` when dev, tests or a build start, and when a file is added or removed while dev runs. The indexes are committed because `tsc` and Vercel's function build read them without Vite; CI fails if one is out of date. `registry()` in `api/_lib/registry.ts` looks entries up by id, sorts them by `order` and refuses duplicate ids.
 
@@ -84,11 +85,11 @@ Schema versions are additive: v1 user data, v2 candle cache and credentials, v3 
 | Target | How |
 |---|---|
 | Static PWA | `npm run build` (type-check plus Vite build). Installable and works offline for cached data. |
-| Vercel | Root Directory `app`. Functions pinned to Mumbai (`bom1`), an untested assumption about ICICI and foreign IPs. Cron `30 14 * * *` UTC (20:00 IST) calls `/api/data/ingest`. |
+| Vercel | Root Directory `app`. Functions pinned to Mumbai (`bom1`), an untested assumption about ICICI and foreign IPs. Cron `30 14 * * *` UTC (20:00 IST) calls `/api/jobs?nightly=1`. |
 | Local | `npm run dev` on port 5173. Serves the Breeze relay through a Vite plugin and proxies `/api/data` and `/api/auth` to the deployment named by `MARKET_DATA_ORIGIN` (no default; without it dev has no market data). Private data goes to `app/.data/private.sqlite` (ignored by git), never to the real database. |
 
 A plain static host has no relay and no backend data; the app says so rather than failing silently, and falls back to demo data and cache.
 
 ## 2.9 Testing
 
-Vitest suites cover indicators, the rule engine and trade maths (`domain.test.ts`), features (`features.test.ts`), timeframes, the registries (including a dummy indicator and a dummy provider), broker logins, the config, the private database and sync (real server code against SQLite), the market client, FYERS and Breeze providers, the Breeze relay, and the backend ingest, parsing, history and pulse code (`api/_lib/data/data.test.ts`). Live network behaviour of Breeze (index codes, tick layout) is covered by synthetic fixtures only. There are no end-to-end browser tests. GitHub Actions runs `oxlint`, the tests and the build on every push.
+Vitest suites cover indicators, the rule engine and trade maths (`domain.test.ts`), features (`features.test.ts`), timeframes, the registries (including a dummy indicator and a dummy provider), broker logins, the job runner, the config, the private database and sync (real server code against SQLite), the market client, FYERS and Breeze providers, the Breeze relay, and the backend ingest, parsing, history and pulse code (`api/_lib/data/data.test.ts`). Live network behaviour of Breeze (index codes, tick layout) is covered by synthetic fixtures only. There are no end-to-end browser tests. GitHub Actions runs `oxlint`, the tests and the build on every push.

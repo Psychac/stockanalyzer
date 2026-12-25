@@ -7,7 +7,7 @@
     "api/breeze/*.ts": {
       "maxDuration": 10
     },
-    "api/data/ingest.ts": {
+    "api/jobs.ts": {
       "maxDuration": 300
     },
     "api/data/manifest.ts": {
@@ -30,7 +30,7 @@
   ],
   "crons": [
     {
-      "path": "/api/data/ingest",
+      "path": "/api/jobs?nightly=1",
       "schedule": "30 14 * * *"
     }
   ]

@@ -3,7 +3,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import type { Plugin } from 'vite'
 
 /** Folders where every module is one registry entry (its default export). */
-export const REGISTRY_DIRS = ['src/domain/indicators', 'src/domain/scanners', 'src/providers/entries', 'api/_lib/sources']
+export const REGISTRY_DIRS = ['src/domain/indicators', 'src/domain/scanners', 'src/providers/entries', 'api/_lib/sources', 'api/_lib/jobs']
 
 const isEntry = (file: string) => /^[a-z][\w-]*\.tsx?$/i.test(file) && !/^index\.|\.test\./.test(file)
 

@@ -8,7 +8,16 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS config_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, yaml TEXT NOT NULL, note TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS watchlist (instrument_id TEXT PRIMARY KEY, added_at INTEGER NOT NULL, note TEXT NOT NULL, status TEXT NOT NULL, source TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS scanners (id TEXT PRIMARY KEY, name TEXT NOT NULL, version INTEGER NOT NULL, definition TEXT NOT NULL)',
+  // `touched_at` is the last sign of life, so a run whose function was killed can be told from one still working.
+  'CREATE TABLE IF NOT EXISTS job_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL, params TEXT NOT NULL, "trigger" TEXT NOT NULL, status TEXT NOT NULL, progress TEXT NOT NULL, started_at TEXT NOT NULL, touched_at TEXT NOT NULL, finished_at TEXT, error TEXT)',
 ]
+
+/** Give up waiting after `ms`. The database can hang as well as fail, and nothing may wait for it for long. */
+export async function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('The private database did not answer in time.')), ms) })
+  try { return await Promise.race([work, late]) } finally { clearTimeout(timer) }
+}
 
 export async function openDb(url: string, authToken?: string): Promise<Client> {
   const db = createClient({ url, authToken })

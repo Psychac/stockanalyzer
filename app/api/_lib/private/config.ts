@@ -2,6 +2,8 @@ import type { Client, Row } from '@libsql/client'
 import { DEFAULT_YAML } from '../../../src/config/defaults.js'
 import { DEFAULT_CONFIG, type Config } from '../../../src/config/schema.js'
 import { parseConfig, patchConfig } from '../../../src/config/yaml.js'
+import { JOBS } from '../job.js'
+import { within } from './db.js'
 
 export interface ConfigVersion { id: number; createdAt: string; note: string }
 export interface SavedConfig extends ConfigVersion { yaml: string }
@@ -36,6 +38,9 @@ export async function saveConfig(db: Client, change: Change, note: string, base:
   }
   const parsed = parseConfig(yaml)
   if (!parsed.ok) return { ok: false, status: 400, error: parsed.error }
+  // The schema also runs in the app, which does not know the jobs.
+  const noJob = parsed.config.jobs.nightly.find(id => !JOBS.get(id))
+  if (noJob) return { ok: false, status: 400, error: `jobs.nightly: there is no job "${noJob}". There is: ${JOBS.list.map(j => j.id).join(', ')}.` }
   const r = await db.execute({
     sql: 'INSERT INTO config_versions (created_at, yaml, note) SELECT ?, ?, ? WHERE (SELECT COALESCE(MAX(id), 0) FROM config_versions) = ?',
     args: [new Date(now).toISOString(), yaml, note, base],
@@ -53,13 +58,11 @@ export async function activeConfig(db: Client): Promise<ActiveConfig> {
 
 /** For jobs, which must run whatever happens to the database: any trouble means the built-in values, and says so. */
 export async function configForJob(open: () => Promise<Client> | null, timeoutMs = 5000): Promise<ActiveConfig> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('no answer in time')), timeoutMs) })
   try {
     const db = open()
     if (!db) return { version: null, config: DEFAULT_CONFIG, problem: 'No private database is set up.' }
-    return await Promise.race([db.then(activeConfig), late])
+    return await within(db.then(activeConfig), timeoutMs)
   } catch (e) {
     return { version: null, config: DEFAULT_CONFIG, problem: `The private database could not be read: ${e instanceof Error ? e.message : String(e)}` }
-  } finally { clearTimeout(timer) }
+  }
 }

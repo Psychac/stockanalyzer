@@ -46,6 +46,8 @@ export interface Options {
   refreshMeta?: boolean
   /** Throw away the published history and rebuild it from the start (one time, after the rules for what to include change). */
   rebuild?: boolean
+  /** Called before each day's files are fetched. */
+  onDay?: (date: string) => void
 }
 
 export interface Result {
@@ -63,9 +65,6 @@ export interface Result {
   metaError?: string
   /** Indices that failed to load or end before the stocks do. They keep their last known bars, under their own date. */
   indexIssues?: string[]
-  /** The config version used, or null for the built-in values; `configProblem` says why when a saved one could not be used. */
-  configVersion?: number | null
-  configProblem?: string
   latestDate: string | null
   wrote: string[]
 }
@@ -209,6 +208,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   for (; d <= today; d = addDays(d, 1)) {
     if (isWeekend(d)) continue
     if (deps.now() - t0 > budget || newDays.length >= (opts.maxDays ?? 400)) { res.stopped = 'time budget reached; run again to continue'; break }
+    opts.onDay?.(d)
     const files = await Promise.all(PRICES.map(async source => ({ exchange: source.exchange, day: await fetchDay(deps, source, d, config) })))
     const err = files.map(f => f.day).find(o => o.kind === 'error')
     if (err) { res.stopped = `${d}: ${err.why}`; break }

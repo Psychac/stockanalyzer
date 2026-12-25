@@ -36,6 +36,7 @@ describe('config versions', () => {
     expect(await saveConfig(db, { section: 'sizing', values: { riskPct: 500 } }, '', 0)).toMatchObject({ ok: false, status: 400 })
     expect(await saveConfig(db, { section: 'nonsense', values: { a: 1 } }, '', 0)).toMatchObject({ ok: false, status: 400 })
     expect(await saveConfig(db, { restore: 9 }, '', 0)).toMatchObject({ ok: false, status: 404 })
+    expect(await saveConfig(db, { yaml: 'jobs:\n  nightly: [ingest, nonsense]\n' }, '', 0)).toMatchObject({ ok: false, status: 400, error: expect.stringContaining('no job "nonsense"') })
     expect(await listVersions(db)).toEqual([])
   })
   it('refuses a change made from a version that is no longer the latest', async () => {

@@ -5,6 +5,7 @@ import { DATA_VERSION, advance, type Deps } from './ingest.js'
 import { bseUrl } from '../sources/bse.js'
 import { nseUrl } from '../sources/nse.js'
 import { DEFAULT_CONFIG } from '../../../src/config/schema.js'
+import { ingestJob } from '../jobs/ingest.js'
 import { memoryStore } from './store.js'
 import { buildPulse } from './pulse.js'
 
@@ -202,6 +203,27 @@ describe('ingest', () => {
     const stocks = await Promise.all((['NSE', 'BSE'] as const).map(async x => Object.keys((m.snapshots[x] && (await store.getJson<{ stocks: object }>(m.snapshots[x].file))?.stocks) ?? {})))
     expect(stocks.flat()).toEqual(['BSE:500001'])
     expect((await store.getJson<{ items: { name: string }[] }>(m.indices!.file))!.items.map(i => i.name)).toEqual(['My Nifty'])
+  })
+
+  it('works as a job: reports in words, follows the config, and holds back a repeat by hand', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-22', metaFails: true }) }, { startDate: '2026-10-22' })
+    const job = ingestJob(() => ({ store, ...world({ today: '2026-10-26', metaFails: true }) }))
+    const said: string[] = []
+    const ctx = { config: DEFAULT_CONFIG, trigger: 'manual' as const, resumed: false, budgetMs: 60_000, progress: (t: string) => said.push(t) }
+    const first = await job.run({}, ctx)
+    expect(first).toMatchObject({ state: 'done', summary: expect.stringMatching(/^Added 2 days\. Data is up to 2026-10-26\.$/) })
+    expect(first.warnings?.[0]).toMatch(/^Company info/)
+    expect(said.at(-1)).toBe('Reading 2026-10-26')
+    expect(await job.refuse!({})).toBeNull() // not fully successful, so it may be tried again
+    const good = ingestJob(() => ({ store, ...world({ today: '2026-10-26' }) }))
+    expect(await good.run({}, ctx)).toMatchObject({ state: 'done', warnings: [] })
+    expect((await good.refuse!({}))?.why).toMatch(/30 min/)
+    expect(await good.refuse!({ rebuild: true })).toBeNull()
+    // A continued rebuild must not start over.
+    expect((await good.run({ rebuild: true }, { ...ctx, resumed: true })).summary).not.toMatch(/Rebuilt/)
+    const down = ingestJob(() => ({ store, ...world({ today: '2026-10-28', fail: ['2026-10-28'] }) }))
+    expect(await down.run({}, ctx)).toMatchObject({ state: 'failed', summary: expect.stringContaining('2026-10-28') })
   })
 
   it('a nightly run adds a small delta instead of rewriting the snapshot, and is a no-op when nothing is new', async () => {

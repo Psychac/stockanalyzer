@@ -57,7 +57,11 @@ const scanners = z.strictObject({
 })
 export type ScannerDefaults = z.infer<typeof scanners>
 
-export const configSchema = z.strictObject({ sizing: sizing.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}) })
+const jobs = z.strictObject({
+  nightly: z.array(z.string()).refine(ids => new Set(ids).size === ids.length, 'a job is listed twice').default(['ingest']),
+})
+
+export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}) })
 export type Config = z.infer<typeof configSchema>
 
 export const DEFAULT_CONFIG: Config = configSchema.parse({})

@@ -7,7 +7,10 @@ Vercel serverless functions under `app/api/`. Public market data is in Vercel Bl
 | Endpoint | Auth | Purpose |
 |---|---|---|
 | `GET /api/data/manifest` | Public | Current manifest: which data files exist and their public URLs. 200 with the manifest; 404 if nothing is published or no Blob store is connected; 502 on a storage error. Edge-cached (`s-maxage=300`, `stale-while-revalidate=3600`). |
-| `GET /api/data/ingest` | Signed-in cookie, or `Authorization: Bearer $CRON_SECRET` (the cron) | Daily ingest, also used for backfill and maintenance. 503 if neither `APP_PASSWORD` nor `CRON_SECRET`, or `BLOB_READ_WRITE_TOKEN`, is unset, 401 when not signed in and no valid secret (constant-time compare), 500 on failure. Max duration 300 s; internal budget 240 s. |
+| `GET /api/data/refresh` | Public | Catch-up when the app is opened while the data is behind. Runs the ingest job for up to 35 s, at most once in 10 minutes; does nothing when the data is current. |
+| `GET /api/jobs` | Signed-in cookie | The jobs with their Run now options, and the latest 30 runs. |
+| `POST /api/jobs` | Signed-in cookie | Body `{job, params, resume}`. Runs it for up to 240 s and answers `{state, summary, warnings, run}`; while `state` is `more`, call again with `resume: true`. 400 bad parameters, 404 no such job, 409 already running, 429 not needed yet, 502 the job failed. |
+| `GET /api/jobs?nightly=1` | `Authorization: Bearer $CRON_SECRET` only | The cron. Runs the jobs listed in the config (`jobs.nightly`), one after another. 502 if one failed. |
 | `POST /api/sync` | Signed-in cookie | Body `{changes}` (at most 100). Applies them in order and returns the whole watchlist, all scanners, the refused changes by position, and the config in use. |
 | `GET /api/config`, `?id=` | Signed-in cookie | The latest version and the history, or one version. |
 | `POST /api/config` | Signed-in cookie | Body `{base, note, change}`, where `change` is `{yaml}`, `{section, values}` or `{restore: id}`. Saves a new version; 400 if invalid, 409 if `base` is no longer the latest. |
@@ -18,7 +21,9 @@ Vercel serverless functions under `app/api/`. Public market data is in Vercel Bl
 
 The private endpoints answer 503 when no database is set up and 502 when it cannot be reached.
 
-**Ingest query flags** (same bearer secret): `?refreshMeta=1` re-fetches company metadata and rewrites snapshots even with no new day; `?rebuild=1` discards published history and rebuilds it (two or three runs of about four minutes).
+**Job runs** are kept for 180 days in the private database (`job_runs`): parameters, what started it (`schedule`, `manual`, `app`), status (`running`, `paused`, `done`, `failed`), progress, times and errors. The table also stops the same job from running twice at once; a run that has been silent for 5.5 minutes counts as lost. A paused run is finished by the next plain run. If the database does not answer within 5 s, jobs run anyway, unrecorded.
+
+**Ingest parameters**: `refreshMeta` re-fetches company metadata and rewrites snapshots even with no new day; `rebuild` builds the history again beside the published one and swaps it in when complete (two or three calls of about four minutes). By hand, an update is refused for 30 minutes after a fully successful one, the other two for an hour.
 
 **Breeze relay constraints**: two fixed ICICI hosts and paths; history parameters whitelisted (`interval`, `stock_code`, `exch_code`, `from_date`, `to_date`, `product_type`, `expiry_date`, `right`, `strike_price`) with a value pattern; credentials limited to printable ASCII up to 512 chars; request body at most 4 KB, response at most 5 MB; 9 s upstream timeout (under Vercel's 10 s); same-origin callers only (plus loopback Host check on dev servers); `no-store`; nothing stored or logged. The same module (`api/_lib/breezeRelay.ts`) runs as Vercel functions and inside the Vite dev and preview servers.
 
@@ -26,7 +31,7 @@ The private endpoints answer 503 when no database is set up and 502 when it cann
 
 Source files (public, per session): NSE `sec_bhavdata_full_DDMMYYYY.csv` and BSE `BhavCopy_BSE_CM_0_0_0_YYYYMMDD_F_0000.CSV`. Index levels from Upstox daily candles; NSE metadata from Upstox's instrument master; industries from the Nifty Total Market list. Each is a module in `api/_lib/sources`.
 
-The liquidity floors and the index list come from the config. If the private database cannot be read within 5 s, the run uses the built-in values and says so (`configProblem`).
+The liquidity floors and the index list come from the config. If the private database cannot be read within 5 s, the run uses the built-in values and says so in its warnings.
 
 1. Read the manifest. If its `dataVersion` is older than `DATA_VERSION` (currently **2**), rebuild automatically.
 2. Advance day by day from the last stored date to the latest session, within the time budget. An interrupted run resumes. About 1.4 s per trading day, so a one-year backfill takes about 6 minutes.
@@ -35,7 +40,7 @@ The liquidity floors and the index list come from the config. If the private dat
 5. Enrich rows with ISIN, name and industry. A metadata failure never blocks prices; it is reported as `metaError`.
 6. Write: small days as **delta** files; a long catch-up or a week of deltas folds into new **snapshots**. Rebuild the search list, pulse and (weekly) metadata. Write the manifest last.
 
-Response: `{ applied[], skipped[], stopped, rebuilt?, metaError?, latestDate, wrote[] }`. A run that stops on budget says `"time budget reached; run again to continue"`.
+Its result is put into words for the run history by `api/_lib/jobs/ingest.ts`.
 
 ## 5.3 Published files (Vercel Blob, public, gzipped JSON except the manifest)
 
@@ -65,13 +70,13 @@ Manifest fields: `version`, `dataVersion`, `latestDate`, `snapshots{NSE,BSE}`, `
 | Variable | Where | Purpose |
 |---|---|---|
 | `BLOB_READ_WRITE_TOKEN` | Server | Added by connecting a public Blob store to the project |
-| `APP_PASSWORD` | Server | The deployment's one password. `/api/auth` (GET status, POST `{password}` sign in, DELETE sign out) sets a signed, HttpOnly, SameSite=Strict cookie valid 30 days; changing the password signs every device out. Required for the Breeze relay and the in-app Update button on Vercel. Wrong attempts are slowed and locked out per server instance |
+| `APP_PASSWORD` | Server | The deployment's one password. `/api/auth` (GET status, POST `{password}` sign in, DELETE sign out) sets a signed, HttpOnly, SameSite=Strict cookie valid 30 days; changing the password signs every device out. Required for the Breeze relay and running jobs from the app on Vercel. Wrong attempts are slowed and locked out per server instance |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Server | The private database. Tables are created on first use. Without them the app works but shares nothing between devices, and the ingest runs on the built-in config |
-| `CRON_SECRET` | Server | Bearer secret for the scheduled cron and scripts calling `/api/data/ingest` |
+| `CRON_SECRET` | Server | Bearer secret for the scheduled cron and scripts calling `/api/jobs?nightly=1` |
 | `VITE_BREEZE_APP_KEY` | Build | Optional prefill of the Breeze app key. Baked into the bundle, so never a secret. |
 | `MARKET_DATA_ORIGIN` | Local dev | Required for market data in `npm run dev` and `vite preview`; where they proxy `/api/data` and `/api/auth`. No default. Read from `app/.env` |
 
-First-time setup: create the Blob store, set `CRON_SECRET`, then call `/api/data/ingest` with the bearer token repeatedly until it no longer reports hitting the time budget. Details in [`../backend-design.md`](../backend-design.md).
+First-time setup: create the Blob store, set `CRON_SECRET`, then sign in and press Update now under Settings, Jobs; it repeats by itself until it has caught up. Details in [`../backend-design.md`](../backend-design.md).
 
 ## 5.6 Known risks
 

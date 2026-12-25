@@ -1,0 +1,72 @@
+# For you: decisions and manual checks
+
+Everything that waits for you is in this file: decisions to make, and checks that need the real accounts. It grows as each step is built.
+
+## Decisions waiting for you
+
+Each has a recommendation, which is what gets built if you do not say otherwise. Write your answer next to it, or say it in the chat. Once settled, a decision moves to [decisions.md](decisions.md).
+
+None right now.
+
+# Manual checks
+
+Work from the top; tick a box when what you see matches. If something does not, note what you saw next to it.
+
+Never write a password, token or account number in this file: the repository is public.
+
+## 1. Set up (once)
+
+- [ ] **Create the private database.** At [turso.tech](https://turso.tech), make a free account and one database, in Mumbai or the nearest region offered. Create a token for it that can read and write.
+- [ ] **Add it to Vercel.** Project → Settings → Environment Variables: `TURSO_DATABASE_URL` (starts with `libsql://`) and `TURSO_AUTH_TOKEN`, for Production and Preview.
+- [ ] **Check the others are there for Preview too:** `APP_PASSWORD`, `CRON_SECRET`, `BLOB_READ_WRITE_TOKEN`.
+- [ ] **Redeploy** the `advofin-phase-0` branch, so it picks the variables up, and open its preview address.
+
+A preview that has the same variables uses your real database and your real published market data. That is fine for these checks, but it is not a sandbox.
+
+## 2. On the preview, before merging to `main`
+
+### Deployment
+
+- [ ] Vercel's build finishes with no error. *(The functions now use code from `src/`, which has only been tried in plain Node, not on Vercel.)*
+- [ ] The Dashboard shows index levels and market data with the date of the last trading day.
+
+### Sign-in and sharing (step 4)
+
+Before you start, note the Risk & sizing values in the live app. A preview has its own address, so it cannot see them, and whatever you save here becomes the shared config for the live app too.
+
+- [ ] Settings → **Your devices**: after signing in it says "Up to date". "Not set up" means the Turso variables are missing.
+- [ ] Sign in on a second device. Stocks starred on either one show on both. *(It starts empty: what the live app has stored on a device is not visible here. That move is checked in part 3.)*
+- [ ] Star a stock on the phone, then open the app on the laptop: it is there within a minute.
+- [ ] Turn on flight mode, change a note, turn it off again: the note reaches the other device.
+- [ ] Settings → **Config**: change a value, add a note, Save. A new version appears in the history.
+- [ ] Type a word where a number belongs and Save: it is refused, with the line number.
+- [ ] **Restore** the earlier version: its values are back.
+- [ ] Change **Risk & sizing** and Save: the trade plan on a chart uses the new numbers, on both devices.
+
+### Jobs (step 5)
+
+- [ ] Settings → **Jobs** → **Update now**. It finishes with "Added … days" or "Nothing new", and the run appears under Latest runs as Done.
+- [ ] Press **Update now** again straight away: it says the last one finished a short while ago.
+- [ ] **Refresh company info** finishes as Done. *(This is the first real run against Upstox since the data sources were reorganised.)*
+- [ ] Open Settings on a second device while a job runs: it shows as Running, with its progress.
+- [ ] Any warning under a run makes sense to you. "Indices behind" is normal in the evening and should be gone the next morning.
+- [ ] Optional, about 6 minutes: **Rebuild all**. The run continues by itself until Done, and the app keeps showing the old data meanwhile.
+
+### Brokers (step 3 reorganised these)
+
+- [ ] **FYERS**: Settings → Price source → FYERS, log in. The badge says LIVE in market hours and prices change about once a minute.
+- [ ] **ICICI Breeze**: log in, press **Run test**. Every stage passes; in market hours prices move by themselves.
+- [ ] Switch quickly between End-of-day, FYERS and Breeze: the prices always belong to the source that is selected.
+
+### Charts
+
+- [ ] A stock's 5m and 1h charts load. *(They come from Upstox, which could not be reached from the development network.)*
+- [ ] An index chart does too, for example Nifty 50 and Sensex.
+- [ ] Settings → Backup & restore: export a file, then import it again. The counts match.
+
+## 3. After merging to `main`
+
+- [ ] The live app shows what you had before: starred stocks, notes and your own scanners. Do this on each device you used. If an installed app still looks old, close and reopen it once.
+- [ ] Settings → **Risk & sizing** has the values you want. If you saved any config on the preview, that version is in use now, not what this device had before: enter your own values and Save.
+- [ ] **The next trading day after about 21:00 IST**: Latest runs has a "nightly" run that is Done. Vercel only runs the schedule for the live app, so this cannot be checked earlier.
+- [ ] Vercel → Settings → Cron Jobs shows one job, `/api/jobs?nightly=1`.

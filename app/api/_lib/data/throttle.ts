@@ -1,6 +1,5 @@
 /**
- * Rate limit for the ingest endpoint, shared by the server (enforces it) and the app (mirrors it so buttons pause). Pure, so
- * it can be tested without Blob. Only a fully successful run starts a cooldown, so a failed or partial run can be retried.
+ * Rate limit for running the ingest by hand. Pure, so it can be tested without Blob. Only a fully successful run starts a cooldown, so a failed or partial run can be retried.
  */
 export type IngestMode = 'update' | 'refreshMeta' | 'rebuild'
 
