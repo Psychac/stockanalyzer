@@ -4,6 +4,10 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-25 | The look is "Mix": clean panels with no ruled lines, the plan as a sentence, change chips that get stronger with the move, and a quiet tinted card for a stock that needs you. Details in [design/README.md](design/README.md) | Chosen by the owner from six themes; a solid yellow block was too loud | Night, Briefing, Open, Tiles, Marigold |
+| 2026-12-25 | The design files and the script that draws them live in `docs/design` | Design can continue from any computer | Only on the online canvas |
+| 2026-12-25 | Light and dark, following the phone's setting | Chosen by the owner | One of the two |
+| 2026-12-25 | The Shortlist's groups and notes stay. Markets gets a filter by group; the group and note are edited on the stock page | The plan moves the watchlist into Markets but does not mention them, and nothing already written should be lost | Drop the groups |
 | 2026-12-25 | One `/api/jobs` endpoint for the cron, Run now and the history; `/api/data/ingest` is gone | A new job needs no new function, and the Hobby plan allows 12 (10 used) | One function per job |
 | 2026-12-25 | The nightly run accepts only the cron secret, and everything else only the sign-in | Each key opens one thing | Either key for both, as before |
 | 2026-12-25 | A long run stays one row in `job_runs` and is continued by the next plain run | The history shows runs, not calls | A row per call |

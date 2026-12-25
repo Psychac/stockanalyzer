@@ -5,6 +5,7 @@ It only suggests: no code path places a real order until the "Later" phase.
 
 **The plan is `docs/spec-v2.md`. Read it before starting any work.** It is the master copy: when the plan changes, edit that file.
 `docs/spec/` describes the app as built; update it when a phase lands.
+`docs/design/README.md` is the chosen look: colours, type, rules and every screen. Follow it for any UI work.
 
 ## Guiding principles (decide every choice; higher wins when two conflict, but a speed target is never given up)
 

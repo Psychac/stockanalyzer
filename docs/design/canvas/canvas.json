@@ -1,0 +1,1175 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-25T09:47:57Z"
+ },
+ "title": "Advofin design options",
+ "launch": {
+  "view": "canvas",
+  "page": "final"
+ },
+ "pages": [
+  {
+   "id": "final",
+   "name": "Final"
+  },
+  {
+   "id": "mix",
+   "name": "Mix"
+  },
+  {
+   "id": "night",
+   "name": "Night"
+  },
+  {
+   "id": "brief",
+   "name": "Briefing"
+  },
+  {
+   "id": "open",
+   "name": "Open"
+  },
+  {
+   "id": "tiles",
+   "name": "Tiles"
+  },
+  {
+   "id": "first",
+   "name": "Marigold"
+  },
+  {
+   "id": "compare",
+   "name": "Compare"
+  },
+  {
+   "id": "round1",
+   "name": "Round 1"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 946,
+   "title": "Ledger: Markets",
+   "is_interactive": true,
+   "page": "round1"
+  },
+  "LedgerStock.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1206,
+   "title": "Ledger: Stock page",
+   "is_interactive": true,
+   "page": "round1"
+  },
+  "NightMarkets.dc.html": {
+   "x": 1100,
+   "y": 0,
+   "w": 390,
+   "h": 1132,
+   "title": "Night: Markets",
+   "is_interactive": true,
+   "page": "round1"
+  },
+  "NightStock.dc.html": {
+   "x": 1570,
+   "y": 0,
+   "w": 390,
+   "h": 1286,
+   "title": "Night: Stock page",
+   "is_interactive": true,
+   "page": "round1"
+  },
+  "BriefingMarkets.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 390,
+   "h": 1234,
+   "title": "Briefing: Markets",
+   "is_interactive": true,
+   "page": "round1"
+  },
+  "BriefingStock.dc.html": {
+   "x": 2670,
+   "y": 0,
+   "w": 390,
+   "h": 1316,
+   "title": "Briefing: Stock page",
+   "is_interactive": true,
+   "page": "round1"
+  },
+  "FinalHome2.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1357,
+   "title": "Final light: Markets",
+   "page": "final",
+   "is_interactive": true
+  },
+  "FinalStock2.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1538,
+   "title": "Final light: Stock page",
+   "page": "final",
+   "is_interactive": true
+  },
+  "FinalSwing2.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1176,
+   "title": "Final light: Swing",
+   "page": "final",
+   "is_interactive": true
+  },
+  "FinalMore2.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 893,
+   "title": "Final light: More",
+   "page": "final",
+   "is_interactive": true
+  },
+  "FinalDesktop2.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 1280,
+   "h": 1180,
+   "title": "Final light: Desktop",
+   "page": "final",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "FinalDarkHome2.dc.html": {
+   "x": 0,
+   "y": 1978,
+   "w": 390,
+   "h": 1357,
+   "title": "Final dark: Markets",
+   "page": "final",
+   "is_interactive": true
+  },
+  "FinalDarkStock2.dc.html": {
+   "x": 470,
+   "y": 1978,
+   "w": 390,
+   "h": 1538,
+   "title": "Final dark: Stock page",
+   "page": "final",
+   "is_interactive": true
+  },
+  "FinalDarkSwing2.dc.html": {
+   "x": 940,
+   "y": 1978,
+   "w": 390,
+   "h": 1176,
+   "title": "Final dark: Swing",
+   "page": "final",
+   "is_interactive": true
+  },
+  "FinalDarkMore2.dc.html": {
+   "x": 1410,
+   "y": 1978,
+   "w": 390,
+   "h": 893,
+   "title": "Final dark: More",
+   "page": "final",
+   "is_interactive": true
+  },
+  "FinalDarkDesktop2.dc.html": {
+   "x": 1880,
+   "y": 1978,
+   "w": 1280,
+   "h": 1180,
+   "title": "Final dark: Desktop",
+   "page": "final",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "MixHome2.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1434,
+   "title": "Mix light: Markets",
+   "page": "mix",
+   "is_interactive": true
+  },
+  "CmpMixHome2.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1434,
+   "title": "Mix: Markets",
+   "page": "compare",
+   "is_interactive": true
+  },
+  "MixStock2.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1538,
+   "title": "Mix light: Stock page",
+   "page": "mix",
+   "is_interactive": true
+  },
+  "MixSwing2.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1176,
+   "title": "Mix light: Swing",
+   "page": "mix",
+   "is_interactive": true
+  },
+  "MixMore2.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 893,
+   "title": "Mix light: More",
+   "page": "mix",
+   "is_interactive": true
+  },
+  "MixDesktop2.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 1280,
+   "h": 1218,
+   "title": "Mix light: Desktop",
+   "page": "mix",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "MixDarkHome2.dc.html": {
+   "x": 0,
+   "y": 1978,
+   "w": 390,
+   "h": 1434,
+   "title": "Mix dark: Markets",
+   "page": "mix",
+   "is_interactive": true
+  },
+  "MixDarkStock2.dc.html": {
+   "x": 470,
+   "y": 1978,
+   "w": 390,
+   "h": 1538,
+   "title": "Mix dark: Stock page",
+   "page": "mix",
+   "is_interactive": true
+  },
+  "CmpMixStock2.dc.html": {
+   "x": 0,
+   "y": 1900,
+   "w": 390,
+   "h": 1538,
+   "title": "Mix: Stock page",
+   "page": "compare",
+   "is_interactive": true
+  },
+  "MixDarkSwing2.dc.html": {
+   "x": 940,
+   "y": 1978,
+   "w": 390,
+   "h": 1176,
+   "title": "Mix dark: Swing",
+   "page": "mix",
+   "is_interactive": true
+  },
+  "MixDarkMore2.dc.html": {
+   "x": 1410,
+   "y": 1978,
+   "w": 390,
+   "h": 893,
+   "title": "Mix dark: More",
+   "page": "mix",
+   "is_interactive": true
+  },
+  "MixDarkDesktop2.dc.html": {
+   "x": 1880,
+   "y": 1978,
+   "w": 1280,
+   "h": 1218,
+   "title": "Mix dark: Desktop",
+   "page": "mix",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "NightHome2.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1274,
+   "title": "Night light: Markets",
+   "page": "night",
+   "is_interactive": true
+  },
+  "CmpNightHome2.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1274,
+   "title": "Night: Markets",
+   "page": "compare",
+   "is_interactive": true
+  },
+  "NightStock2.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1585,
+   "title": "Night light: Stock page",
+   "page": "night",
+   "is_interactive": true
+  },
+  "NightSwing2.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1176,
+   "title": "Night light: Swing",
+   "page": "night",
+   "is_interactive": true
+  },
+  "NightMore2.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 893,
+   "title": "Night light: More",
+   "page": "night",
+   "is_interactive": true
+  },
+  "NightDesktop2.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 1280,
+   "h": 1227,
+   "title": "Night light: Desktop",
+   "page": "night",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "NightDarkHome2.dc.html": {
+   "x": 0,
+   "y": 2025,
+   "w": 390,
+   "h": 1274,
+   "title": "Night dark: Markets",
+   "page": "night",
+   "is_interactive": true
+  },
+  "NightDarkStock2.dc.html": {
+   "x": 470,
+   "y": 2025,
+   "w": 390,
+   "h": 1585,
+   "title": "Night dark: Stock page",
+   "page": "night",
+   "is_interactive": true
+  },
+  "CmpNightStock2.dc.html": {
+   "x": 470,
+   "y": 1900,
+   "w": 390,
+   "h": 1585,
+   "title": "Night: Stock page",
+   "page": "compare",
+   "is_interactive": true
+  },
+  "NightDarkSwing2.dc.html": {
+   "x": 940,
+   "y": 2025,
+   "w": 390,
+   "h": 1176,
+   "title": "Night dark: Swing",
+   "page": "night",
+   "is_interactive": true
+  },
+  "NightDarkMore2.dc.html": {
+   "x": 1410,
+   "y": 2025,
+   "w": 390,
+   "h": 893,
+   "title": "Night dark: More",
+   "page": "night",
+   "is_interactive": true
+  },
+  "NightDarkDesktop2.dc.html": {
+   "x": 1880,
+   "y": 2025,
+   "w": 1280,
+   "h": 1227,
+   "title": "Night dark: Desktop",
+   "page": "night",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "BriefingHome2.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1221,
+   "title": "Briefing light: Markets",
+   "page": "brief",
+   "is_interactive": true
+  },
+  "CmpBriefingHome2.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1221,
+   "title": "Briefing: Markets",
+   "page": "compare",
+   "is_interactive": true
+  },
+  "BriefingStock2.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1606,
+   "title": "Briefing light: Stock page",
+   "page": "brief",
+   "is_interactive": true
+  },
+  "BriefingSwing2.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1179,
+   "title": "Briefing light: Swing",
+   "page": "brief",
+   "is_interactive": true
+  },
+  "BriefingMore2.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 915,
+   "title": "Briefing light: More",
+   "page": "brief",
+   "is_interactive": true
+  },
+  "BriefingDesktop2.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 1280,
+   "h": 1248,
+   "title": "Briefing light: Desktop",
+   "page": "brief",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "BriefingDarkHome2.dc.html": {
+   "x": 0,
+   "y": 2046,
+   "w": 390,
+   "h": 1221,
+   "title": "Briefing dark: Markets",
+   "page": "brief",
+   "is_interactive": true
+  },
+  "BriefingDarkStock2.dc.html": {
+   "x": 470,
+   "y": 2046,
+   "w": 390,
+   "h": 1606,
+   "title": "Briefing dark: Stock page",
+   "page": "brief",
+   "is_interactive": true
+  },
+  "CmpBriefingStock2.dc.html": {
+   "x": 940,
+   "y": 1900,
+   "w": 390,
+   "h": 1606,
+   "title": "Briefing: Stock page",
+   "page": "compare",
+   "is_interactive": true
+  },
+  "BriefingDarkSwing2.dc.html": {
+   "x": 940,
+   "y": 2046,
+   "w": 390,
+   "h": 1179,
+   "title": "Briefing dark: Swing",
+   "page": "brief",
+   "is_interactive": true
+  },
+  "BriefingDarkMore2.dc.html": {
+   "x": 1410,
+   "y": 2046,
+   "w": 390,
+   "h": 915,
+   "title": "Briefing dark: More",
+   "page": "brief",
+   "is_interactive": true
+  },
+  "BriefingDarkDesktop2.dc.html": {
+   "x": 1880,
+   "y": 2046,
+   "w": 1280,
+   "h": 1248,
+   "title": "Briefing dark: Desktop",
+   "page": "brief",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "OpenHome2.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1222,
+   "title": "Open light: Markets",
+   "page": "open",
+   "is_interactive": true
+  },
+  "CmpOpenHome2.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1222,
+   "title": "Open: Markets",
+   "page": "compare",
+   "is_interactive": true
+  },
+  "OpenStock2.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1508,
+   "title": "Open light: Stock page",
+   "page": "open",
+   "is_interactive": true
+  },
+  "OpenSwing2.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1181,
+   "title": "Open light: Swing",
+   "page": "open",
+   "is_interactive": true
+  },
+  "OpenMore2.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 860,
+   "title": "Open light: More",
+   "page": "open",
+   "is_interactive": true
+  },
+  "OpenDesktop2.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 1280,
+   "h": 1162,
+   "title": "Open light: Desktop",
+   "page": "open",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "OpenDarkHome2.dc.html": {
+   "x": 0,
+   "y": 1948,
+   "w": 390,
+   "h": 1222,
+   "title": "Open dark: Markets",
+   "page": "open",
+   "is_interactive": true
+  },
+  "OpenDarkStock2.dc.html": {
+   "x": 470,
+   "y": 1948,
+   "w": 390,
+   "h": 1508,
+   "title": "Open dark: Stock page",
+   "page": "open",
+   "is_interactive": true
+  },
+  "CmpOpenStock2.dc.html": {
+   "x": 1410,
+   "y": 1900,
+   "w": 390,
+   "h": 1508,
+   "title": "Open: Stock page",
+   "page": "compare",
+   "is_interactive": true
+  },
+  "OpenDarkSwing2.dc.html": {
+   "x": 940,
+   "y": 1948,
+   "w": 390,
+   "h": 1181,
+   "title": "Open dark: Swing",
+   "page": "open",
+   "is_interactive": true
+  },
+  "OpenDarkMore2.dc.html": {
+   "x": 1410,
+   "y": 1948,
+   "w": 390,
+   "h": 860,
+   "title": "Open dark: More",
+   "page": "open",
+   "is_interactive": true
+  },
+  "OpenDarkDesktop2.dc.html": {
+   "x": 1880,
+   "y": 1948,
+   "w": 1280,
+   "h": 1162,
+   "title": "Open dark: Desktop",
+   "page": "open",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "TilesHome2.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1290,
+   "title": "Tiles light: Markets",
+   "page": "tiles",
+   "is_interactive": true
+  },
+  "CmpTilesHome2.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 1290,
+   "title": "Tiles: Markets",
+   "page": "compare",
+   "is_interactive": true
+  },
+  "TilesStock2.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1550,
+   "title": "Tiles light: Stock page",
+   "page": "tiles",
+   "is_interactive": true
+  },
+  "TilesSwing2.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1153,
+   "title": "Tiles light: Swing",
+   "page": "tiles",
+   "is_interactive": true
+  },
+  "TilesMore2.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 877,
+   "title": "Tiles light: More",
+   "page": "tiles",
+   "is_interactive": true
+  },
+  "TilesDesktop2.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 1280,
+   "h": 1196,
+   "title": "Tiles light: Desktop",
+   "page": "tiles",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "TilesDarkHome2.dc.html": {
+   "x": 0,
+   "y": 1990,
+   "w": 390,
+   "h": 1290,
+   "title": "Tiles dark: Markets",
+   "page": "tiles",
+   "is_interactive": true
+  },
+  "TilesDarkStock2.dc.html": {
+   "x": 470,
+   "y": 1990,
+   "w": 390,
+   "h": 1550,
+   "title": "Tiles dark: Stock page",
+   "page": "tiles",
+   "is_interactive": true
+  },
+  "CmpTilesStock2.dc.html": {
+   "x": 1880,
+   "y": 1900,
+   "w": 390,
+   "h": 1550,
+   "title": "Tiles: Stock page",
+   "page": "compare",
+   "is_interactive": true
+  },
+  "TilesDarkSwing2.dc.html": {
+   "x": 940,
+   "y": 1990,
+   "w": 390,
+   "h": 1153,
+   "title": "Tiles dark: Swing",
+   "page": "tiles",
+   "is_interactive": true
+  },
+  "TilesDarkMore2.dc.html": {
+   "x": 1410,
+   "y": 1990,
+   "w": 390,
+   "h": 877,
+   "title": "Tiles dark: More",
+   "page": "tiles",
+   "is_interactive": true
+  },
+  "TilesDarkDesktop2.dc.html": {
+   "x": 1880,
+   "y": 1990,
+   "w": 1280,
+   "h": 1196,
+   "title": "Tiles dark: Desktop",
+   "page": "tiles",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "MarigoldHome2.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1434,
+   "title": "Marigold light: Markets",
+   "page": "first",
+   "is_interactive": true
+  },
+  "CmpMarigoldHome2.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 1434,
+   "title": "Marigold: Markets",
+   "page": "compare",
+   "is_interactive": true
+  },
+  "MarigoldStock2.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1589,
+   "title": "Marigold light: Stock page",
+   "page": "first",
+   "is_interactive": true
+  },
+  "MarigoldSwing2.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1194,
+   "title": "Marigold light: Swing",
+   "page": "first",
+   "is_interactive": true
+  },
+  "MarigoldMore2.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 893,
+   "title": "Marigold light: More",
+   "page": "first",
+   "is_interactive": true
+  },
+  "MarigoldDesktop2.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 1280,
+   "h": 1230,
+   "title": "Marigold light: Desktop",
+   "page": "first",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "MarigoldDarkHome2.dc.html": {
+   "x": 0,
+   "y": 2029,
+   "w": 390,
+   "h": 1434,
+   "title": "Marigold dark: Markets",
+   "page": "first",
+   "is_interactive": true
+  },
+  "MarigoldDarkStock2.dc.html": {
+   "x": 470,
+   "y": 2029,
+   "w": 390,
+   "h": 1589,
+   "title": "Marigold dark: Stock page",
+   "page": "first",
+   "is_interactive": true
+  },
+  "CmpMarigoldStock2.dc.html": {
+   "x": 2350,
+   "y": 1900,
+   "w": 390,
+   "h": 1589,
+   "title": "Marigold: Stock page",
+   "page": "compare",
+   "is_interactive": true
+  },
+  "MarigoldDarkSwing2.dc.html": {
+   "x": 940,
+   "y": 2029,
+   "w": 390,
+   "h": 1194,
+   "title": "Marigold dark: Swing",
+   "page": "first",
+   "is_interactive": true
+  },
+  "MarigoldDarkMore2.dc.html": {
+   "x": 1410,
+   "y": 2029,
+   "w": 390,
+   "h": 893,
+   "title": "Marigold dark: More",
+   "page": "first",
+   "is_interactive": true
+  },
+  "MarigoldDarkDesktop2.dc.html": {
+   "x": 1880,
+   "y": 2029,
+   "w": 1280,
+   "h": 1230,
+   "title": "Marigold dark: Desktop",
+   "page": "first",
+   "is_interactive": true,
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "LedgerStock.dc.html",
+  "NightMarkets.dc.html",
+  "NightStock.dc.html",
+  "BriefingMarkets.dc.html",
+  "BriefingStock.dc.html",
+  "FinalHome2.dc.html",
+  "FinalStock2.dc.html",
+  "FinalSwing2.dc.html",
+  "FinalMore2.dc.html",
+  "FinalDesktop2.dc.html",
+  "FinalDarkHome2.dc.html",
+  "FinalDarkStock2.dc.html",
+  "FinalDarkSwing2.dc.html",
+  "FinalDarkMore2.dc.html",
+  "FinalDarkDesktop2.dc.html",
+  "MixHome2.dc.html",
+  "CmpMixHome2.dc.html",
+  "MixStock2.dc.html",
+  "MixSwing2.dc.html",
+  "MixMore2.dc.html",
+  "MixDesktop2.dc.html",
+  "MixDarkHome2.dc.html",
+  "MixDarkStock2.dc.html",
+  "CmpMixStock2.dc.html",
+  "MixDarkSwing2.dc.html",
+  "MixDarkMore2.dc.html",
+  "MixDarkDesktop2.dc.html",
+  "NightHome2.dc.html",
+  "CmpNightHome2.dc.html",
+  "NightStock2.dc.html",
+  "NightSwing2.dc.html",
+  "NightMore2.dc.html",
+  "NightDesktop2.dc.html",
+  "NightDarkHome2.dc.html",
+  "NightDarkStock2.dc.html",
+  "CmpNightStock2.dc.html",
+  "NightDarkSwing2.dc.html",
+  "NightDarkMore2.dc.html",
+  "NightDarkDesktop2.dc.html",
+  "BriefingHome2.dc.html",
+  "CmpBriefingHome2.dc.html",
+  "BriefingStock2.dc.html",
+  "BriefingSwing2.dc.html",
+  "BriefingMore2.dc.html",
+  "BriefingDesktop2.dc.html",
+  "BriefingDarkHome2.dc.html",
+  "BriefingDarkStock2.dc.html",
+  "CmpBriefingStock2.dc.html",
+  "BriefingDarkSwing2.dc.html",
+  "BriefingDarkMore2.dc.html",
+  "BriefingDarkDesktop2.dc.html",
+  "OpenHome2.dc.html",
+  "CmpOpenHome2.dc.html",
+  "OpenStock2.dc.html",
+  "OpenSwing2.dc.html",
+  "OpenMore2.dc.html",
+  "OpenDesktop2.dc.html",
+  "OpenDarkHome2.dc.html",
+  "OpenDarkStock2.dc.html",
+  "CmpOpenStock2.dc.html",
+  "OpenDarkSwing2.dc.html",
+  "OpenDarkMore2.dc.html",
+  "OpenDarkDesktop2.dc.html",
+  "TilesHome2.dc.html",
+  "CmpTilesHome2.dc.html",
+  "TilesStock2.dc.html",
+  "TilesSwing2.dc.html",
+  "TilesMore2.dc.html",
+  "TilesDesktop2.dc.html",
+  "TilesDarkHome2.dc.html",
+  "TilesDarkStock2.dc.html",
+  "CmpTilesStock2.dc.html",
+  "TilesDarkSwing2.dc.html",
+  "TilesDarkMore2.dc.html",
+  "TilesDarkDesktop2.dc.html",
+  "MarigoldHome2.dc.html",
+  "CmpMarigoldHome2.dc.html",
+  "MarigoldStock2.dc.html",
+  "MarigoldSwing2.dc.html",
+  "MarigoldMore2.dc.html",
+  "MarigoldDesktop2.dc.html",
+  "MarigoldDarkHome2.dc.html",
+  "MarigoldDarkStock2.dc.html",
+  "CmpMarigoldStock2.dc.html",
+  "MarigoldDarkSwing2.dc.html",
+  "MarigoldDarkMore2.dc.html",
+  "MarigoldDarkDesktop2.dc.html"
+ ],
+ "notes": {
+  "ledger": {
+   "x": 0,
+   "y": -420,
+   "text": "A. Ledger",
+   "kind": "title1",
+   "maxW": 860,
+   "page": "round1"
+  },
+  "ledger-note": {
+   "x": 0,
+   "y": -250,
+   "w": 420,
+   "text": "White, ruled rows, most on one screen. Built for quick scanning.",
+   "size": "m",
+   "page": "round1"
+  },
+  "night": {
+   "x": 1100,
+   "y": -420,
+   "text": "B. Night",
+   "kind": "title1",
+   "maxW": 860,
+   "page": "round1"
+  },
+  "night-note": {
+   "x": 1100,
+   "y": -250,
+   "w": 420,
+   "text": "Charcoal. Colour appears only where it means up or down. The chart leads.",
+   "size": "m",
+   "page": "round1"
+  },
+  "briefing": {
+   "x": 2200,
+   "y": -420,
+   "text": "C. Briefing",
+   "kind": "title1",
+   "maxW": 860,
+   "page": "round1"
+  },
+  "briefing-note": {
+   "x": 2200,
+   "y": -250,
+   "w": 420,
+   "text": "Says what happened in words first, with the numbers under it.",
+   "size": "m",
+   "page": "round1"
+  },
+  "mix-light": {
+   "x": 0,
+   "y": -300,
+   "text": "Mix, light",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "mix"
+  },
+  "mix-dark": {
+   "x": 0,
+   "y": 1678,
+   "text": "Mix, dark",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "mix"
+  },
+  "mix-d": {
+   "x": 0,
+   "y": -200,
+   "w": 390,
+   "text": "Mix. Chosen, then toned down: see Final. Night, with one yellow block for what needs you, the plan as a sentence, and stronger colour for bigger moves.",
+   "size": "m",
+   "page": "compare"
+  },
+  "night-light": {
+   "x": 0,
+   "y": -300,
+   "text": "Night, light",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "night"
+  },
+  "night-dark": {
+   "x": 0,
+   "y": 1725,
+   "text": "Night, dark",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "night"
+  },
+  "night-d": {
+   "x": 470,
+   "y": -200,
+   "w": 390,
+   "text": "Night. Clean panels, one big line on top. Colour only for up and down.",
+   "size": "m",
+   "page": "compare"
+  },
+  "brief-light": {
+   "x": 0,
+   "y": -300,
+   "text": "Briefing, light",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "brief"
+  },
+  "brief-dark": {
+   "x": 0,
+   "y": 1746,
+   "text": "Briefing, dark",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "brief"
+  },
+  "brief-d": {
+   "x": 940,
+   "y": -200,
+   "w": 390,
+   "text": "Briefing. A teal field says what happened, white cards hold the detail.",
+   "size": "m",
+   "page": "compare"
+  },
+  "open-light": {
+   "x": 0,
+   "y": -300,
+   "text": "Open, light",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "open"
+  },
+  "open-dark": {
+   "x": 0,
+   "y": 1648,
+   "text": "Open, dark",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "open"
+  },
+  "open-d": {
+   "x": 1410,
+   "y": -200,
+   "w": 390,
+   "text": "Open. No boxes and no lines at all. Large type and space do the work.",
+   "size": "m",
+   "page": "compare"
+  },
+  "tiles-light": {
+   "x": 0,
+   "y": -300,
+   "text": "Tiles, light",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "tiles"
+  },
+  "tiles-dark": {
+   "x": 0,
+   "y": 1690,
+   "text": "Tiles, dark",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "tiles"
+  },
+  "tiles-d": {
+   "x": 1880,
+   "y": -200,
+   "w": 390,
+   "text": "Tiles. Each stock is a tile, and stronger colour means a bigger move.",
+   "size": "m",
+   "page": "compare"
+  },
+  "first-light": {
+   "x": 0,
+   "y": -300,
+   "text": "Marigold, light",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "first"
+  },
+  "first-dark": {
+   "x": 0,
+   "y": 1729,
+   "text": "Marigold, dark",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "first"
+  },
+  "first-d": {
+   "x": 2350,
+   "y": -200,
+   "w": 390,
+   "text": "Marigold. What needs you comes first, in yellow. The market comes after.",
+   "size": "m",
+   "page": "compare"
+  },
+  "cmp1": {
+   "x": 0,
+   "y": -460,
+   "text": "Markets, in light",
+   "kind": "title1",
+   "maxW": 2740,
+   "page": "compare"
+  },
+  "cmp2": {
+   "x": 0,
+   "y": 1660,
+   "text": "Stock page, in dark",
+   "kind": "title1",
+   "maxW": 2740,
+   "page": "compare"
+  },
+  "final-light": {
+   "x": 0,
+   "y": -300,
+   "text": "Final, light",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "final"
+  },
+  "final-dark": {
+   "x": 0,
+   "y": 1678,
+   "text": "Final, dark",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "final"
+  }
+ },
+ "designSystems": []
+}
