@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { breezeHelper } from './vite/breezeHelper'
+import { privateApi } from './vite/privateApi'
 import { registries } from './vite/registries'
 
 export default defineConfig(({ command, mode }) => {
@@ -19,6 +20,7 @@ return {
     registries(),
     react(),
     breezeHelper(),
+    privateApi(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',

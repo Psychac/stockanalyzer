@@ -1,3 +1,4 @@
+import { useConfig } from '../../stores/config'
 import { isSynthetic } from '../../providers/registry'
 import { useEffect, useMemo, useState } from 'react'
 import type { Candle, CandleSet, Timeframe } from '../../domain/types'
@@ -51,7 +52,7 @@ export function useTimeframeData(set: CandleSet | undefined, tf: Timeframe): Tim
       setState({ key, loading: false, error: 'Demo prices are synthetic, so real intraday candles are not shown with them. Choose a live data source in Settings, or open the stock from search or a market-wide scan. Daily, weekly and monthly work.' })
       return
     }
-    const upstox = upstoxKey(set.instrument, isinFor(set.instrument.id))
+    const upstox = upstoxKey(set.instrument, isinFor(set.instrument.id), useConfig.getState().values.market.indices)
     if (!upstox) {
       setState({ key, loading: false, error: 'Intraday candles need this stock\'s ISIN, which is not available yet. Daily, weekly and monthly work.' })
       return

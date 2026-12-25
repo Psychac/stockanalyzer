@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_SESSIONS, applyDay, candlesOf, emptyHistory, prune, type DayRow, type Exchange } from './history.js'
+import { MAX_SESSIONS, admissible, applyDay, candlesOf, emptyHistory, prune, type DayRow, type Exchange, type History } from './history.js'
 import { nseDate, parseBse, parseNse, splitCsv } from './parse.js'
 import { DATA_VERSION, advance, type Deps } from './ingest.js'
 import { bseUrl } from '../sources/bse.js'
 import { nseUrl } from '../sources/nse.js'
-import { INDICES } from '../sources/upstoxIndices.js'
+import { DEFAULT_CONFIG } from '../../../src/config/schema.js'
 import { memoryStore } from './store.js'
 import { buildPulse } from './pulse.js'
 
@@ -96,16 +96,17 @@ describe('history', () => {
     expect(h.stocks['NSE:A'].c).toEqual([10000, 10100, 10100])
   })
   it('admits a new stock only when liquid enough, always tracks known ones, and prunes the persistently illiquid', () => {
+    const day = (h: History, date: string, rows: DayRow[]) => applyDay(h, date, admissible(h, rows, 5_000_000))
     const h = emptyHistory()
-    applyDay(h, '2026-10-26', [row('NSE:LIQ', 10000, 10000, 1_000_000), row('NSE:THIN', 10000, 10000, 10_000)])
+    day(h, '2026-10-26', [row('NSE:LIQ', 10000, 10000, 1_000_000), row('NSE:THIN', 10000, 10000, 10_000)])
     expect(Object.keys(h.stocks)).toEqual(['NSE:LIQ']) // THIN's turnover is Rs 10 lakh: not admitted
-    applyDay(h, '2026-10-27', [row('NSE:LIQ', 10000, 10000, 1_000)]) // a quiet day for a known stock is still recorded
+    day(h, '2026-10-27', [row('NSE:LIQ', 10000, 10000, 1_000)]) // a quiet day for a known stock is still recorded
     expect(h.stocks['NSE:LIQ'].v).toEqual([1_000_000, 1_000])
     const quiet = emptyHistory()
-    applyDay(quiet, '2026-10-26', [row('NSE:X', 10000, 10000, 55_000)]) // admitted at Rs 55 lakh
-    applyDay(quiet, '2026-10-27', [row('NSE:X', 10000, 10000, 1_000)])
-    applyDay(quiet, '2026-10-28', [row('NSE:X', 10000, 10000, 1_000)])
-    expect(prune(quiet)).toBe(1) // average now far below the keep threshold
+    day(quiet, '2026-10-26', [row('NSE:X', 10000, 10000, 55_000)]) // admitted at Rs 55 lakh
+    day(quiet, '2026-10-27', [row('NSE:X', 10000, 10000, 1_000)])
+    day(quiet, '2026-10-28', [row('NSE:X', 10000, 10000, 1_000)])
+    expect(prune(quiet, 2_500_000)).toBe(1) // average now far below the keep threshold
     expect(quiet.stocks['NSE:X']).toBeUndefined()
   })
   it('keeps only the last MAX_SESSIONS and drops stocks that vanish from the window', () => {
@@ -184,11 +185,23 @@ describe('ingest', () => {
     expect(m).toMatchObject({ latestDate: '2026-10-28', deltas: [], snapshots: { NSE: { date: '2026-10-28' }, BSE: { date: '2026-10-28' } } })
     expect(m.indices?.file).toMatch(/^indices-2026-10-28-[0-9a-f]{8}\.json\.gz$/)
     const idx = await store.getJson<{ items: { id: string; bars: unknown[][] }[] }>(m.indices!.file)
-    expect(idx!.items).toHaveLength(INDICES.length)
+    expect(idx!.items).toHaveLength(DEFAULT_CONFIG.market.indices.length)
     expect(idx!.items[0].bars[0][0]).toBe('2026-01-02') // oldest first
     // NSE and BSE both made it into one history
     expect(Object.keys((await store.getJson<{ stocks: object }>(m.snapshots.NSE!.file))!.stocks)).toEqual(['NSE:AAA'])
     expect(Object.keys((await store.getJson<{ stocks: object }>(m.snapshots.BSE!.file))!.stocks)).toEqual(['BSE:500001'])
+  })
+
+  it('follows the liquidity floors and the index list of the config', async () => {
+    const store = memoryStore()
+    const [nifty] = DEFAULT_CONFIG.market.indices
+    // AAA trades about Rs 12.6 crore a day and B LTD Rs 30 crore, so only the second gets in.
+    const market = { ...DEFAULT_CONFIG.market, admitTurnover: 200_000_000, indices: [{ ...nifty, name: 'My Nifty' }] }
+    await advance({ store, ...world({ today: '2026-10-26' }) }, { startDate: '2026-10-26', config: market })
+    const m = store.manifest()!
+    const stocks = await Promise.all((['NSE', 'BSE'] as const).map(async x => Object.keys((m.snapshots[x] && (await store.getJson<{ stocks: object }>(m.snapshots[x].file))?.stocks) ?? {})))
+    expect(stocks.flat()).toEqual(['BSE:500001'])
+    expect((await store.getJson<{ items: { name: string }[] }>(m.indices!.file))!.items.map(i => i.name)).toEqual(['My Nifty'])
   })
 
   it('a nightly run adds a small delta instead of rewriting the snapshot, and is a no-op when nothing is new', async () => {
@@ -356,7 +369,7 @@ describe('indices', () => {
     const file = store.manifest()!.indices!.file
     const down = await advance({ store, ...world({ today: '2026-10-28', indexFails: ['INDEX'] }) })
     expect(down.applied).toEqual(['2026-10-28'])
-    expect(down.indexIssues).toHaveLength(INDICES.length)
+    expect(down.indexIssues).toHaveLength(DEFAULT_CONFIG.market.indices.length)
     expect(store.manifest()!.indices!.file).toBe(file)
     expect(store.manifest()!.urls[file]).toBeTruthy()
     await advance({ store, ...world({ today: '2026-10-28', indexLast: '2026-10-20' }) })

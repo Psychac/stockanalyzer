@@ -5,6 +5,7 @@ import { buildPulse } from './pulse.js'
 import { afterClose } from './refresh.js'
 import { buildSearchIndex, enrichHistory, enrichRow, type Meta } from './meta.js'
 import { emptyManifest, type FileRef, type Manifest, type Store } from './store.js'
+import { DEFAULT_CONFIG, type MarketConfig } from '../../../src/config/schema.js'
 import { registry } from '../registry.js'
 import type { CompanySource, IndexBars, IndexSource, Net, PriceSource, Source } from '../source.js'
 import entries from '../sources/index.js'
@@ -34,6 +35,8 @@ export interface Deps extends Net {
 }
 
 export interface Options {
+  /** Which stocks and indices to publish. Built-in values when left out. */
+  config?: MarketConfig
   /** Stop starting new days after this many ms (leave headroom under the function limit). */
   budgetMs?: number
   /** First session to fetch when starting from nothing. */
@@ -60,6 +63,9 @@ export interface Result {
   metaError?: string
   /** Indices that failed to load or end before the stocks do. They keep their last known bars, under their own date. */
   indexIssues?: string[]
+  /** The config version used, or null for the built-in values; `configProblem` says why when a saved one could not be used. */
+  configVersion?: number | null
+  configProblem?: string
   latestDate: string | null
   wrote: string[]
 }
@@ -79,9 +85,9 @@ export interface IndexFile { date: string; items: IndexBars[] }
 
 type Outcome = { kind: 'rows'; rows: DayRow[] } | { kind: 'missing' } | { kind: 'error'; why: string }
 
-async function fetchDay(deps: Deps, source: PriceSource, date: string): Promise<Outcome> {
+async function fetchDay(deps: Deps, source: PriceSource, date: string, config: MarketConfig): Promise<Outcome> {
   let r: Awaited<ReturnType<PriceSource['fetch']>>
-  try { r = await source.fetch(deps, date) } catch (e) { return { kind: 'error', why: e instanceof Error ? e.message : String(e) } }
+  try { r = await source.fetch(deps, date, config) } catch (e) { return { kind: 'error', why: e instanceof Error ? e.message : String(e) } }
   if (r.status === 404) return { kind: 'missing' }
   if (r.status !== 200) return { kind: 'error', why: `${source.label}: HTTP ${r.status}` }
   const p = source.parse(r)
@@ -114,10 +120,10 @@ async function load(store: Store, m: Manifest): Promise<History> {
   return out
 }
 
-async function fetchMeta(deps: Deps, date: string): Promise<Meta> {
+async function fetchMeta(deps: Deps, date: string, config: MarketConfig): Promise<Meta> {
   const meta: Meta = { date, nse: {}, sector: {} }
   for (const source of COMPANIES) {
-    const { nse, sector } = source.parse(await source.fetch(deps, date))
+    const { nse, sector } = source.parse(await source.fetch(deps, date, config))
     Object.assign(meta.nse, nse)
     Object.assign(meta.sector, sector)
   }
@@ -131,13 +137,13 @@ const lastDay = (i: IndexFile['items'][number] | undefined) => i?.bars[i.bars.le
  * is used and an index it fails on keeps its published bars. Every bar carries its date, which is what the app shows. Null when
  * nothing changed.
  */
-async function refreshIndices(deps: Deps, target: string, stocksDate: string, previous: Manifest) {
+async function refreshIndices(deps: Deps, target: string, stocksDate: string, previous: Manifest, config: MarketConfig) {
   const old = previous.indices ? await deps.store.getJson<IndexFile>(previous.indices.file) : null
   const items: IndexBars[] = []
   const issues: string[] = []
   let loaded = 0
   for (const source of INDEX_BARS) {
-    for (const got of source.parse(await source.fetch(deps, target))) {
+    for (const got of source.parse(await source.fetch(deps, target, config))) {
       const kept = old?.items.find(i => i.id === got.id)
       let item = kept
       if ('problem' in got) issues.push(`${got.name}: ${got.problem}`)
@@ -172,6 +178,7 @@ async function publish(deps: Deps, manifest: Manifest, drop: string[]) {
 }
 
 export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
+  const config = opts.config ?? DEFAULT_CONFIG.market
   const t0 = deps.now()
   const budget = opts.budgetMs ?? 200_000
   const today = istDay(t0)
@@ -192,7 +199,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   const metaAgeDays = meta ? (t0 - Date.parse(`${meta.date}T00:00:00Z`)) / DAY : Infinity
   const metaError: { v?: string } = {}
   if (opts.refreshMeta || metaAgeDays > 7) {
-    try { meta = await fetchMeta(deps, today); metaFresh = true } catch (e) { metaError.v = e instanceof Error ? e.message : String(e) }
+    try { meta = await fetchMeta(deps, today, config); metaFresh = true } catch (e) { metaError.v = e instanceof Error ? e.message : String(e) }
   }
   const res: Result = { applied: [], skipped: [], stopped: null, latestDate: m.latestDate, wrote: [], ...(rebuild ? { rebuilt: true } : {}) }
   if (metaError.v) res.metaError = metaError.v
@@ -202,7 +209,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   for (; d <= today; d = addDays(d, 1)) {
     if (isWeekend(d)) continue
     if (deps.now() - t0 > budget || newDays.length >= (opts.maxDays ?? 400)) { res.stopped = 'time budget reached; run again to continue'; break }
-    const files = await Promise.all(PRICES.map(async source => ({ exchange: source.exchange, day: await fetchDay(deps, source, d) })))
+    const files = await Promise.all(PRICES.map(async source => ({ exchange: source.exchange, day: await fetchDay(deps, source, d, config) })))
     const err = files.map(f => f.day).find(o => o.kind === 'error')
     if (err) { res.stopped = `${d}: ${err.why}`; break }
     const rows = files.flatMap(f => (f.day.kind === 'rows' ? f.day.rows : [])).map(r => enrichRow(r, meta))
@@ -218,7 +225,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
     // An older day with only one file is either a one-exchange holiday (rare, real) or a bad download. Blocking on it would stall
     // every later day, so it is applied but reported, never silent.
     for (const ex of missing) (res.oneSided ??= []).push({ date: d, missing: ex })
-    const kept = admissible(h, rows)
+    const kept = admissible(h, rows, config.admitTurnover)
     applyDay(h, d, kept)
     newDays.push({ date: d, rows: kept })
     res.applied.push(d)
@@ -231,7 +238,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
     const ixDate = previous.indices?.date ?? ''
     const target = afterClose(t0) && today > (previous.latestDate ?? '') ? today : previous.latestDate
     if (!rebuild && previous.latestDate && target && ixDate < target) {
-      const ix = await refreshIndices(deps, target, previous.latestDate, previous)
+      const ix = await refreshIndices(deps, target, previous.latestDate, previous, config)
       if (ix.issues.length) res.indexIssues = ix.issues
       if (ix.file) {
         const urls = { ...previous.urls, [ix.file.file]: ix.url }
@@ -255,7 +262,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   const stale: string[] = []
   const foldIntoSnapshot = rebuild || metaFresh || !m.snapshots.NSE || newDays.length > 3 || new Set(m.deltas.map(x => x.date)).size + newDays.length > 7
   if (foldIntoSnapshot) {
-    prune(h)
+    prune(h, config.keepTurnover)
     next.snapshots = {}
     for (const ex of ['NSE', 'BSE'] as const) {
       const file = `snapshot-${ex}-${res.latestDate}-r${rev}.json.gz`
@@ -304,7 +311,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   }
 
   if (publishing) {
-    const ix = await refreshIndices(deps, res.latestDate!, res.latestDate!, previous)
+    const ix = await refreshIndices(deps, res.latestDate!, res.latestDate!, previous, config)
     if (ix.issues.length) res.indexIssues = ix.issues
     if (ix.file) {
       urls[ix.file.file] = ix.url

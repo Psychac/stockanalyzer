@@ -1,7 +1,7 @@
-import { f, newGroup, r, root, universe, v, type Preset } from '../preset'
+import { f, newGroup, r, root, v, type Preset } from '../preset'
 
 const preset: Preset = {
-  id: 'preset:pullback', order: 20, name: 'Trend pullback', version: 1, timeframe: '1D', universe, ranking: { trend: 3, relStrength: 1, volume: 1, momentum: 2 }, requires: null,
+  id: 'preset:pullback', order: 20, name: 'Trend pullback', version: 1, timeframe: '1D', ranking: { trend: 3, relStrength: 1, volume: 1, momentum: 2 }, requires: null,
   description: 'Uptrend intact, price resting near the 20 EMA with momentum turning back up.',
   root: root([
     r({ left: f('sma', { period: 50 }), op: 'above', right: f('sma', { period: 200 }) }),

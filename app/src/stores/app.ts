@@ -1,16 +1,18 @@
-import { loadSettings, saveDataSource } from '../db/db'
+import { record, saveDataSource } from '../db/db'
+import { parseBackup } from '../db/backup'
 import type { DataSource } from '../domain/types'
 import type { Login } from '../providers/entry'
 import { PROVIDERS } from '../providers/registry'
 import { acceptLogin, forgetLogin, loadConnection, loginOf, patchLogin, useConnection } from './connection'
 import { attachLive, detachLive, loadMarket, resetLive, useLive, waitForIndices } from './live'
-import { clearMarketData, loadCachedMarket, loadIndices, loadSearchIndex, refreshMarketMeta } from './market'
+import { clearMarketData, loadCachedMarket, loadIndices, loadMarketData, loadSearchIndex, refreshMarketMeta } from './market'
 import { followHash, go } from './nav'
 import { errText } from './problems'
-import { loadScanners } from './scanners'
-import { useSettings } from './settings'
+import { loadConfig, setSettings, useConfig } from './config'
+import { loadScanners, loadUserScanners } from './scanners'
+import { startSync } from './sync'
 import { useStocks } from './stocks'
-import { addItem, loadWatchlist, removeItem, watchedExchanges } from './watchlist'
+import { addItem, loadWatchlist, removeItem, useWatchlist, watchedExchanges } from './watchlist'
 
 /** Actions that span several stores. Each store on its own knows nothing of these. */
 
@@ -36,6 +38,7 @@ export async function init() {
     } catch (e) { patchLogin(id, { error: errText(e) }) }
     await selectAfterLogin(id)
   }
+  void startSync(showShared)
   await loadMarket()
 }
 
@@ -46,9 +49,31 @@ async function selectAfterLogin(source: DataSource) {
   go('settings')
 }
 
-export async function reloadUserData() {
-  const [settings] = await Promise.all([loadSettings(), loadWatchlist(), loadScanners(), loadConnection()])
-  useSettings.setState(settings, true)
+async function reloadUserData() {
+  await Promise.all([loadConfig(), loadWatchlist(), loadScanners(), loadConnection()])
+}
+
+/** Show what a sync brought: stocks added on another device get prices here, removed ones go. */
+async function showShared() {
+  const before = useWatchlist.getState().shortlist.map(s => s.instrumentId)
+  await Promise.all([loadWatchlist(), loadUserScanners()])
+  const after = useWatchlist.getState().shortlist.map(s => s.instrumentId)
+  const added = after.filter(id => !before.includes(id))
+  for (const id of before) if (!after.includes(id)) detachLive(id)
+  for (const id of added) void attachLive(id)
+  if (added.length && useConnection.getState().source === 'market') void loadMarketData(watchedExchanges())
+}
+
+/** Import a backup file. Anything wrong with it, or with saving the settings, and nothing is changed. */
+export async function importBackup(raw: unknown) {
+  const { scanners, shortlist, settings } = parseBackup(raw)
+  if (settings) {
+    const problem = await setSettings({ ...useConfig.getState().values.sizing, ...settings })
+    if (problem) throw new Error(`the settings could not be saved. ${problem}`)
+  }
+  await record(...scanners.map(value => ({ table: 'scanners' as const, op: 'put' as const, value })), ...shortlist.map(value => ({ table: 'watchlist' as const, op: 'put' as const, value })))
+  await Promise.all([loadWatchlist(), loadUserScanners()])
+  return { scanners: scanners.length, shortlist: shortlist.length }
 }
 
 /** Select a data source. The old one's prices leave the screen in the same step, before anything is awaited. */

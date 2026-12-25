@@ -42,26 +42,23 @@ export const MAX_SESSIONS = 260
 /** Ignore previous-close differences smaller than this ratio; rounding to paise is not an action. */
 const ADJUST_EPS = 0.0005
 
-/**
- * Liquidity rule. About 9,700 NSE and BSE stocks trade, but thousands barely do, and shipping them all would cost ~28 MB per
- * device for rows no sensible scan would use. A stock is admitted only on a day its turnover reaches ADMIT_TURNOVER, and
- * `prune` later drops those whose average falls below KEEP_TURNOVER (lower, to avoid churn). Applied identically by server and
- * client, so deltas reproduce the server's history exactly.
- */
-export const ADMIT_TURNOVER = 5_000_000
-export const KEEP_TURNOVER = 2_500_000
 const turnover = (c: number, v: number) => (c / 100) * v
 
-/** Rows the history would accept: any known stock, or a new one liquid enough on this day. */
-export const admissible = (h: History, rows: DayRow[]) => rows.filter(r => r.id in h.stocks || turnover(r.c, r.v) >= ADMIT_TURNOVER)
+/**
+ * Liquidity rule. About 9,700 NSE and BSE stocks trade, but thousands barely do, and shipping them all would cost ~28 MB per
+ * device for rows no sensible scan would use. A new stock is admitted only on a day its turnover reaches `floor` rupees, and
+ * `prune` later drops those whose average falls below a lower floor (lower, to avoid churn). Only the ingest applies it, with the
+ * floors in the config: published rows have passed it already.
+ */
+export const admissible = (h: History, rows: DayRow[], floor: number) => rows.filter(r => r.id in h.stocks || turnover(r.c, r.v) >= floor)
 
-/** Drop stocks whose average turnover over the days they traded is below KEEP_TURNOVER. Returns how many were dropped. */
-export function prune(h: History): number {
+/** Drop stocks whose average turnover over the days they traded is below `floor`. Returns how many were dropped. */
+export function prune(h: History, floor: number): number {
   let dropped = 0
   for (const [id, s] of Object.entries(h.stocks)) {
     let t = 0, k = 0
     for (let i = 0; i < s.c.length; i++) if (s.c[i] > 0) { t += turnover(s.c[i], s.v[i]); k++ }
-    if (!k || t / k < KEEP_TURNOVER) { delete h.stocks[id]; dropped++ }
+    if (!k || t / k < floor) { delete h.stocks[id]; dropped++ }
   }
   return dropped
 }
@@ -100,7 +97,6 @@ export function applyDay(h: History, date: string, rows: DayRow[]): boolean {
     if (seen.has(r.id)) continue
     seen.add(r.id)
     let s = h.stocks[r.id]
-    if (!s && turnover(r.c, r.v) < ADMIT_TURNOVER) continue
     if (!s) {
       s = h.stocks[r.id] = { id: r.id, ex: r.ex, sym: r.sym, isin: r.isin, name: r.name, sector: r.sector, o: new Array(n).fill(0), h: new Array(n).fill(0), l: new Array(n).fill(0), c: new Array(n).fill(0), v: new Array(n).fill(0) }
     } else {

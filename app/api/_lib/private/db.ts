@@ -1,0 +1,25 @@
+import { createClient, type Client } from '@libsql/client'
+
+/**
+ * The private database (Turso, or a local SQLite file in dev). Only functions reach it. Times are UTC ISO text, except
+ * `added_at`, which keeps the app's own epoch milliseconds.
+ */
+const TABLES = [
+  'CREATE TABLE IF NOT EXISTS config_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, yaml TEXT NOT NULL, note TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS watchlist (instrument_id TEXT PRIMARY KEY, added_at INTEGER NOT NULL, note TEXT NOT NULL, status TEXT NOT NULL, source TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS scanners (id TEXT PRIMARY KEY, name TEXT NOT NULL, version INTEGER NOT NULL, definition TEXT NOT NULL)',
+]
+
+export async function openDb(url: string, authToken?: string): Promise<Client> {
+  const db = createClient({ url, authToken })
+  await db.batch(TABLES, 'write')
+  return db
+}
+
+let opened: Promise<Client> | null = null
+/** The deployment's database, or null when none is set up. Opened once per instance; a failed attempt is tried again. */
+export function privateDb(env: Record<string, string | undefined> = process.env): Promise<Client> | null {
+  if (!env.TURSO_DATABASE_URL) return null
+  opened ??= openDb(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN).catch(e => { opened = null; throw e })
+  return opened
+}

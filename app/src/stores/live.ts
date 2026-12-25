@@ -11,6 +11,7 @@ import { loadMarket as loadHistories } from '../providers/loader'
 import type { MarketDataProvider } from '../providers/types'
 import { isSynthetic } from '../providers/registry'
 import { BENCHMARK } from '../providers/universe'
+import { useConfig } from './config'
 import { activeSession, canConnect, createProvider, currentEntry, dropSession, useConnection } from './connection'
 import { loadMarketData, useMarket } from './market'
 import { clearProblem, errText, reportProblem } from './problems'
@@ -118,7 +119,7 @@ export const indexName = (id: string) => indexList().get(id)?.name
 
 function recomputeIndices(now = Date.now()) {
   const ticks = new Map((streaming?.liveIndices?.() ?? []).map(t => [t.id, t]))
-  const levels = sortLevels([...indexList()].map(([id, { name }]) => indexLevel(id, name, indexCandles(id), ticks.get(id), now)).filter((l): l is IndexLevel => !!l))
+  const levels = sortLevels([...indexList()].map(([id, { name }]) => indexLevel(id, name, indexCandles(id), ticks.get(id), now)).filter((l): l is IndexLevel => !!l), useConfig.getState().values.market.indices)
   const prev = get().indexLevels
   const same = levels.length === prev.length && levels.every((l, i) => l.id === prev[i].id && l.ltp === prev[i].ltp && l.at === prev[i].at && l.live === prev[i].live && l.prevClose === prev[i].prevClose)
   if (!same) set({ indexLevels: levels })

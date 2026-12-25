@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG, type IndexConfig } from '../config/schema'
 import type { Candle, Instrument, Timeframe } from '../domain/types'
 import { STEP_MS, isIntraday } from '../domain/timeframes'
 import { istDate } from '../domain/time'
@@ -20,16 +21,9 @@ const PLAN: Record<Intra, { unit: 'minutes' | 'hours'; n: number; days: number }
   '1h': { unit: 'hours', n: 1, days: 90 },
 }
 
-/** Upstox instrument keys for the indices the dashboard shows. */
-export const INDEX_KEYS: Record<string, string> = {
-  'NSE:NIFTY50': 'NSE_INDEX|Nifty 50', 'NSE:NIFTYBANK': 'NSE_INDEX|Nifty Bank', 'NSE:NIFTYIT': 'NSE_INDEX|Nifty IT',
-  'NSE:NIFTYFIN': 'NSE_INDEX|Nifty Fin Service', 'NSE:NIFTYMID': 'NSE_INDEX|NIFTY MID SELECT', 'NSE:NIFTY500': 'NSE_INDEX|Nifty 500',
-  'NSE:INDIAVIX': 'NSE_INDEX|India VIX', 'BSE:SENSEX': 'BSE_INDEX|SENSEX', 'BSE:BSE500': 'BSE_INDEX|BSE500', 'BSE:BANKEX': 'BSE_INDEX|BANKEX',
-}
-
 /** `NSE_EQ|<ISIN>` for a stock, or the index key. Null when the ISIN is unknown, in which case intraday is unavailable. */
-export function upstoxKey(inst: Pick<Instrument, 'id' | 'exchange' | 'kind'>, isin: string | undefined): string | null {
-  if (inst.kind === 'index') return INDEX_KEYS[inst.id] ?? null
+export function upstoxKey(inst: Pick<Instrument, 'id' | 'exchange' | 'kind'>, isin: string | undefined, indices: readonly IndexConfig[] = DEFAULT_CONFIG.market.indices): string | null {
+  if (inst.kind === 'index') return indices.find(i => i.id === inst.id)?.upstox ?? null
   return isin ? `${inst.exchange}_EQ|${isin}` : null
 }
 

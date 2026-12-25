@@ -47,14 +47,14 @@ Starring an NSE stock while FYERS or Breeze is connected fetches only that stock
 Published by the backend (doc 5), downloaded by the client.
 
 - **Content**: per stock, arrays of open, high, low, close (integer paise) and volume aligned to a shared `dates` list; up to **260 sessions**; one history per exchange.
-- **Liquidity rule** (identical on server and client): a stock is admitted on a day its turnover reaches Rs 50 lakh; it is dropped when its average turnover falls under Rs 25 lakh. Result: about 2,400 stocks per exchange.
+- **Liquidity rule**: a stock is admitted on a day its turnover reaches Rs 50 lakh; it is dropped when its average turnover falls under Rs 25 lakh. Both values are in the config (`market`) and applied by the ingest only. Result: about 2,400 stocks per exchange.
 - **BSE filter**: real shares only (series A, B, T, X, XT, Z and SME with an ISIN starting `INE`); ETFs, funds and bonds are dropped.
 - **Corporate actions**: bhavcopy prices are unadjusted, so each row's previous close is compared with yesterday's stored close; a difference above 0.05% back-adjusts that stock's history by the ratio, so splits and bonuses do not look like crashes.
 - **Sync** (`syncExchange`): a cache whose revision is current and date is latest costs nothing; one at or after the snapshot date applies only the daily delta files; otherwise the snapshot is downloaded and deltas applied on top. A rewrite with the same date carries a higher `rev`, which forces clients with older caches to download again.
 - **Identity**: `NSE:<SYMBOL>` and `BSE:<code>` are different instruments. ISIN links them for display and for the "count each company once" option.
 - **Metadata**: NSE ISIN and name come from Upstox's public instrument master; industry comes from the free Nifty Total Market list by ISIN (about 750 companies, so about a third of stocks). The rest are `Unclassified`; choosing a sector excludes them.
 - **Benchmarks** for relative strength: `NSE:NIFTY500` for NSE stocks, `BSE:BSE500` for BSE stocks.
-- **Indices** published daily (about 270 bars each): Nifty 50, Bank Nifty, Nifty IT, Nifty Fin Service, Nifty Midcap Select, Nifty 500, India VIX, Sensex, BSE 500, Bankex. Each shows the date of its own close, in amber when the stocks are from a later session.
+- **Indices** published daily (about 270 bars each), listed in the config (`market.indices`): Nifty 50, Bank Nifty, Nifty IT, Nifty Fin Service, Nifty Midcap Select, Nifty 500, India VIX, Sensex, BSE 500, Bankex. Each shows the date of its own close, in amber when the stocks are from a later session.
 - **Pulse**: a small daily summary (breadth, 52-week highs and lows among stocks with about 6 months of history, top movers) so the dashboard downloads no prices.
 - **Search index**: every stock as `[id, symbol, name, isin, sector]`, about 65 KB gzipped.
 - **Degradation**: if the backend is unreachable, the device cache stays usable and is labelled stale. Cached data is public and re-downloadable, so it is excluded from export.

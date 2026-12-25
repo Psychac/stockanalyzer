@@ -5,9 +5,11 @@ import type { Login, Session } from '../providers/entry'
 import type { CandleCache } from '../providers/loader'
 import type { Exchange, History } from '../../api/_lib/data/history'
 import type { MarketCache } from '../market/client'
-import { BACKUP_APP, BACKUP_SCHEMA, parseBackup } from './backup'
+import { DEFAULT_CONFIG, configSchema, type Config, type Sizing } from '../config/schema'
+import type { Change, SyncResponse, WatchItem } from '../../api/_lib/private/records'
+import { BACKUP_APP, BACKUP_SCHEMA } from './backup'
 
-export type ShortlistStatus = 'watching' | 'researching' | 'ready' | 'rejected'
+export type ShortlistStatus = WatchItem['status']
 export const STATUSES: { key: ShortlistStatus; label: string }[] = [
   { key: 'watching', label: 'Watching' },
   { key: 'researching', label: 'Researching' },
@@ -15,25 +17,10 @@ export const STATUSES: { key: ShortlistStatus; label: string }[] = [
   { key: 'rejected', label: 'Rejected' },
 ]
 
-export interface ShortlistItem {
-  instrumentId: string
-  status: ShortlistStatus
-  note: string
-  addedAt: number
-  /** Where it came from, e.g. the scanner name. */
-  source: string
-}
-
-export interface Settings {
-  capital: number
-  riskPct: number
-  maxPositionPct: number
-  roundTripCostPct: number
-  rr1: number
-  rr2: number
-}
-
-export const DEFAULT_SETTINGS: Settings = { capital: 500000, riskPct: 1, maxPositionPct: 25, roundTripCostPct: 0.3, rr1: 2, rr2: 3 }
+/** `source` is where it came from, e.g. the scanner name. */
+export type ShortlistItem = WatchItem
+export type Settings = Sizing
+export const DEFAULT_SETTINGS: Settings = DEFAULT_CONFIG.sizing
 
 class AppDB extends Dexie {
   candles!: Table<{ id: string; candles: Candle[]; fetchedAt: number }, string>
@@ -42,6 +29,8 @@ class AppDB extends Dexie {
   market!: Table<{ ex: string; history: History; date: string; rev?: number }, string>
   scanners!: Table<ScannerConfig, string>
   shortlist!: Table<ShortlistItem, string>
+  /** Changes to the watchlist and scanners that the private database does not have yet, oldest first. */
+  outbox!: Table<{ seq?: number; change: Change }, number>
   settings!: Table<{ key: string; value: unknown }, string>
   scanRuns!: Table<ScanRun & { id: string }, string>
 
@@ -58,10 +47,64 @@ class AppDB extends Dexie {
     this.version(2).stores({ candles: 'id, fetchedAt', credentials: 'key' })
     // v3: market-wide history downloaded from the shared backend, one row per exchange (additive).
     this.version(3).stores({ market: 'ex' })
+    // v4: changes waiting to be shared. What the device already holds goes in first, so it is not lost when devices join up.
+    this.version(4).stores({ outbox: '++seq' }).upgrade(async tx => {
+      const items = await tx.table<ShortlistItem>('shortlist').toArray()
+      const scanners = await tx.table<ScannerConfig>('scanners').toArray()
+      const changes: Change[] = [...items.map(value => ({ table: 'watchlist' as const, op: 'add' as const, value })), ...scanners.map(value => ({ table: 'scanners' as const, op: 'add' as const, value }))]
+      await tx.table('outbox').bulkAdd(changes.map(change => ({ change })))
+    })
   }
 }
 
 export const db = new AppDB()
+
+/* ── what is shared between devices ── */
+
+async function apply(c: Change) {
+  if (c.table === 'watchlist') {
+    if (c.op === 'delete') await db.shortlist.delete(c.id)
+    else if (c.op === 'put' || !(await db.shortlist.get(c.value.instrumentId))) await db.shortlist.put(c.value)
+  } else if (c.op === 'delete') await db.scanners.delete(c.id)
+  else if (c.op === 'put' || !(await db.scanners.get(c.value.id))) await db.scanners.put(c.value as unknown as ScannerConfig)
+}
+
+let recorded = () => {}
+/** Called after a change has been saved and queued. */
+export const onRecorded = (f: () => void) => { recorded = f }
+
+/** The one way to change the watchlist or a scanner: saved here and queued for the other devices together, or not at all. */
+export async function record(...changes: Change[]) {
+  await db.transaction('rw', db.shortlist, db.scanners, db.outbox, async () => {
+    for (const change of changes) {
+      await apply(change)
+      await db.outbox.add({ change })
+    }
+  })
+  recorded()
+}
+export const pendingChanges = async () => (await db.outbox.orderBy('seq').toArray()) as { seq: number; change: Change }[]
+
+/** Replace the shared tables with the server's, then put back what was changed here since. `sent` is what the server now has. */
+export async function applyShared(r: Pick<SyncResponse, 'watchlist' | 'scanners'>, sent: number[]) {
+  await db.transaction('rw', db.shortlist, db.scanners, db.outbox, async () => {
+    await db.outbox.bulkDelete(sent)
+    await db.shortlist.clear()
+    await db.shortlist.bulkPut(r.watchlist)
+    await db.scanners.clear()
+    await db.scanners.bulkPut(r.scanners as unknown as ScannerConfig[])
+    for (const { change } of await pendingChanges()) await apply(change)
+  })
+}
+
+/** The shared config as last received, so it also works offline. */
+export async function loadCachedConfig(): Promise<{ version: number | null; values: Config } | null> {
+  const row = (await db.settings.get('config'))?.value as { version: number | null; values: unknown } | undefined
+  // Read through the schema: a section added since then takes its built-in values.
+  const values = configSchema.safeParse(row?.values)
+  return row && values.success ? { version: row.version, values: values.data } : null
+}
+export const saveCachedConfig = (c: { version: number | null; values: Config }) => db.settings.put({ key: 'config', value: c })
 
 /** Candles are cached per provider: FYERS and Breeze adjust and stamp bars differently, so they must never mix. */
 export const cacheFor = (source: DataSource): CandleCache => ({
@@ -123,22 +166,7 @@ export async function loadSettings(): Promise<Settings> {
 export const saveSettings = (s: Settings) => db.settings.put({ key: 'settings', value: s })
 
 /** Export user data only. Credentials are never stored here, so nothing secret can leak. */
-export async function exportData() {
-  return {
-    app: BACKUP_APP, schema: BACKUP_SCHEMA, exportedAt: new Date().toISOString(),
-    scanners: await db.scanners.toArray(),
-    shortlist: await db.shortlist.toArray(),
-    settings: await loadSettings(),
-  }
-}
-
-/** All or nothing: a file that fails any check changes nothing on this device. */
-export async function importData(raw: unknown): Promise<{ scanners: number; shortlist: number }> {
-  const { scanners, shortlist, settings } = parseBackup(raw)
-  await db.transaction('rw', db.scanners, db.shortlist, db.settings, async () => {
-    await db.scanners.bulkPut(scanners)
-    await db.shortlist.bulkPut(shortlist)
-    if (settings) await saveSettings({ ...DEFAULT_SETTINGS, ...settings })
-  })
-  return { scanners: scanners.length, shortlist: shortlist.length }
-}
+export const exportData = async (settings: Settings) => ({
+  app: BACKUP_APP, schema: BACKUP_SCHEMA, exportedAt: new Date().toISOString(),
+  scanners: await db.scanners.toArray(), shortlist: await db.shortlist.toArray(), settings,
+})

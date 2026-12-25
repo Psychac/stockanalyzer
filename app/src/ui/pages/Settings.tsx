@@ -1,11 +1,14 @@
-import { Suspense, lazy, useEffect, useState, useRef } from 'react'
-import { exportData, importData, db } from '../../db/db'
-import { reloadUserData, removeMarketData, setSource } from '../../stores/app'
+import { lazy, useEffect, useState, useRef } from 'react'
+import { exportData, db } from '../../db/db'
+import type { Sizing } from '../../config/schema'
+import { importBackup, removeMarketData, setSource } from '../../stores/app'
 import { useConnection } from '../../stores/connection'
 import { useLive } from '../../stores/live'
 import { loadMarketData, useMarket } from '../../stores/market'
 import { useProblems } from '../../stores/problems'
-import { setSettings, useSettings } from '../../stores/settings'
+import { setSettings, useConfig, useSettings } from '../../stores/config'
+import { LazyPanel } from '../components/LazyPanel'
+import { syncNow, useSync } from '../../stores/sync'
 import { Disclaimer, PageHeader, Skeleton } from '../components/bits'
 import { PROVIDERS } from '../../providers/registry'
 import { dateTime } from '../format'
@@ -23,14 +26,71 @@ const NumField = ({ label, value, onChange, suffix, step = 1 }: { label: string;
   </label>
 )
 
+/** Edited as a draft: each save is a config version, so not on every keystroke. */
+function SizingCard({ saved }: { saved: Sizing }) {
+  const [draft, setDraft] = useState(saved)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const patch = (p: Partial<Sizing>) => setDraft({ ...draft, ...p })
+  const changed = JSON.stringify(draft) !== JSON.stringify(saved)
+  async function save() {
+    setBusy(true)
+    setError(await setSettings(draft))
+    setBusy(false)
+  }
+  return (
+    <section className="card space-y-4 p-5">
+      <div><h2 className="font-semibold">Risk &amp; sizing</h2><p className="text-xs text-mute">Used to size every trade plan: shares = floor(risk budget ÷ risk per share).</p></div>
+      <div className="grid grid-cols-2 gap-3">
+        <NumField label="Trading capital" value={draft.capital} onChange={n => patch({ capital: n })} suffix="₹" step={10000} />
+        <NumField label="Risk per trade" value={draft.riskPct} onChange={n => patch({ riskPct: n })} suffix="%" step={0.25} />
+        <NumField label="Max position size" value={draft.maxPositionPct} onChange={n => patch({ maxPositionPct: n })} suffix="%" step={5} />
+        <NumField label="Round-trip costs" value={draft.roundTripCostPct} onChange={n => patch({ roundTripCostPct: n })} suffix="%" step={0.05} />
+        <NumField label="Target 1" value={draft.rr1} onChange={n => patch({ rr1: n })} suffix="R" step={0.5} />
+        <NumField label="Target 2" value={draft.rr2} onChange={n => patch({ rr2: n })} suffix="R" step={0.5} />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn btn-primary" disabled={!changed || busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
+        {changed && !busy && <button className="btn" onClick={() => { setDraft(saved); setError(null) }}>Undo</button>}
+        {error && <p className="text-xs text-down">Not saved: {error}</p>}
+      </div>
+      <p className="text-xs text-mute">Costs are an estimate (brokerage, STT, exchange fees, slippage). Check your broker's contract note.</p>
+    </section>
+  )
+}
+
+/** Whether this device shares its watchlist, scanners and config with your others. */
+function SyncCard() {
+  const auth = useAuth()
+  const { status, message, at, pending } = useSync()
+  const waiting = pending > 0 ? ` ${pending} change${pending === 1 ? '' : 's'} waiting to be sent.` : ''
+  const text = {
+    off: 'Not started yet.', syncing: 'Syncing…', ok: `Up to date${at ? ` as of ${dateTime(at)}` : ''}.`, signedOut: 'Not signed in, so changes stay on this device.',
+    unavailable: `Not set up, so changes stay on this device. ${message ?? ''}`, offline: 'Offline. Changes are kept here and sent later.', failed: `The last sync failed: ${message ?? ''}`,
+  }[status]
+  return (
+    <section className="card space-y-3 p-5">
+      <div>
+        <h2 className="font-semibold">Your devices</h2>
+        <p className="text-xs text-mute">Your watchlist, scanners and config are the same wherever you sign in. Broker logins and downloaded prices stay on each device.</p>
+      </div>
+      <p className={`text-sm ${status === 'ok' ? 'text-up' : status === 'failed' ? 'text-down' : 'text-mute'}`} role="status">{text}{waiting}</p>
+      {status === 'signedOut' && !auth.signedIn && <SignIn why="Sign in to share them." />}
+      {(status === 'ok' || status === 'offline' || status === 'failed') && <button className="btn btn-sm" onClick={() => void syncNow()}>Sync now</button>}
+    </section>
+  )
+}
+
+const ConfigPanel = lazy(() => import('../components/ConfigPanel'))
+
 export function SettingsPage() {
   const settings = useSettings()
+  const shared = useConfig(s => s.shared)
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  const patch = (p: Partial<typeof settings>) => void setSettings({ ...settings, ...p })
 
   async function doExport() {
-    const blob = new Blob([JSON.stringify(await exportData(), null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify(await exportData(settings), null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = `stock-analyzer-backup-${new Date().toISOString().slice(0, 10)}.json`
@@ -41,8 +101,7 @@ export function SettingsPage() {
 
   async function doImport(file: File) {
     try {
-      const r = await importData(JSON.parse(await file.text()))
-      await reloadUserData()
+      const r = await importBackup(JSON.parse(await file.text()))
       setMsg({ ok: true, text: `Imported ${r.scanners} scanner(s) and ${r.shortlist} shortlist item(s).` })
     } catch (e) {
       setMsg({ ok: false, text: `Import failed: ${e instanceof Error ? e.message : String(e)}` })
@@ -51,20 +110,10 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Everything here is stored on this device only." />
+      <PageHeader title="Settings" />
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="card space-y-4 p-5">
-          <div><h2 className="font-semibold">Risk &amp; sizing</h2><p className="text-xs text-mute">Used to size every trade plan: shares = floor(risk budget ÷ risk per share).</p></div>
-          <div className="grid grid-cols-2 gap-3">
-            <NumField label="Trading capital" value={settings.capital} onChange={n => patch({ capital: n })} suffix="₹" step={10000} />
-            <NumField label="Risk per trade" value={settings.riskPct} onChange={n => patch({ riskPct: n })} suffix="%" step={0.25} />
-            <NumField label="Max position size" value={settings.maxPositionPct} onChange={n => patch({ maxPositionPct: n })} suffix="%" step={5} />
-            <NumField label="Round-trip costs" value={settings.roundTripCostPct} onChange={n => patch({ roundTripCostPct: n })} suffix="%" step={0.05} />
-            <NumField label="Target 1" value={settings.rr1} onChange={n => patch({ rr1: n })} suffix="R" step={0.5} />
-            <NumField label="Target 2" value={settings.rr2} onChange={n => patch({ rr2: n })} suffix="R" step={0.5} />
-          </div>
-          <p className="text-xs text-mute">Costs are an estimate (brokerage, STT, exchange fees, slippage). Check your broker's contract note.</p>
-        </section>
+        <SizingCard key={JSON.stringify(settings)} saved={settings} />
+        <SyncCard />
 
         <MarketDataCard />
 
@@ -74,7 +123,7 @@ export function SettingsPage() {
 
         <section className="card space-y-3 p-5">
           <h2 className="font-semibold">Backup &amp; restore</h2>
-          <p className="text-xs text-mute">Move scanners, shortlist and settings between devices. No sync service involved.</p>
+          <p className="text-xs text-mute">Your scanners, shortlist and position sizing in a file you keep.</p>
           <div className="flex flex-wrap gap-2">
             <button className="btn" onClick={() => void doExport()}>Export JSON</button>
             <button className="btn" onClick={() => fileRef.current?.click()}>Import JSON</button>
@@ -83,9 +132,11 @@ export function SettingsPage() {
           {msg && <p className={`text-xs ${msg.ok ? 'text-up' : 'text-down'}`}>{msg.text}</p>}
         </section>
 
+        {shared && <LazyPanel loading={<Skeleton className="h-96 lg:col-span-2" />}><ConfigPanel /></LazyPanel>}
+
         <section className="card space-y-3 p-5">
           <h2 className="font-semibold">Local data</h2>
-          <p className="text-xs text-mute">Clears your scanners, shortlist, cached scan results and settings from this device. Built-in presets are unaffected.</p>
+          <p className="text-xs text-mute">Clears everything this app keeps on this device, broker logins included. What you share between devices comes back when it next syncs; changes not sent yet are lost.</p>
           <button className="btn text-down" onClick={async () => { if (confirm('Delete all local data on this device?')) { await db.delete(); location.reload() } }}>Erase local data</button>
         </section>
       </div>
@@ -120,9 +171,9 @@ function MarketDataCard() {
         </div>
       )}
 
-      <Suspense fallback={<Skeleton className="h-96" />}>
+      <LazyPanel loading={<Skeleton className="h-96" />}>
         {PANELS.map(({ id, Panel }) => id === source && <Panel key={id} />)}
-      </Suspense>
+      </LazyPanel>
       {entry?.about && (
         <div className={`rounded-xl border p-3 text-xs text-mute ${entry.synthetic ? 'border-warn/30 bg-warn/5' : 'border-accent/30 bg-accent/5'}`}>
           <span className={`font-medium ${entry.synthetic ? 'text-warn' : 'text-accent'}`}>{entry.about.title}</span> {entry.about.text}

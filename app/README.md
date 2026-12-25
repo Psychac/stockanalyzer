@@ -95,6 +95,13 @@ work with any data source, including none. A watchlist scan keeps non-matches so
 - Backend setup (Blob store, `APP_PASSWORD`, `CRON_SECRET`, first backfill) is in [`../docs/backend-design.md`](../docs/backend-design.md).
 - `npm run dev` has no market data of its own: set `MARKET_DATA_ORIGIN` (in `app/.env`, see `.env.example`) to a deployment you control, and it proxies `/api/data` and `/api/auth` there. There is no default. Sign-in passwords typed in dev go to that origin.
 
+### Sharing between devices
+
+The watchlist, your scanners and the config are kept in a private [Turso](https://turso.tech) database and are the same wherever you
+sign in. To set it up, create a database there, add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to the Vercel project as environment
+variables (never to a file in this repository), and redeploy. Without them everything stays on the device. `npm run dev` uses a
+SQLite file in `app/.data` instead.
+
 ### Prefilling the app key
 
 Set `VITE_BREEZE_APP_KEY` (see `.env.example`) in a local `.env.local`, or as a Vercel environment variable, and Settings
@@ -124,7 +131,8 @@ Why FYERS is the portable choice, what is verified and what is not: [`../docs/pr
 |---|---|
 | `src/domain` | Indicators, typed rule engine, ranking, presets, strategies, position sizing. No React, no provider imports. |
 | `src/providers` | Provider contract, demo adapter, FYERS and Breeze adapters, cache-first loader |
-| `api/` | Breeze relay (Vercel functions plus the shared module the dev server also uses) |
+| `api/` | Vercel functions: market data ingest, private data (config, watchlist, scanners), sign-in, Breeze relay |
+| `src/config` | Every tunable value: schema, built-in values, YAML |
 | `src/db` | Dexie schema, settings, candle cache, export/import. Credentials sit in a separate table that export never reads. |
 | `src/stores/` | App state: one small Zustand store per area, with its actions |
 | `src/ui` | Pages and components |

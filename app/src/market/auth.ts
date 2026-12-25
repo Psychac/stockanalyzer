@@ -50,6 +50,12 @@ export async function signOut(fetchFn: FetchFn = fetch): Promise<void> {
   set({ signedIn: false })
 }
 
+/** Called when the server says this browser is signed in, having not been before. */
+export function onSignIn(f: () => void) {
+  let was = state.signedIn
+  listeners.add(() => { const now = state.signedIn; if (now && !was) f(); was = now })
+}
+
 export function useAuth(): AuthState {
   return useSyncExternalStore(l => { listeners.add(l); return () => listeners.delete(l) }, () => state)
 }

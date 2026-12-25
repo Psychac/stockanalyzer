@@ -1,6 +1,6 @@
 # 5. Backend API
 
-Vercel serverless functions under `app/api/`. The backend holds **public market data only**: no user data, accounts or credentials. Access to the maintenance endpoints and the Breeze relay is gated by one shared password (`APP_PASSWORD`); there are no accounts and nothing is stored per user.
+Vercel serverless functions under `app/api/`. Public market data is in Vercel Blob; private data (config versions, watchlist, scanners) is in a Turso database that only functions reach. Access to private data, the maintenance endpoints and the Breeze relay is gated by one password (`APP_PASSWORD`); there are no accounts, and broker credentials are never stored.
 
 ## 5.1 Endpoints
 
@@ -8,10 +8,15 @@ Vercel serverless functions under `app/api/`. The backend holds **public market 
 |---|---|---|
 | `GET /api/data/manifest` | Public | Current manifest: which data files exist and their public URLs. 200 with the manifest; 404 if nothing is published or no Blob store is connected; 502 on a storage error. Edge-cached (`s-maxage=300`, `stale-while-revalidate=3600`). |
 | `GET /api/data/ingest` | Signed-in cookie, or `Authorization: Bearer $CRON_SECRET` (the cron) | Daily ingest, also used for backfill and maintenance. 503 if neither `APP_PASSWORD` nor `CRON_SECRET`, or `BLOB_READ_WRITE_TOKEN`, is unset, 401 when not signed in and no valid secret (constant-time compare), 500 on failure. Max duration 300 s; internal budget 240 s. |
+| `POST /api/sync` | Signed-in cookie | Body `{changes}` (at most 100). Applies them in order and returns the whole watchlist, all scanners, the refused changes by position, and the config in use. |
+| `GET /api/config`, `?id=` | Signed-in cookie | The latest version and the history, or one version. |
+| `POST /api/config` | Signed-in cookie | Body `{base, note, change}`, where `change` is `{yaml}`, `{section, values}` or `{restore: id}`. Saves a new version; 400 if invalid, 409 if `base` is no longer the latest. |
 | `POST /api/breeze/session` | Optional `X-Relay-Code` | Relays ICICI's session exchange (`/breezeapi/api/v1/customerdetails`). |
 | `GET /api/breeze/history` | Optional `X-Relay-Code` | Relays ICICI history v2 (`/api/v2/historicalcharts`). |
 | `GET /api/breeze/ping` | Optional `X-Relay-Code` | Reachability check used by the Run test. |
 | `POST` (or GET) `/api/breeze/callback` | None | ICICI redirect target: extracts `apisession` and redirects the browser into the app with a GET. |
+
+The private endpoints answer 503 when no database is set up and 502 when it cannot be reached.
 
 **Ingest query flags** (same bearer secret): `?refreshMeta=1` re-fetches company metadata and rewrites snapshots even with no new day; `?rebuild=1` discards published history and rebuilds it (two or three runs of about four minutes).
 
@@ -20,6 +25,8 @@ Vercel serverless functions under `app/api/`. The backend holds **public market 
 ## 5.2 Ingest behaviour
 
 Source files (public, per session): NSE `sec_bhavdata_full_DDMMYYYY.csv` and BSE `BhavCopy_BSE_CM_0_0_0_YYYYMMDD_F_0000.CSV`. Index levels from Upstox daily candles; NSE metadata from Upstox's instrument master; industries from the Nifty Total Market list. Each is a module in `api/_lib/sources`.
+
+The liquidity floors and the index list come from the config. If the private database cannot be read within 5 s, the run uses the built-in values and says so (`configProblem`).
 
 1. Read the manifest. If its `dataVersion` is older than `DATA_VERSION` (currently **2**), rebuild automatically.
 2. Advance day by day from the last stored date to the latest session, within the time budget. An interrupted run resumes. About 1.4 s per trading day, so a one-year backfill takes about 6 minutes.
@@ -59,6 +66,7 @@ Manifest fields: `version`, `dataVersion`, `latestDate`, `snapshots{NSE,BSE}`, `
 |---|---|---|
 | `BLOB_READ_WRITE_TOKEN` | Server | Added by connecting a public Blob store to the project |
 | `APP_PASSWORD` | Server | The deployment's one password. `/api/auth` (GET status, POST `{password}` sign in, DELETE sign out) sets a signed, HttpOnly, SameSite=Strict cookie valid 30 days; changing the password signs every device out. Required for the Breeze relay and the in-app Update button on Vercel. Wrong attempts are slowed and locked out per server instance |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Server | The private database. Tables are created on first use. Without them the app works but shares nothing between devices, and the ingest runs on the built-in config |
 | `CRON_SECRET` | Server | Bearer secret for the scheduled cron and scripts calling `/api/data/ingest` |
 | `VITE_BREEZE_APP_KEY` | Build | Optional prefill of the Breeze app key. Baked into the bundle, so never a secret. |
 | `MARKET_DATA_ORIGIN` | Local dev | Required for market data in `npm run dev` and `vite preview`; where they proxy `/api/data` and `/api/auth`. No default. Read from `app/.env` |

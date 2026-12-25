@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG } from './config/schema'
 import type { Candle } from './domain/types'
 import { istDate } from './domain/time'
 
@@ -12,18 +13,9 @@ export interface IndexLevel {
   at: number
 }
 
-/**
- * Dashboard order: the two headline indices first (one per exchange), then sector and size indices, then the broad market
- * indices, and the volatility gauge last since it is not a price index. Anything unknown goes at the end.
- */
-export const INDEX_ORDER = [
-  'NSE:NIFTY50', 'BSE:SENSEX',
-  'NSE:NIFTYBANK', 'NSE:NIFTYIT', 'NSE:NIFTYFIN', 'BSE:BANKEX', 'NSE:NIFTYMID',
-  'NSE:NIFTY500', 'BSE:BSE500',
-  'NSE:INDIAVIX',
-]
-export const sortLevels = <T extends { id: string }>(levels: T[]): T[] => {
-  const rank = (id: string) => { const i = INDEX_ORDER.indexOf(id); return i < 0 ? INDEX_ORDER.length : i }
+/** In the config's order. Anything it does not list goes at the end. */
+export const sortLevels = <T extends { id: string }>(levels: T[], order: readonly { id: string }[] = DEFAULT_CONFIG.market.indices): T[] => {
+  const rank = (id: string) => { const i = order.findIndex(o => o.id === id); return i < 0 ? order.length : i }
   return [...levels].sort((a, b) => rank(a.id) - rank(b.id))
 }
 

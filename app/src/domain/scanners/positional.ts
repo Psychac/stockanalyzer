@@ -1,7 +1,7 @@
-import { f, r, ranking, root, universe, v, type Preset } from '../preset'
+import { f, r, root, v, type Preset } from '../preset'
 
 const preset: Preset = {
-  id: 'preset:positional', order: 50, name: 'Positional trend', version: 1, timeframe: '1D', universe: { ...universe, minAvgTradedValueCr: 10 }, ranking, requires: null,
+  id: 'preset:positional', order: 50, name: 'Positional trend', version: 1, timeframe: '1D', universe: { minAvgTradedValueCr: 10 }, requires: null,
   description: 'Full moving-average alignment with controlled volatility and strong liquidity.',
   root: root([
     r({ left: f('close'), op: 'above', right: f('sma', { period: 50 }) }),

@@ -37,7 +37,7 @@ Sidebar on desktop; bottom bar on mobile (Dashboard, Discover, Shortlist, Charts
 
 ## 1.4 Shortlist
 
-The watchlist. Starring a stock anywhere adds it (status `Watching`, source recorded, e.g. the scanner name). Items are grouped by status: **Watching, Researching, Ready to plan, Rejected**, each with a free-text note. With FYERS or Breeze connected, NSE stocks here get live prices (see doc 3); BSE stocks stay end-of-day. Un-starring removes the stock from the live feed.
+The watchlist. Starring a stock anywhere adds it (status `Watching`, source recorded, e.g. the scanner name). Items are grouped by status: **Watching, Researching, Ready to plan, Rejected**, each with a free-text note. With FYERS or Breeze connected, NSE stocks here get live prices (see doc 3); BSE stocks stay end-of-day. Un-starring removes the stock from the live feed. The list is the same on every signed-in device; changes made offline are sent later.
 
 ## 1.5 Charts
 
@@ -54,11 +54,13 @@ Searches every liquid NSE and BSE stock from a small list (tens of KB, no price 
 
 ## 1.7 Settings
 
-- **Risk and sizing**: capital (default Rs 5,00,000), risk % per trade (1), max position % (25), round-trip cost % (0.3), reward/risk targets (2 and 3).
+- **Risk and sizing**: capital (default Rs 5,00,000), risk % per trade (1), max position % (25), round-trip cost % (0.3), reward/risk targets (2 and 3). Saved with a button, as a config version.
+- **Your devices**: whether the watchlist, scanners and config are shared, what is still waiting to be sent, and the sign-in.
+- **Config**: every tunable value as YAML, with a note per version and a history to view and restore. A mistake is refused with its line number. Shown once the device has reached the private database.
 - **Price source**: End-of-day (default), Demo, FYERS, ICICI Breeze, each with its connection form and instructions. Breeze has a staged **Run test** (relay, session, history call, symbol map, live feed).
 - **Market-wide data**: what is downloaded per exchange (date, revision, stock count), refresh, and remove.
 - **Backup and restore**: export and import JSON (scanners, shortlist, settings). **Credentials are never exported.**
-- **Local data**: erase everything on the device.
+- **Local data**: erase everything on the device. What is shared comes back at the next sync.
 
 ## 1.8 Data honesty rules
 
@@ -69,4 +71,4 @@ Searches every liquid NSE and BSE stock from a small list (tens of KB, no price 
 
 ## 1.9 Not built
 
-Journal and paper trading, news and disclosures, alerts and notifications, persisted signal lifecycle (target hit, stop hit, expired), backtesting and replay, fundamentals (so the `Quality` preset is inert), intraday scanners, live tick streaming for FYERS (quotes are polled each minute), live BSE prices, cross-device sync, Capacitor and Tauri wrappers, final app icons (placeholders from `scripts/make-icons.mjs`).
+Journal and paper trading, news and disclosures, alerts and notifications, persisted signal lifecycle (target hit, stop hit, expired), backtesting and replay, fundamentals (so the `Quality` preset is inert), intraday scanners, live tick streaming for FYERS (quotes are polled each minute), live BSE prices, Capacitor and Tauri wrappers, final app icons (placeholders from `scripts/make-icons.mjs`).

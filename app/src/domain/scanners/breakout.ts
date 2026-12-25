@@ -1,7 +1,7 @@
-import { f, r, root, universe, v, type Preset } from '../preset'
+import { f, r, root, v, type Preset } from '../preset'
 
 const preset: Preset = {
-  id: 'preset:breakout', order: 10, name: 'Breakout hunter', version: 1, timeframe: '1D', universe, ranking: { trend: 2, relStrength: 2, volume: 3, momentum: 1 }, requires: null,
+  id: 'preset:breakout', order: 10, name: 'Breakout hunter', version: 1, timeframe: '1D', ranking: { trend: 2, relStrength: 2, volume: 3, momentum: 1 }, requires: null,
   description: 'Close above the prior 20-day high on strong volume, inside an established uptrend.',
   root: root([
     r({ left: f('close'), op: 'above', right: f('highest', { period: 20 }) }),

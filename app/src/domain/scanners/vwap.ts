@@ -1,7 +1,7 @@
-import { f, r, ranking, root, universe, v, type Preset } from '../preset'
+import { f, r, root, v, type Preset } from '../preset'
 
 const preset: Preset = {
-  id: 'preset:vwap', order: 60, name: 'Intraday VWAP momentum', version: 1, timeframe: '15m', universe, ranking, requires: 'intraday',
+  id: 'preset:vwap', order: 60, name: 'Intraday VWAP momentum', version: 1, timeframe: '15m', requires: 'intraday',
   description: 'Reclaims or holds above session VWAP with volume. Needs intraday candles (Breeze milestone).',
   root: root([
     r({ left: f('close'), op: 'above', right: f('vwap') }),

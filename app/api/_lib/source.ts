@@ -1,3 +1,4 @@
+import type { MarketConfig } from '../../src/config/schema.js'
 import type { Exchange } from './data/history.js'
 import type { Meta } from './data/meta.js'
 import type { Parsed } from './data/parse.js'
@@ -18,7 +19,7 @@ interface Base<Kind extends string, Raw, Out> {
   label: string
   kind: Kind
   /** Get the raw files for a day (YYYY-MM-DD). */
-  fetch(net: Net, date: string): Promise<Raw>
+  fetch(net: Net, date: string, config: MarketConfig): Promise<Raw>
   /** Pure, so it can be tested against saved files. */
   parse(raw: Raw): Out
 }

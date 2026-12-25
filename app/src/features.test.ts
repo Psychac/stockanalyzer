@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { sessionOpen } from './domain/time'
 import type { Candle, CandleSet } from './domain/types'
 import { pulseFromSets } from './market/pulse'
-import { INDEX_ORDER, indexLevel, isBehind, indexStats, isGauge, sortLevels } from './indices'
+import { DEFAULT_CONFIG } from './config/schema'
+import { indexLevel, isBehind, indexStats, isGauge, sortLevels } from './indices'
 import { DEMO_UNIVERSE } from './providers/universe'
 import { BREEZE_CODES, BREEZE_INDICES, lookupCode, registerExtra } from './providers/breeze/codes'
 import { rankMatches } from './domain/search'
@@ -168,8 +169,8 @@ describe('index display order', () => {
   it('puts the headline indices first, the volatility gauge last, and unknown ones at the end, whatever order they arrive in', () => {
     const ids = ['NSE:INDIAVIX', 'NSE:XYZ', 'BSE:SENSEX', 'NSE:NIFTYBANK', 'NSE:NIFTY50', 'BSE:BSE500', 'NSE:NIFTY500']
     expect(sortLevels(ids.map(id => ({ id }))).map(x => x.id)).toEqual(['NSE:NIFTY50', 'BSE:SENSEX', 'NSE:NIFTYBANK', 'NSE:NIFTY500', 'BSE:BSE500', 'NSE:INDIAVIX', 'NSE:XYZ'])
-    expect(INDEX_ORDER[0]).toBe('NSE:NIFTY50')
-    expect(INDEX_ORDER.at(-1)).toBe('NSE:INDIAVIX')
+    expect(DEFAULT_CONFIG.market.indices[0].id).toBe('NSE:NIFTY50')
+    expect(DEFAULT_CONFIG.market.indices.at(-1)?.id).toBe('NSE:INDIAVIX')
   })
   it('does not mutate its input, and treats only the VIX as a gauge', () => {
     const input = [{ id: 'NSE:INDIAVIX' }, { id: 'NSE:NIFTY50' }]

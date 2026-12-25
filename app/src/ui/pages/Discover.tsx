@@ -1,3 +1,4 @@
+import { useConfig } from '../../stores/config'
 import { isSynthetic } from '../../providers/registry'
 import { useMemo, useRef, useState } from 'react'
 import { useLive } from '../../stores/live'
@@ -5,7 +6,7 @@ import { useMarket } from '../../stores/market'
 import { allScanners, deleteScanner, runMarketScan, runWatchlistScan, saveScanner, useScanners } from '../../stores/scanners'
 import { openChart } from '../../stores/stocks'
 import { useWatchlist } from '../../stores/watchlist'
-import { PRESETS, REQUIRES_LABEL, blankScanner, duplicateScanner, isPreset } from '../../domain/presets'
+import { REQUIRES_LABEL, blankScanner, duplicateScanner, isPreset } from '../../domain/presets'
 import { scannerSchema, ruleLabel, fmtNum, type Group, type NodeResult, type Node, type ScannerConfig, type ScanResult } from '../../domain/scanner'
 import { DataBadge, Disclaimer, Empty, ExchangeTag, PageHeader, ScoreRing, StarButton } from '../components/bits'
 import { ScannerBuilder } from '../components/ScannerBuilder'
@@ -91,8 +92,9 @@ export function Discover() {
   const benchmark = useLive(s => s.benchmark)
   const market = useMarket(s => s.market)
   const scan = useScanners(s => s.scan)
-  const scanners = useMemo(() => allScanners(user), [user])
-  const [selId, setSelId] = useState(PRESETS[0].id)
+  const defaults = useConfig(s => s.values.scanners)
+  const scanners = useMemo(() => allScanners(user, defaults), [user, defaults])
+  const [selId, setSelId] = useState(scanners[0].id)
   const [editing, setEditing] = useState<{ cfg: ScannerConfig; isNew: boolean } | null>(null)
   const [showAll, setShowAll] = useState(false)
   const [universe, setUniverse] = useState<Universe>(() => {
@@ -211,7 +213,7 @@ export function Discover() {
                 <button className="btn btn-sm sm:!px-3.5 sm:!py-2 sm:!text-sm" onClick={edit}>{isPreset(sel.id) ? 'Customize copy' : 'Edit'}</button>
                 {!isPreset(sel.id) && <>
                   <button className="btn btn-sm sm:!px-3.5 sm:!py-2 sm:!text-sm" onClick={() => void saveScanner(duplicateScanner(sel)).then(() => setNote('Duplicated.'))}>Duplicate</button>
-                  <button className="btn btn-sm text-down sm:!px-3.5 sm:!py-2 sm:!text-sm" onClick={() => { if (confirm(`Delete "${sel.name}"?`)) { void deleteScanner(sel.id); setSelId(PRESETS[0].id) } }}>Delete</button>
+                  <button className="btn btn-sm text-down sm:!px-3.5 sm:!py-2 sm:!text-sm" onClick={() => { if (confirm(`Delete "${sel.name}"?`)) { void deleteScanner(sel.id); setSelId(scanners[0].id) } }}>Delete</button>
                 </>}
                 <button className="btn btn-sm sm:!px-3.5 sm:!py-2 sm:!text-sm" onClick={exportOne}>Export</button>
               </div>

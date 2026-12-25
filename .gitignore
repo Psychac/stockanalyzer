@@ -17,6 +17,9 @@ coverage/
 !.env.example
 .vercel/
 
+# The development copy of the private database
+.data/
+
 # Logs
 *.log
 npm-debug.log*

@@ -2,6 +2,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { DATA_VERSION, advance, realDeps } from '../_lib/data/ingest.js'
 import { REFRESH_COOLDOWN_MS, REFRESH_STATE_FILE, needsRefresh } from '../_lib/data/refresh.js'
 import { blobStore } from '../_lib/data/store.js'
+import { configForJob } from '../_lib/private/config.js'
+import { privateDb } from '../_lib/private/db.js'
 
 /**
  * Catch-up when the app is opened after the market has closed, or while indices lag the stocks, so nobody waits for the nightly run. No sign-in
@@ -28,7 +30,9 @@ export default async function handler(_req: IncomingMessage, res: ServerResponse
     if (state && now - state.at < REFRESH_COOLDOWN_MS) return send(res, 200, { ran: false, changed: false, retryAfterSec: Math.ceil((state.at + REFRESH_COOLDOWN_MS - now) / 1000) })
     // Claimed before running, so people arriving together do not all start one.
     await store.putJson(REFRESH_STATE_FILE, { at: now }).catch(() => { /* losing it only loosens the limit */ })
-    const r = await advance(realDeps(store), { budgetMs: 45_000 })
+    const cfg = await configForJob(privateDb)
+    if (cfg.problem) console.warn('Ran on the built-in config:', cfg.problem)
+    const r = await advance(realDeps(store), { budgetMs: 45_000, config: cfg.config.market })
     if (r.indexIssues) console.warn('Indices behind:', r.indexIssues.join('; '))
     const after = await store.getManifest()
     const changed = after?.latestDate !== before.latestDate || after?.indices?.file !== before.indices?.file

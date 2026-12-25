@@ -76,7 +76,7 @@ export function App() {
         <div className="space-y-2 px-1">
           <DataBadge compact />
           {set && <p className="text-[11px] text-mute">{set.candles[set.candles.length - 1]?.closed === false ? `Session in progress · ${dateOnly(set.asOf)}` : `Prices as of ${dateOnly(set.asOf)} close`}</p>}
-          <p className="text-[10px] leading-snug text-mute">Chart by TradingView Lightweight Charts™. Data stays on this device.</p>
+          <p className="text-[10px] leading-snug text-mute">Chart by TradingView Lightweight Charts™.</p>
         </div>
       </aside>
 

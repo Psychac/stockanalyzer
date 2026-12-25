@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { watchItem } from '../../api/_lib/private/records'
 import { scannerSchema, validateTree } from '../domain/scanner'
 
 export const BACKUP_APP = 'stock-analyzer'
@@ -12,14 +13,6 @@ const scanner = scannerSchema.superRefine((s, ctx) => {
   if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['root'] })
 })
 
-const shortlistItem = z.object({
-  instrumentId: z.string().regex(/^(NSE|BSE):\S+$/, 'expected an id like NSE:RELIANCE'),
-  status: z.enum(['watching', 'researching', 'ready', 'rejected']),
-  note: z.string().default(''),
-  addedAt: z.number().int().nonnegative(),
-  source: z.string().default(''),
-})
-
 const settings = z.object({
   capital: z.number().nonnegative(), riskPct: pct, maxPositionPct: pct, roundTripCostPct: pct,
   rr1: z.number().nonnegative(), rr2: z.number().nonnegative(),
@@ -27,7 +20,7 @@ const settings = z.object({
 
 const backup = z.object({
   scanners: z.array(scanner).default([]),
-  shortlist: z.array(shortlistItem).default([]),
+  shortlist: z.array(watchItem).default([]),
   settings: settings.optional(),
 })
 export type Backup = z.infer<typeof backup>

@@ -11,11 +11,12 @@ TypeScript, React 19, Vite 8, Tailwind 4, Zustand (state), Dexie over IndexedDB 
 | Domain | `src/domain` | Indicators, typed rule engine, ranking, presets, strategies, position sizing, time and timeframes. **No React and no provider imports.** Deterministic, unit-tested. |
 | Providers | `src/providers` | `MarketDataProvider` contract (`types.ts`) plus adapters: `demo`, `fyers`, `breeze`. What the app knows of each is its entry (`entry.ts`). `loader.ts` is the cache-first loader. |
 | Market | `src/market` | Client for the shared backend (`client.ts`), intraday candles (`intraday.ts`), breadth summary for demo (`pulse.ts`). |
-| Persistence | `src/db` | Dexie schema, settings, candle cache, market cache, credentials, export/import. |
-| State | `src/stores/` | One small Zustand store per area: `nav`, `settings`, `connection` (data source and broker logins), `market` (shared end-of-day data), `live` (prices from the selected source), `watchlist`, `stocks` (what is being looked at), `scanners`, `problems` (failed background loads, listed in Settings). Actions are plain functions beside each store; those spanning several are in `app.ts`. Every load takes a token, and results from an older token are dropped. |
+| Config | `src/config` | The Zod schema of the config, its built-in values and their YAML text. Runs in the app and on the server; only the server parses YAML. |
+| Persistence | `src/db` | Dexie schema, the queue of unsent changes, settings, candle cache, market cache, credentials, export/import. |
+| State | `src/stores/` | One small Zustand store per area: `nav`, `config` (the config in use, position sizing included), `sync` (shares changes with the private database), `connection` (data source and broker logins), `market` (shared end-of-day data), `live` (prices from the selected source), `watchlist`, `stocks` (what is being looked at), `scanners`, `problems` (failed background loads, listed in Settings). Actions are plain functions beside each store; those spanning several are in `app.ts`. Every load takes a token, and results from an older token are dropped. |
 | UI | `src/ui` | Pages (`pages/`) and components (`components/`). |
 | Backend | `api/` | Vercel functions. `api/_lib` holds shared modules (underscore keeps Vercel from routing them). |
-| Vite plugins | `vite/` | `registries.ts` writes the registry indexes (2.3). `breezeHelper.ts` serves the same Breeze relay inside `vite dev` and `vite preview`. |
+| Vite plugins | `vite/` | `registries.ts` writes the registry indexes (2.3). `breezeHelper.ts` serves the same Breeze relay inside `vite dev` and `vite preview`. `privateApi.ts` serves `/api/sync` and `/api/config` there from a local SQLite file. |
 
 `api/_lib/data/history.ts` is pure TypeScript and imported by **both** the server ingest and the browser client, so both apply daily updates identically.
 
@@ -36,45 +37,58 @@ Ids are stored on devices (saved scanners, chart choices, logins, the candle cac
 
 ## 2.4 Data flow
 
-1. **Startup** (`init`): open the database, load settings, shortlist, scanners, cached scan runs, credentials and the chosen data source.
+1. **Startup** (`init`): open the database, load the config as last received, shortlist, scanners, cached scan runs, credentials and the chosen data source.
 2. **Universe**: demo mode loads 50 synthetic stocks. Otherwise there is **no preset list**: what is loaded is the watchlist (and the stock being viewed). Market-wide data comes from the backend on demand.
 3. **Candles** reach the UI as `CandleSet { instrument, timeframe, candles, source, asOf }`. Candle times are UTC epoch ms; a daily bar is stamped with the 09:15 IST open of its date.
 4. **Live providers** load cache-first (`loader.ts`): a series fetched after the last session close is reused with zero network calls; otherwise only the gap is requested. An expired token or rate block stops further calls and leaves cached data marked stale.
 5. **Scans** run over lazily built candle sets, in chunks that yield to the browser, so thousands of stocks never sit in memory as objects at once.
 
-## 2.5 Storage (IndexedDB database `stock-analyzer`)
+## 2.5 Sharing between devices
+
+The private database (Turso) holds the watchlist, your scanners and the config versions. IndexedDB is the offline copy.
+
+1. A change to the watchlist or a scanner is saved on the device and added to its `outbox` in one transaction, so the app never waits for the network.
+2. A sync (`src/stores/sync.ts`) posts up to 100 queued changes and gets back everything. The device replaces its copy with that, then puts any changes made meanwhile back on top. It runs at start, after each change, on sign-in, when the app is looked at or comes online, and every minute while visible.
+3. The server applies changes in the order they arrive, so the last to arrive wins. `add` never replaces: if two devices starred the same stock, both notes are kept.
+4. A change the server refuses stays on the device and is listed as a problem in Settings.
+5. The upgrade to database version 4 queues what the device already held, as `add`. The first device to connect also brings its position sizing; after that the server's config wins.
+
+The config is saved online only, as a new version. A save names the version it started from, and is refused if another device saved in between.
+
+## 2.6 Storage (IndexedDB database `stock-analyzer`)
 
 | Table | Key | Contents | Exported? |
 |---|---|---|---|
 | `scanners` | `id` | User scanner configs (presets are code, not rows) | Yes |
 | `shortlist` | `instrumentId` | Watchlist items: status, note, addedAt, source | Yes |
-| `settings` | `key` | `settings`, `dataSource`, `marketMeta:NSE/BSE` | `settings` only |
+| `outbox` | Sequence number | Changes the private database does not have yet | No |
+| `settings` | `key` | `settings` (sizing until the device shares its config), `config` (last received), `dataSource`, `marketMeta:NSE/BSE` | Position sizing only |
 | `scanRuns` | `id` = scanner id | Last run per scanner | No |
 | `candles` | `<source>:<instrument id>` | Per-provider candle cache | No |
 | `market` | `NSE` / `BSE` | Whole-exchange history downloaded from the backend | No |
 | `credentials` | Provider id | App IDs, secrets, sessions | **Never** |
 
-Schema versions are additive: v1 user data, v2 candle cache and credentials, v3 market cache. Candles are cached **per provider** because FYERS and Breeze adjust and stamp bars differently and must never mix. Export carries `app: 'stock-analyzer'`, `schema: 1`; import validates every scanner with Zod and rejects other files.
+Schema versions are additive: v1 user data, v2 candle cache and credentials, v3 market cache, v4 outbox. Candles are cached **per provider** because FYERS and Breeze adjust and stamp bars differently and must never mix. Export carries `app: 'stock-analyzer'`, `schema: 1`; import validates every scanner with Zod and rejects other files.
 
-## 2.6 Security and privacy rules
+## 2.7 Security and privacy rules
 
 - No provider secret in the bundle or the repository (it is public). `VITE_BREEZE_APP_KEY` is optional, identifies the app only, and is visible to anyone who opens the site.
 - Credentials live in their own table and are excluded from export.
-- No user data or credential is stored on the server.
+- Watchlist, scanners and config go to the private database, only through functions that need the sign-in cookie; the cron secret does not open them. Broker credentials never leave the device.
 - The Breeze relay is stateless, forwards two fixed ICICI endpoints, accepts only whitelisted parameters and same-origin callers, never logs bodies, and, when deployed, answers only a browser signed in with the deployment's password (`APP_PASSWORD`, see the backend spec). It has no rate limiting of its own.
 - The FYERS app is created with **Market Data permission only**; the app never has trading rights.
 - Display of third-party chart library attribution is included in the UI.
 
-## 2.7 Deployment
+## 2.8 Deployment
 
 | Target | How |
 |---|---|
 | Static PWA | `npm run build` (type-check plus Vite build). Installable and works offline for cached data. |
 | Vercel | Root Directory `app`. Functions pinned to Mumbai (`bom1`), an untested assumption about ICICI and foreign IPs. Cron `30 14 * * *` UTC (20:00 IST) calls `/api/data/ingest`. |
-| Local | `npm run dev` on port 5173. Serves the Breeze relay through a Vite plugin and proxies `/api/data` and `/api/auth` to the deployment named by `MARKET_DATA_ORIGIN` (no default; without it dev has no market data). |
+| Local | `npm run dev` on port 5173. Serves the Breeze relay through a Vite plugin and proxies `/api/data` and `/api/auth` to the deployment named by `MARKET_DATA_ORIGIN` (no default; without it dev has no market data). Private data goes to `app/.data/private.sqlite` (ignored by git), never to the real database. |
 
 A plain static host has no relay and no backend data; the app says so rather than failing silently, and falls back to demo data and cache.
 
-## 2.8 Testing
+## 2.9 Testing
 
-Vitest suites cover indicators, the rule engine and trade maths (`domain.test.ts`), features (`features.test.ts`), timeframes, the registries (including a dummy indicator and a dummy provider), broker logins, the market client, FYERS and Breeze providers, the Breeze relay, and the backend ingest, parsing, history and pulse code (`api/_lib/data/data.test.ts`). Live network behaviour of Breeze (index codes, tick layout) is covered by synthetic fixtures only. There are no end-to-end browser tests. GitHub Actions runs `oxlint`, the tests and the build on every push.
+Vitest suites cover indicators, the rule engine and trade maths (`domain.test.ts`), features (`features.test.ts`), timeframes, the registries (including a dummy indicator and a dummy provider), broker logins, the config, the private database and sync (real server code against SQLite), the market client, FYERS and Breeze providers, the Breeze relay, and the backend ingest, parsing, history and pulse code (`api/_lib/data/data.test.ts`). Live network behaviour of Breeze (index codes, tick layout) is covered by synthetic fixtures only. There are no end-to-end browser tests. GitHub Actions runs `oxlint`, the tests and the build on every push.

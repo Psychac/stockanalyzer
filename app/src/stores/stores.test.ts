@@ -20,7 +20,7 @@ vi.mock('../db/db', () => {
   return {
     db: { shortlist: table(), scanners: table(), scanRuns: table() },
     cacheFor: () => ({ get: nothing, put: nothing }), marketCache: { get: nothing, put: nothing },
-    DEFAULT_SETTINGS: {}, saveSettings: nothing, loadSettings: async () => ({}), loadMarketMeta: async () => ({}), clearMarketCache: nothing,
+    DEFAULT_SETTINGS: {}, saveSettings: nothing, loadSettings: async () => ({}), record: nothing, onRecorded: () => undefined, loadMarketMeta: async () => ({}), clearMarketCache: nothing,
     saveDataSource: nothing, saveLogin: nothing, clearSession: nothing, loadLogin: async () => null, loadDataSource: async () => 'market',
   }
 })

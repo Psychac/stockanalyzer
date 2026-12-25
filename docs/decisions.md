@@ -4,6 +4,17 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-25 | Config starts with three sections: position sizing, market data (liquidity floors, indices) and scanner defaults | These are the tunable values that exist today. Jobs join in the jobs step, the rest with their phase | Write every section of the plan now, unused |
+| 2026-12-25 | Position sizing is part of the config, saved with a button | One place for tunable values, with history. Saving on every keystroke would make a version each time | A separate settings table |
+| 2026-12-25 | The server parses and checks YAML; the app only receives checked values | Keeps the YAML library out of the download, and an invalid version can never be saved | Check in the browser too |
+| 2026-12-25 | A config save names the version it started from, and is refused if another device saved since | Nothing is overwritten unseen | Last save wins |
+| 2026-12-25 | Watchlist and scanner changes are saved on the device, queued, then sent; the server applies them in the order they arrive | Works offline and stays simple. For one person, last to arrive wins is enough | Merge by time stamp, which trusts every device's clock; a sync library |
+| 2026-12-25 | Each sync returns the whole watchlist and all scanners | A few KB, and removals need no markers | Send only differences |
+| 2026-12-25 | Starring the same stock on two devices keeps both notes | Joining up devices must not lose anything | Newest note wins |
+| 2026-12-25 | The first device to connect brings its position sizing; on later ones the shared config replaces theirs | One device has to be the starting point | Ask on each device |
+| 2026-12-25 | The liquidity floors are applied by the ingest only | Devices would need the config of every past day to get the same result | Apply on both sides |
+| 2026-12-25 | The cron secret does not open private data | It is for running jobs; a leaked one should not expose anything personal | One check for all endpoints |
+| 2026-12-25 | Development uses a local SQLite file for private data | Real private data never reaches a development run, and no account is needed to work on the app | A second Turso database |
 | 2026-12-25 | A registry is a folder of modules. A small Vite plugin writes the folder's `index.ts`, which is committed and checked in CI | Adding one is then really one file, and the same list works in the browser and in Vercel functions, which later jobs need for indicators and scanners | `import.meta.glob` (works only inside Vite); a hand-kept list (a second file to change) |
 | 2026-12-25 | An indicator module declares its scanner fields and its chart studies together | One file adds it to both places. Parameter forms and warm-up come in Phase 2 | Separate field and chart registries |
 | 2026-12-25 | Fields, chart studies and presets keep their ids; broker logins keep their stored shape | Saved scanners, chart choices and logins carry over without a migration | Rename and migrate |

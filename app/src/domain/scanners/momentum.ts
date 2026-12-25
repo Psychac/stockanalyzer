@@ -1,7 +1,7 @@
-import { f, r, root, universe, v, type Preset } from '../preset'
+import { f, r, root, v, type Preset } from '../preset'
 
 const preset: Preset = {
-  id: 'preset:momentum', order: 30, name: 'Momentum leaders', version: 1, timeframe: '1D', universe, ranking: { trend: 2, relStrength: 4, volume: 1, momentum: 2 }, requires: null,
+  id: 'preset:momentum', order: 30, name: 'Momentum leaders', version: 1, timeframe: '1D', ranking: { trend: 2, relStrength: 4, volume: 1, momentum: 2 }, requires: null,
   description: 'Outperforming the benchmark over 3 months, positive trend and momentum.',
   root: root([
     r({ left: f('relStrength', { period: 63 }), op: 'atLeast', right: v(8) }),

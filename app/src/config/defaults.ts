@@ -1,0 +1,43 @@
+/** What the config editor starts from. A test checks that it says exactly what the schema's built-in values say. */
+export const DEFAULT_YAML = `# Advofin config. Every save is a new version, and any version can be restored.
+# Leave a value out to use the built-in one.
+
+# Position sizing for trade plans
+sizing:
+  capital: 500000 # rupees
+  riskPct: 1 # of capital, risked per trade
+  maxPositionPct: 25 # of capital, in one stock
+  roundTripCostPct: 0.3 # buying and selling together
+  rr1: 2 # first target, in multiples of the risk
+  rr2: 3 # second target
+
+# The nightly market data
+market:
+  # A stock joins on a day its turnover reaches the first value (rupees), and leaves when its average falls below the second.
+  # Changes apply from the next update; use Rebuild all to apply them to past days.
+  admitTurnover: 5000000
+  keepTurnover: 2500000
+  # Shown in this order. "upstox" is the name of the index at Upstox, where its prices come from.
+  indices:
+    - { id: "NSE:NIFTY50", name: Nifty 50, upstox: "NSE_INDEX|Nifty 50" }
+    - { id: "BSE:SENSEX", name: Sensex, upstox: "BSE_INDEX|SENSEX" }
+    - { id: "NSE:NIFTYBANK", name: Bank Nifty, upstox: "NSE_INDEX|Nifty Bank" }
+    - { id: "NSE:NIFTYIT", name: Nifty IT, upstox: "NSE_INDEX|Nifty IT" }
+    - { id: "NSE:NIFTYFIN", name: Fin Services, upstox: "NSE_INDEX|Nifty Fin Service" }
+    - { id: "BSE:BANKEX", name: Bankex, upstox: "BSE_INDEX|BANKEX" }
+    - { id: "NSE:NIFTYMID", name: Midcap Select, upstox: "NSE_INDEX|NIFTY MID SELECT" }
+    - { id: "NSE:NIFTY500", name: Nifty 500, upstox: "NSE_INDEX|Nifty 500" }
+    - { id: "BSE:BSE500", name: BSE 500, upstox: "BSE_INDEX|BSE500" }
+    - { id: "NSE:INDIAVIX", name: India VIX, upstox: "NSE_INDEX|India VIX" }
+
+# What the built-in scanners start from, where one does not set its own
+scanners:
+  minPrice: 50 # rupees
+  minAvgTradedValueCr: 5 # rupees crore a day, 20-day average
+  # Weights, 0 to 5
+  ranking:
+    trend: 3
+    relStrength: 2
+    volume: 2
+    momentum: 1
+`

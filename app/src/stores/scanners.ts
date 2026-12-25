@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import type { Exchange } from '../../api/_lib/data/history'
-import { PRESETS, isPreset } from '../domain/presets'
+import type { ScannerDefaults } from '../config/schema'
+import { isPreset, presetsWith } from '../domain/presets'
 import { runScannerLazy, scannerSchema, type LazyScan, type ScannerConfig, type ScanRun } from '../domain/scanner'
-import { db } from '../db/db'
+import { db, record } from '../db/db'
 import { toCandleSet } from '../market/client'
 import { useConnection } from './connection'
 import { benchmarkFor } from './live'
@@ -21,24 +22,30 @@ export const useScanners = create<ScannersState>(() => ({ userScanners: [], runs
 const get = useScanners.getState
 const set = useScanners.setState
 
-export const allScanners = (user: ScannerConfig[]) => [...PRESETS, ...user]
+export const allScanners = (user: ScannerConfig[], defaults: ScannerDefaults) => [...presetsWith(defaults), ...user]
 
 export async function loadScanners() {
-  const [user, runs] = await Promise.all([db.scanners.toArray(), db.scanRuns.toArray()])
-  set({ userScanners: user.filter(s => scannerSchema.safeParse(s).success), runs: Object.fromEntries(runs.map(r => [r.id, r])) })
+  const [, runs] = await Promise.all([loadUserScanners(), db.scanRuns.toArray()])
+  set({ runs: Object.fromEntries(runs.map(r => [r.id, r])) })
+}
+/** Just your own scanners, without the runs, which can be large. */
+export async function loadUserScanners() {
+  const next = (await db.scanners.toArray()).filter(s => scannerSchema.safeParse(s).success)
+  if (JSON.stringify(next) !== JSON.stringify(get().userScanners)) set({ userScanners: next })
 }
 
 export async function saveScanner(s: ScannerConfig) {
-  await db.scanners.put(scannerSchema.parse(s))
-  set({ userScanners: await db.scanners.toArray() })
+  await record({ table: 'scanners', op: 'put', value: scannerSchema.parse(s) })
+  await loadUserScanners()
 }
 export async function deleteScanner(id: string) {
   if (isPreset(id)) return
   started.delete(id)
-  await db.scanners.delete(id)
+  await record({ table: 'scanners', op: 'delete', id })
   await db.scanRuns.delete(id)
   const { [id]: _drop, ...rest } = get().runs
-  set({ userScanners: await db.scanners.toArray(), runs: rest })
+  set({ runs: rest })
+  await loadUserScanners()
 }
 
 /** The newest run started per scanner. An older one still going, or one whose scanner was deleted, stops and saves nothing. */

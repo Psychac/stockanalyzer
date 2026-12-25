@@ -20,7 +20,7 @@ export function Shortlist() {
       <>
         <PageHeader title="Shortlist" subtitle="Your watchlist: the stocks you follow, grouped by research status. With a live source connected, NSE stocks here get live prices." />
         <Empty icon="☆" title="Nothing shortlisted yet">
-          Run a scanner in Discover and star promising stocks. They are saved on this device and available offline.
+          Run a scanner in Discover and star promising stocks. They are available offline, and on your other devices once you sign in.
           <div className="mt-4"><button className="btn btn-primary" onClick={() => go('discover')}>Go to Discover</button></div>
         </Empty>
       </>
@@ -62,7 +62,7 @@ export function Shortlist() {
                       <div className="text-right"><div className="num font-medium">₹{price(last)}</div><div className={`num text-xs ${tone(chg)}`}>{pct(chg)}</div></div>
                     </div>
                     <div className="mt-2 flex items-center justify-between"><Sparkline values={c.slice(-40).map(x => x.c)} width={120} height={28} /><span className="text-[11px] text-mute">via {item.source} · {dateOnly(item.addedAt)}</span></div>
-                    <textarea className="field mt-3 min-h-[52px] resize-y text-xs" placeholder="Notes: thesis, levels, what would change your mind" defaultValue={item.note} onBlur={e => e.target.value !== item.note && void updateItem(item.instrumentId, { note: e.target.value })} />
+                    <textarea key={item.note} className="field mt-3 min-h-[52px] resize-y text-xs" placeholder="Notes: thesis, levels, what would change your mind" defaultValue={item.note} onBlur={e => e.target.value !== item.note && void updateItem(item.instrumentId, { note: e.target.value })} />
                     <div className="mt-3 flex items-center gap-2">
                       <select className="field !w-auto flex-1 !py-1 text-xs" value={item.status} onChange={e => void updateItem(item.instrumentId, { status: e.target.value as ShortlistStatus })} aria-label="Status">
                         {STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
