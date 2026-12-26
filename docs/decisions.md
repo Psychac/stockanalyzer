@@ -4,6 +4,10 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-26 | The content security policy is enforced on the branch now, after a clean run of the production build under it on this computer; the owner checks the preview before merging | The preview shows any problem before the live app has it | Keep reporting only until a deployed copy has been checked |
+| 2026-12-26 | `vite preview` sends the headers of `vercel.json` | The policy can be tried before every deployment | Check only on Vercel |
+| 2026-12-26 | Zod runs without building code from text (`src/noEval.ts`) | The policy forbids it, and every start reported a violation. Checking data is slightly slower | Allow `unsafe-eval` |
+| 2026-12-26 | A test compares the hosts named in the code with the policy | A new data source would otherwise work in dev and be blocked once deployed | Remember to do it |
 | 2026-12-25 | Addresses are `markets`, `stock/<id>`, `swing` and `more/<section>`; the old ones redirect | A reload or a bookmark opens the same stock, and Back works everywhere | Keep the chosen stock only in memory, as before |
 | 2026-12-25 | On a wide screen Markets and the stock page are one view: list left, stock right | The list keeps its place while you go through stocks | The phone pages, only wider |
 | 2026-12-25 | Colours are CSS `light-dark()` tokens; the choice of light or dark is kept per device | One list of colours, and following the phone needs no code | A second set of dark classes; sharing the choice through the config |

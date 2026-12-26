@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { breezeHelper } from './vite/breezeHelper'
+import { vercelHeaders } from './vite/headers'
 import { privateApi } from './vite/privateApi'
 import { registries } from './vite/registries'
 
@@ -19,6 +20,7 @@ return {
   plugins: [
     registries(),
     react(),
+    vercelHeaders(),
     breezeHelper(),
     privateApi(),
     tailwindcss(),

@@ -71,6 +71,13 @@ Checked here in a desktop browser at phone and laptop sizes, with demo and real 
 - [ ] The plan sentence on a stock you know matches its numbers under "All the numbers".
 - [ ] Biggest moves on 24 Dec 2026 shows SBCL at -66.9%. Is that a demerger or split, not a real fall? *(Prices are adjusted using the exchange's own previous close, which misses some of these. Phase 2 checks them against the exchange's list.)*
 
+### Security policy (step 7)
+
+The browser now blocks anything the app is not meant to load. Tried here on the production build with no violations; the preview is the first real deployment that has it.
+
+- [ ] On a laptop, open the preview with the browser's console showing (F12). Go through Markets, a stock, a 5m chart, Swing and More: no red line mentions "Content Security Policy". *(Vercel's own comment toolbar, `vercel.live`, may be blocked on previews. That is fine: it is not part of the app.)*
+- [ ] The same while logged in to FYERS, and to ICICI Breeze with **Run test**, in market hours. Their live connections could not be tried here with a real login.
+
 ### Charts
 
 - [ ] A stock's 5m and 1h charts load. *(They come from Upstox, which could not be reached from the development network.)*

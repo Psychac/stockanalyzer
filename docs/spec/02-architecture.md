@@ -75,6 +75,7 @@ Schema versions are additive: v1 user data, v2 candle cache and credentials, v3 
 
 ## 2.7 Security and privacy rules
 
+- `vercel.json` sends an enforced Content-Security-Policy: only the app's own script files run, no code is built from text, no other site can frame it, and it can connect only to itself, FYERS, Upstox, ICICI's stream and Vercel Blob. A host used by new code must be added there; `src/csp.test.ts` fails otherwise. `vite preview` sends the same headers, `vite dev` does not.
 - No provider secret in the bundle or the repository (it is public). `VITE_BREEZE_APP_KEY` is optional, identifies the app only, and is visible to anyone who opens the site.
 - Credentials live in their own table and are excluded from export.
 - Watchlist, scanners and config go to the private database, only through functions that need the sign-in cookie; the cron secret does not open them. Broker credentials never leave the device.
