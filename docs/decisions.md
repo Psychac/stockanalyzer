@@ -4,6 +4,17 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-25 | Addresses are `markets`, `stock/<id>`, `swing` and `more/<section>`; the old ones redirect | A reload or a bookmark opens the same stock, and Back works everywhere | Keep the chosen stock only in memory, as before |
+| 2026-12-25 | On a wide screen Markets and the stock page are one view: list left, stock right | The list keeps its place while you go through stocks | The phone pages, only wider |
+| 2026-12-25 | Colours are CSS `light-dark()` tokens; the choice of light or dark is kept per device | One list of colours, and following the phone needs no code | A second set of dark classes; sharing the choice through the config |
+| 2026-12-25 | The Geist font is part of the build | No request to Google, so nothing extra to allow when the CSP is enforced, and it works offline | Google Fonts |
+| 2026-12-25 | Sentences about the market and a plan come from fixed rules in `src/domain/words.ts`, with tests | The same data always reads the same | Write them inside the pages |
+| 2026-12-25 | Checks and reasons use plain words; only the wording changed, not the rules | Every suggestion must be understandable on its own screen | Keep SMA50 > SMA200 |
+| 2026-12-25 | A signal past its last valid day is called expired, not open | Old data must not look like something to act on | Show the state as computed |
+| 2026-12-25 | Plan lines are drawn only when there is a plan, and only entry, stop and targets | Lines on a stock with no setup read as a suggestion, and more labels covered the prices | Draw all levels, dotted, with a question mark |
+| 2026-12-25 | An index older than the stock prices is named with its date in the headline | The headline is read first and must not pass for today | Only the amber date under it |
+| 2026-12-25 | "Ltd." is left off company names on screen | Names fit on a phone. The rest of the name stays as the exchange writes it | Change capitals too, which would break names like ICICI |
+| 2026-12-25 | The device database and backup file keep the name `stock-analyzer` | Renaming would lose what devices hold and refuse old backups | Rename and migrate |
 | 2026-12-25 | The look is "Mix": clean panels with no ruled lines, the plan as a sentence, change chips that get stronger with the move, and a quiet tinted card for a stock that needs you. Details in [design/README.md](design/README.md) | Chosen by the owner from six themes; a solid yellow block was too loud | Night, Briefing, Open, Tiles, Marigold |
 | 2026-12-25 | The design files and the script that draws them live in `docs/design` | Design can continue from any computer | Only on the online canvas |
 | 2026-12-25 | Light and dark, following the phone's setting | Chosen by the owner | One of the two |

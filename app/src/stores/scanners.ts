@@ -65,7 +65,7 @@ async function scan(cfg: ScannerConfig, o: Omit<LazyScan, 'cancelled'>, alsoCanc
 export async function runWatchlistScan(cfg: ScannerConfig) {
   const { source } = useConnection.getState()
   await scan(cfg, {
-    ids: useWatchlist.getState().shortlist.map(s => s.instrumentId), label: 'My watchlist', keepAll: true, source,
+    ids: useWatchlist.getState().shortlist.map(s => s.instrumentId), label: 'My stocks', keepAll: true, source,
     make: id => setFor(id) ?? null, benchmarkFor,
   }, () => useConnection.getState().source !== source)
 }

@@ -34,7 +34,7 @@ export function openChart(id: string) {
     if (cs) addExtra(id, cs)
   }
   useStocks.setState({ chartSymbol: id })
-  go('charts')
+  go('stock', id)
 }
 
 /** Chart of a market index (Nifty 50, Sensex, ...). End-of-day. */
@@ -47,7 +47,7 @@ export function openIndex(id: string) {
     timeframe: '1D', candles, source: 'market', asOf: candles[candles.length - 1].t,
   })
   useStocks.setState({ chartSymbol: id })
-  go('charts')
+  go('stock', id)
 }
 
 /** Open any market stock. If its exchange's data is not on this device yet, download it first (about 6 MB, once). */
@@ -55,12 +55,21 @@ export async function openMarketStock(id: string) {
   const ex = id.slice(0, 3) as Exchange
   if (known(id) || historyOf(ex)) return openChart(id)
   useStocks.setState({ chartSymbol: id, extraStatus: { id, state: 'loading' } })
-  go('charts')
+  go('stock', id)
   if (!(await loadMarketData([ex]))) return settle(id, { id, state: 'error', message: useMarket.getState().market.message ?? 'Market data is not available.' })
   const cs = marketSet(id)
   if (!cs) return settle(id, { id, state: 'error', message: `${id.replace(/^\w+:/, '')} has no recent end-of-day data.` })
   if (!known(id)) addExtra(id, cs)
   settle(id, null)
+}
+
+/** Open whatever an address names: a bookmark, a reload, or Back. */
+export function openAddress(id: string) {
+  if (useStocks.getState().chartSymbol === id && known(id)) return
+  if (indexCandles(id)) return openIndex(id)
+  const listed = useMarket.getState().searchIndex?.some(i => i[0] === id)
+  if (!known(id) && listed === false && currentEntry()?.instruments && canConnect()) return void openFromProvider(id)
+  void openMarketStock(id)
 }
 
 /** Open a stock from the live provider's own list, fetching just that stock from it. */
@@ -71,9 +80,9 @@ export async function openFromProvider(id: string) {
   const session = activeSession()
   const entry = currentEntry()
   useStocks.setState({ chartSymbol: id, extraStatus: { id, state: 'loading' } })
-  go('charts')
+  go('stock', id)
   if (!entry?.instruments || !provider || !canConnect()) {
-    return settle(id, { id, state: 'error', message: 'This stock can only be fetched while its live source is connected. Connect it in Settings, or pick a stock marked End-of-day in search.' })
+    return settle(id, { id, state: 'error', message: 'This stock can only be fetched while its live source is connected. Connect it under More, Price source, or pick a stock marked End-of-day in search.' })
   }
   try {
     const [inst] = await entry.instruments([id.slice(4)])

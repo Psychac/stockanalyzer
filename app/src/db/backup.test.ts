@@ -17,7 +17,7 @@ describe('parseBackup', () => {
     expect(parseBackup({ app: 'stock-analyzer', schema: 1 })).toEqual({ scanners: [], shortlist: [] })
   })
   it('refuses other files and unknown versions', () => {
-    for (const bad of [null, 'text', [], {}, { app: 'other', schema: 1 }]) expect(() => parseBackup(bad)).toThrow('Not a Stock Analyzer export')
+    for (const bad of [null, 'text', [], {}, { app: 'other', schema: 1 }]) expect(() => parseBackup(bad)).toThrow('Not an Advofin backup')
     expect(() => parseBackup(file({ schema: 2 }))).toThrow('Unsupported export version (2)')
     expect(() => parseBackup({ app: 'stock-analyzer' })).toThrow('Unsupported export version (undefined)')
   })

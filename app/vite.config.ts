@@ -10,7 +10,7 @@ import { registries } from './vite/registries'
 export default defineConfig(({ command, mode }) => {
 // Read app/.env too (process.env alone does not see it).
 const origin = loadEnv(mode, process.cwd(), '').MARKET_DATA_ORIGIN?.trim()
-if (command === 'serve' && mode !== 'test' && !origin) console.warn('[stock-analyzer] MARKET_DATA_ORIGIN is not set, so dev and preview have no market data or sign-in backend. Set it in app/.env to a deployment you trust (see .env.example).')
+if (command === 'serve' && mode !== 'test' && !origin) console.warn('[advofin] MARKET_DATA_ORIGIN is not set, so dev and preview have no market data or sign-in backend. Set it in app/.env to a deployment you trust (see .env.example).')
 // Local development has no api/data functions, so market data and sign-in come from a deployment you name. There is no default:
 // a default would send every clone of this repo to someone else's server.
 const proxy = origin ? Object.fromEntries(['/api/data', '/api/auth'].map(p => [p, { target: origin, changeOrigin: true }])) : {}
@@ -25,14 +25,14 @@ return {
     VitePWA({
       registerType: 'autoUpdate',
       // API calls (the Breeze relay) must always reach the network, never the app shell.
-      workbox: { navigateFallbackDenylist: [/^\/api\//] },
+      workbox: { navigateFallbackDenylist: [/^\/api\//], globPatterns: ['**/*.{js,css,html,woff2}'], globIgnores: ['**/*{cyrillic,vietnamese}*'] },
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'Stock Analyzer',
-        short_name: 'StockAnalyzer',
-        description: 'Local-first stock research and trade planning for Indian equities',
-        theme_color: '#0b0f17',
-        background_color: '#0b0f17',
+        name: 'Advofin',
+        short_name: 'Advofin',
+        description: 'Your markets, swing setups and trade plans for NSE and BSE',
+        theme_color: '#f5f5f3',
+        background_color: '#f5f5f3',
         display: 'standalone',
         start_url: './',
         icons: [

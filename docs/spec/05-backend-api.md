@@ -76,7 +76,7 @@ Manifest fields: `version`, `dataVersion`, `latestDate`, `snapshots{NSE,BSE}`, `
 | `VITE_BREEZE_APP_KEY` | Build | Optional prefill of the Breeze app key. Baked into the bundle, so never a secret. |
 | `MARKET_DATA_ORIGIN` | Local dev | Required for market data in `npm run dev` and `vite preview`; where they proxy `/api/data` and `/api/auth`. No default. Read from `app/.env` |
 
-First-time setup: create the Blob store, set `CRON_SECRET`, then sign in and press Update now under Settings, Jobs; it repeats by itself until it has caught up. Details in [`../backend-design.md`](../backend-design.md).
+First-time setup: create the Blob store, set `CRON_SECRET`, then sign in and press Update now under More, Data and jobs; it repeats by itself until it has caught up. Details in [`../backend-design.md`](../backend-design.md).
 
 ## 5.6 Known risks
 

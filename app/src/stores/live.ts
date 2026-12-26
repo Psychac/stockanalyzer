@@ -317,7 +317,7 @@ export async function loadMarket() {
     if (!isCurrent(t)) return
     // An empty watchlist is fine: there is simply nothing to load beyond the index.
     if (result.sets.size === 0 && (instruments.length > 0 || !result.benchmark)) {
-      set({ marketStatus: 'error', feed: NO_FEED, marketError: result.warnings[0] ?? `No ${label} data on this device yet. Connect ${label} in Settings, or switch to demo data.` })
+      set({ marketStatus: 'error', feed: NO_FEED, marketError: result.warnings[0] ?? `No ${label} data on this device yet. Connect ${label} under More, Price source, or switch to demo data.` })
       return
     }
     const connected = !!p && !result.authExpired

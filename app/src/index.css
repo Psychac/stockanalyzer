@@ -1,49 +1,76 @@
 @import "tailwindcss";
+@import "@fontsource-variable/geist/index.css";
 
+/* The look is described in docs/design/README.md. Each colour is light, then dark; `color-scheme` on the root picks one. */
 @theme {
-  --color-bg: #080c14;
-  --color-panel: #0f1624;
-  --color-panel2: #151e30;
-  --color-line: #202c44;
-  --color-ink: #e8edf7;
-  --color-mute: #8593ae;
-  --color-up: #2dd48a;
-  --color-down: #ff5c7a;
-  --color-accent: #4cc2ff;
-  --color-warn: #f5b84a;
-  --font-sans: Inter, "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, Consolas, monospace;
+  --color-bg: light-dark(#f5f5f3, #0f1012);
+  --color-panel: light-dark(#ffffff, #1a1c1f);
+  --color-soft: light-dark(#ebebe7, #26292d);
+  --color-line: light-dark(#e3e3df, #2c2f33);
+  --color-ink: light-dark(#15171a, #f3f3f0);
+  --color-on-ink: light-dark(#ffffff, #0f1012);
+  --color-mute: light-dark(#5b6068, #a0a4aa);
+  --color-up: light-dark(#0a7544, #3fd08f);
+  --color-down: light-dark(#b93329, #ff8080);
+  --color-hint: light-dark(#fbf4dd, #26231b);
+  --color-warn: light-dark(#7d5600, #e9c46a);
+  --font-sans: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  --breakpoint-wide: 64rem;
 }
+
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 html, body, #root { height: 100%; }
 body {
   margin: 0;
-  background: radial-gradient(1200px 600px at 80% -10%, rgba(76, 194, 255, 0.07), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgba(45, 212, 138, 0.05), transparent 60%), var(--color-bg);
+  background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
 }
-::selection { background: rgba(76, 194, 255, 0.3); }
-* { scrollbar-width: thin; scrollbar-color: #26324d transparent; }
-
-.num { font-variant-numeric: tabular-nums; }
+* { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+button, summary, select, [type="checkbox"] { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
 
 @layer components {
-  .card { @apply min-w-0 rounded-2xl border border-line/80 bg-panel/80 backdrop-blur; box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 8px 30px rgba(0,0,0,0.25); }
-  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-panel2 px-3.5 py-2 text-sm font-medium text-ink transition hover:border-accent/60 hover:bg-panel2/70 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40; }
-  .btn-primary { @apply border-transparent bg-gradient-to-br from-accent to-up text-[#04121c] hover:brightness-110 hover:border-transparent; }
-  .btn-ghost { @apply border-transparent bg-transparent hover:bg-panel2; }
-  .btn-sm { @apply px-2.5 py-1.5 text-xs rounded-lg; }
-  .chip { @apply inline-flex items-center gap-1 rounded-full border border-line bg-panel2 px-2.5 py-0.5 text-xs text-mute; }
-  .field { @apply w-full rounded-lg border border-line bg-bg/60 px-2.5 py-1.5 text-sm text-ink outline-none transition focus:border-accent/70; }
-  .label { @apply text-[11px] font-medium uppercase tracking-wider text-mute; }
+  .card { @apply min-w-0 rounded-[18px] bg-panel p-[18px]; }
+  .card-title { @apply text-lg font-semibold leading-tight; }
+  .inset { @apply rounded-xl bg-soft p-3; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-soft px-4 text-sm font-semibold text-ink transition active:scale-[0.98] disabled:opacity-45; }
+  .btn-primary { @apply bg-ink text-on-ink; }
+  .btn-text { @apply inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4; }
+  .icon-btn { @apply grid size-11 shrink-0 place-items-center rounded-full; }
+  /* Drawn small, but the area that takes the tap is 44 px high. */
+  .pill { @apply inline-flex min-h-11 shrink-0 items-center text-[13px] font-semibold whitespace-nowrap; }
+  .pill > span { @apply rounded-full bg-soft px-[11px] py-[7px] text-mute transition-colors; }
+  .pill[aria-pressed="true"] > span { @apply bg-ink text-on-ink; }
+  .tag { @apply inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-0.5 text-[13px] text-mute; }
+  .field { @apply min-h-11 w-full rounded-xl border border-mute/70 bg-panel px-3 text-base text-ink outline-none focus:border-ink sm:text-sm; }
+  textarea.field { @apply py-2.5; }
+  .label { @apply text-[13px] text-mute; }
+  .row { @apply flex w-full min-h-16 items-center gap-3 text-left; }
+  .note { @apply text-[13px] leading-snug text-mute; }
 }
 
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.rise { animation: rise 0.35s ease both; }
-@keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
-.skeleton { background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent) 0 0 / 200% 100%, var(--color-panel2); animation: shimmer 1.4s infinite linear; border-radius: 0.75rem; }
+.no-bar { scrollbar-width: none; }
+.no-bar::-webkit-scrollbar { display: none; }
 
-.safe-b { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 0.25s ease both; }
+@keyframes breathe { 50% { opacity: 0.55; } }
+.skeleton { background: var(--color-soft); border-radius: 18px; animation: breathe 1.6s infinite ease-in-out; }
+
+.safe-b { padding-bottom: max(env(safe-area-inset-bottom), 10px); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

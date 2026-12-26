@@ -1,57 +1,64 @@
 import type { ReactNode } from 'react'
-import type { CandleSet } from '../../domain/types'
-import { STATE_LABEL, type SignalState } from '../../domain/trade'
+import { isMarketOpen } from '../../domain/time'
 import { setSource, star, unstar } from '../../stores/app'
 import { useCurrentEntry } from '../../stores/connection'
 import { loadMarket, useLive } from '../../stores/live'
 import { useMarket } from '../../stores/market'
 import { go, useNav } from '../../stores/nav'
-import { openIndex } from '../../stores/stocks'
 import { useWatchlist } from '../../stores/watchlist'
-import { isMarketOpen } from '../../domain/time'
-import { dateOnly, dayMonth, pct, price, timeOnly, tone } from '../format'
-import { isBehind, isGauge, type IndexLevel } from '../../indices'
+import { dateMs, dayLong, pct, timeOnly } from '../format'
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+const ICONS = {
+  search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
+  back: <path d="m15 5-7 7 7 7" />,
+  next: <path d="m9 5 7 7-7 7" />,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+  star: <path d="m12 3 2.700 5.800 6.300.7-4.700 4.300 1.300 6.200L12 16.900 6.400 20l1.300-6.200L3 9.500l6.300-.7z" />,
+  markets: <path d="M4 19V9M10 19V5M16 19v-7M21 19H3" />,
+  swing: <path d="m3 16 5-6 4 4 8-9M15 5h5v5" />,
+  more: <path d="M4 7h16M4 12h16M4 17h16" />,
+  pass: <path d="m5 12 5 5 9-10" />,
+  fail: <path d="M7 7l10 10M17 7 7 17" />,
+  devices: <path d="M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5" />,
+  data: <><ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v12c0 1.700 3 3 7 3s7-1.300 7-3V6M5 12c0 1.700 3 3 7 3s7-1.300 7-3" /></>,
+  source: <path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1" />,
+  sizing: <><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></>,
+  config: <><path d="M5 7h8M17 7h2M5 17h2M11 17h8" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
+  appearance: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M6 6l1 1M17 17l1 1M18 6l-1 1M7 17l-1 1" /></>,
+  backup: <path d="M6 3h8l4 4v14H6zM14 3v4h4" />,
+}
+export type IconName = keyof typeof ICONS
+export const Icon = ({ name, className = 'size-[22px]', fill = 'none' }: { name: IconName; className?: string; fill?: string }) => (
+  <svg viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`shrink-0 ${className}`}>{ICONS[name]}</svg>
+)
+
+export function PageTitle({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="mt-1 max-w-2xl text-sm text-mute">{subtitle}</p>}
-      </div>
-      <div className="flex items-center gap-2">{actions}</div>
+    <div className="px-1">
+      <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.015em] text-balance">{title}</h1>
+      {children && <p className="mt-1.5 text-mute">{children}</p>}
     </div>
   )
 }
 
-/** Always visible: tells the user what the numbers on screen actually are (spec §5.5). */
-export function DataBadge({ set, compact }: { set?: CandleSet | null; compact?: boolean }) {
+/** Always visible: what the prices on screen are, and from when. */
+export function DataLine() {
   const feed = useLive(s => s.feed)
+  const loading = useLive(s => s.marketStatus === 'loading')
+  const benchmark = useLive(s => s.benchmark)
+  const published = useMarket(s => s.publishedDate)
   const entry = useCurrentEntry()
-  const loading =useLive(s => s.marketStatus === 'loading')
-  const now = Date.now()
-  const open = isMarketOpen(now)
-  const view = loading ? { text: 'LOADING', tone: 'accent', tip: 'Loading market data…' } : {
-    demo: { text: 'DEMO DATA', tone: 'warn', tip: 'Synthetic data for development. Not real prices.' },
-    eod: { text: 'EOD', tone: 'accent', tip: 'End-of-day data from the shared backend (NSE and BSE files), not a live feed' },
-    live: open && feed.updatedAt
-      ? { text: 'LIVE', tone: 'up', tip: `Live prices${feed.updatedAt ? `, last update ${timeOnly(feed.updatedAt)}` : ''}` }
-      : { text: 'EOD', tone: 'up', tip: open ? 'End-of-day data. Waiting for the first live price.' : 'End-of-day data. The market is closed.' },
-    cached: { text: 'CACHED', tone: 'warn', tip: feed.message ?? 'Saved on this device. Not connected.' },
-    stale: { text: 'STALE', tone: 'down', tip: feed.message ?? 'Some data could not be refreshed.' },
-    none: { text: 'NO DATA', tone: 'down', tip: 'No market data loaded.' },
+  const live = feed.mode === 'live' && isMarketOpen(Date.now()) && !!feed.updatedAt
+  const day = benchmark && feed.mode !== 'demo' ? `${dayLong(benchmark.asOf)}, last close` : published ? `${dayLong(dateMs(published))}, after the close` : 'End-of-day prices'
+  const text = loading ? 'Loading prices…' : {
+    demo: 'Demo prices, not real', eod: published ? `${dayLong(dateMs(published))}, after the close` : 'End-of-day prices',
+    live: live ? `Live from ${entry?.short}, ${timeOnly(feed.updatedAt!)}` : day,
+    cached: `Saved prices, ${entry?.short ?? 'broker'} not connected`, stale: 'Some prices could not be updated', none: 'No prices loaded',
   }[feed.mode]
-  const color = { warn: 'border-warn/40 text-warn', up: 'border-up/40 text-up', down: 'border-down/40 text-down', accent: 'border-accent/40 text-accent' }[view.tone]
-  const dot = { warn: 'bg-warn', up: 'bg-up', down: 'bg-down', accent: 'bg-accent' }[view.tone]
-  if (set?.source === 'market') {
-    return <span className="chip border-accent/40 text-accent" title="End-of-day data from the shared backend (NSE and BSE files), not a live feed"><span className="h-1.5 w-1.5 rounded-full bg-accent" />EOD · SHARED DATA<span className="text-mute">· as of {dateOnly(set.asOf)} close</span></span>
-  }
+  const warn = !loading && ['demo', 'cached', 'stale', 'none'].includes(feed.mode)
   return (
-    <span className={`chip ${color}`} title={view.tip}>
-      <span className={`h-1.5 w-1.5 rounded-full ${dot} ${feed.mode === 'live' && open && feed.updatedAt ? 'animate-pulse' : ''}`} />
-      {!loading && entry && !entry.synthetic && feed.mode !== 'none' && <span className="text-mute">{entry.short.toUpperCase()} ·</span>}
-      {view.text}
-      {!compact && !loading && set && <span className="text-mute">· {set.candles[set.candles.length - 1]?.closed === false ? `${dateOnly(set.asOf)} session in progress` : `as of ${dateOnly(set.asOf)} close`}</span>}
+    <span className={`flex min-w-0 items-center gap-2 text-sm ${warn ? 'text-warn' : 'text-mute'}`} title={feed.message ?? undefined}>
+      {live && <span className="size-2 shrink-0 animate-pulse rounded-full bg-up" />}<span className="truncate">{text}</span>
     </span>
   )
 }
@@ -60,104 +67,90 @@ export function DataBadge({ set, compact }: { set?: CandleSet | null; compact?: 
 export function FeedBanner() {
   const feed = useLive(s => s.feed)
   const status = useLive(s => s.marketStatus)
-  const route = useNav(s => s.route)
+  const onSource = useNav(s => s.route === 'more' && s.sub === 'source')
   const entry = useCurrentEntry()
   if (status === 'loading' && feed.progress) {
-    const pct = Math.round((feed.progress.done / feed.progress.total) * 100)
+    const done = Math.round((feed.progress.done / feed.progress.total) * 100)
     return (
-      <div className="card mb-4 p-3">
-        <div className="flex justify-between text-xs"><span>Loading {entry?.short} history ({feed.progress.done}/{feed.progress.total}). Requests are paced to stay inside the free plan's limits.</span><span className="num text-mute">{pct}%</span></div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-panel2"><div className="h-full rounded-full bg-gradient-to-r from-accent to-up transition-all" style={{ width: `${pct}%` }} /></div>
+      <div className="card mb-3">
+        <div className="flex justify-between gap-3 text-sm"><span>Loading {entry?.short} history, {feed.progress.done} of {feed.progress.total}. Requests are paced to stay inside the free plan&rsquo;s limits.</span><span className="text-mute">{done}%</span></div>
+        <Progress value={done / 100} />
       </div>
     )
   }
   if (feed.mode === 'demo' || feed.mode === 'eod' || feed.mode === 'live' || (!feed.message && feed.mode !== 'none')) return null
   // A full-page empty state already explains a failed load; the banner would only repeat it.
   if (status === 'loading' || status === 'error') return null
-  const bad = feed.mode === 'stale' || feed.mode === 'none'
   return (
-    <div className={`mb-4 flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm ${bad ? 'border-down/40 bg-down/5 text-down' : 'border-warn/40 bg-warn/5 text-warn'}`}>
-      <span className="min-w-0 flex-1">{feed.message ?? 'No market data.'}</span>
-      {route !== 'settings' && <button className="btn btn-sm" onClick={() => go('settings')}>Settings</button>}
-      <button className="btn btn-sm" onClick={() => void loadMarket()}>Retry</button>
+    <div className="mb-3 flex flex-wrap items-center gap-x-4 rounded-[18px] bg-hint px-[18px] py-2 text-sm">
+      <span className="min-w-52 flex-1 py-1">{feed.message ?? 'No market data.'}</span>
+      {!onSource && <button className="btn-text" onClick={() => go('more', 'source')}>Price source</button>}
+      <button className="btn-text" onClick={() => void loadMarket()}>Try again</button>
     </div>
   )
 }
+
+export const Progress = ({ value }: { value: number }) => (
+  <div className="mt-2 h-2 overflow-hidden rounded-full bg-soft"><div className="h-full rounded-full bg-ink transition-[width]" style={{ width: `${Math.round(value * 100)}%` }} /></div>
+)
 
 export function Skeleton({ className = 'h-24' }: { className?: string }) {
   return <div className={`skeleton ${className}`} />
 }
 
-export function Empty({ icon = '◌', title, children }: { icon?: string; title: string; children?: ReactNode }) {
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="card flex flex-col items-center gap-2 px-6 py-12 text-center">
-      <div className="text-3xl text-mute">{icon}</div>
-      <div className="font-medium">{title}</div>
-      {children && <div className="max-w-md text-sm text-mute">{children}</div>}
+    <div className="card py-8 text-center">
+      <h2 className="card-title">{title}</h2>
+      {children && <div className="mx-auto mt-2 max-w-md text-mute">{children}</div>}
     </div>
   )
 }
 
 /** Shown instead of a page's content when no market data could be loaded. */
-export function NoData() {
+export function NoData({ why }: { why?: string }) {
   const error = useLive(s => s.marketError)
   const entry = useCurrentEntry()
   return (
-    <Empty icon="⚠" title="No market data">
-      {error ?? 'Nothing has been loaded yet.'}
-      <div className="mt-4 flex justify-center gap-2">
-        <button className="btn btn-primary" onClick={() => go('settings')}>Open Settings</button>
+    <Empty title="No prices to show">
+      {why ?? error ?? 'Nothing has been loaded yet.'}
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        <button className="btn btn-primary" onClick={() => go('more', 'source')}>Choose a price source</button>
         {!entry?.synthetic && <button className="btn" onClick={() => void setSource('demo')}>Use demo data</button>}
       </div>
     </Empty>
   )
 }
 
-const STATE_STYLE: Record<SignalState, string> = {
-  entry_eligible: 'border-up/40 bg-up/10 text-up',
-  setup_forming: 'border-accent/40 bg-accent/10 text-accent',
-  missed_entry: 'border-warn/40 bg-warn/10 text-warn',
-  watching: 'border-line bg-panel2 text-mute',
-  data_insufficient: 'border-line bg-panel2 text-mute',
-}
-export function StateBadge({ state }: { state: SignalState }) {
-  return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATE_STYLE[state]}`}>{STATE_LABEL[state]}</span>
+/** A change, always with its sign. The bigger the move the stronger the colour, up to 3%. */
+export function Change({ value }: { value: number }) {
+  const strength = value === 0 ? 0 : 10 + (Math.min(Math.abs(value), 3) / 3) * 28
+  const color = value === 0 ? 'var(--color-soft)' : `color-mix(in srgb, var(${value > 0 ? '--color-up' : '--color-down'}) ${strength.toFixed(0)}%, var(--color-panel))`
+  return <span className="inline-block rounded-[7px] px-[7px] py-px text-[13px] font-semibold" style={{ background: color }}>{pct(value)}</span>
 }
 
-export function ScoreRing({ score, size = 44 }: { score: number | null; size?: number }) {
-  const r = size / 2 - 4
-  const c = 2 * Math.PI * r
-  const v = score === null ? 0 : Math.max(0, Math.min(100, score))
-  const color = v >= 70 ? 'var(--color-up)' : v >= 45 ? 'var(--color-accent)' : 'var(--color-mute)'
-  return (
-    <div className="relative shrink-0" style={{ width: size, height: size }} title="Setup score (technical, explainable). Not a probability of profit.">
-      <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-line)" strokeWidth="4" />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} />
-      </svg>
-      <div className="num absolute inset-0 grid place-items-center text-[11px] font-semibold">{score === null ? '—' : Math.round(v)}</div>
-    </div>
-  )
-}
+export const Score = ({ value }: { value: number | null }) => (
+  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-soft text-[15px] font-bold" title="Setup score, out of 100. Not a probability of profit." aria-label={value === null ? 'No score' : `Score ${Math.round(value)} of 100`}>{value === null ? '–' : Math.round(value)}</span>
+)
 
-export function Sparkline({ values, width = 84, height = 28 }: { values: number[]; width?: number; height?: number }) {
-  if (values.length < 2) return null
+function path(values: number[], w: number, h: number, pad: number) {
   const min = Math.min(...values)
-  const max = Math.max(...values)
-  const span = max - min || 1
-  const pts = values.map((v, i) => `${((i / (values.length - 1)) * width).toFixed(1)},${(height - 2 - ((v - min) / span) * (height - 4)).toFixed(1)}`)
-  const up = values[values.length - 1] >= values[0]
-  const color = up ? 'var(--color-up)' : 'var(--color-down)'
+  const span = Math.max(...values) - min || 1
+  return values.map((v, i) => `${i ? 'L' : 'M'}${((i / (values.length - 1)) * w).toFixed(1)} ${(h - pad - ((v - min) / span) * (h - 2 * pad)).toFixed(1)}`).join('')
+}
+const trend = (v: number[]) => (v[v.length - 1] >= v[0] ? 'text-up' : 'text-down')
+
+export function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return null
+  return <svg viewBox="0 0 56 28" className={`h-7 w-14 shrink-0 max-[359px]:hidden ${trend(values)}`} aria-hidden><path d={path(values, 56, 28, 2)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+}
+/** The same, as wide as its space and filled. */
+export function AreaLine({ values }: { values: number[] }) {
+  if (values.length < 2) return null
+  const d = path(values, 390, 120, 5)
   return (
-    <svg width={width} height={height} className="shrink-0" aria-hidden>
-      <defs>
-        <linearGradient id={`sg-${up}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={color} stopOpacity="0.25" />
-          <stop offset="1" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <polygon points={`0,${height} ${pts.join(' ')} ${width},${height}`} fill={`url(#sg-${up})`} />
-      <polyline points={pts.join(' ')} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+    <svg viewBox="0 0 390 120" preserveAspectRatio="none" className={`block h-28 w-full ${trend(values)}`} aria-hidden>
+      <path d={`${d}V120H0Z`} fill="currentColor" opacity=".12" /><path d={d} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   )
 }
@@ -165,67 +158,41 @@ export function Sparkline({ values, width = 84, height = 28 }: { values: number[
 export function StarButton({ instrumentId, source }: { instrumentId: string; source: string }) {
   const on = useWatchlist(s => s.shortlist.some(x => x.instrumentId === instrumentId))
   return (
-    <button
-      className={`grid h-8 w-8 place-items-center rounded-lg text-lg transition hover:bg-panel2 ${on ? 'text-warn' : 'text-mute'}`}
-      aria-label={on ? 'Remove from shortlist' : 'Add to shortlist'}
-      onClick={e => { e.stopPropagation(); void (on ? unstar(instrumentId) : star(instrumentId, source)) }}
-    >
-      {on ? '★' : '☆'}
+    <button className="icon-btn" aria-label={on ? 'Remove from your stocks' : 'Add to your stocks'} aria-pressed={on} onClick={() => void (on ? unstar(instrumentId) : star(instrumentId, source))}>
+      <Icon name="star" fill={on ? 'currentColor' : 'none'} />
     </button>
   )
 }
 
-export const Disclaimer = () => (
-  <p className="text-[11px] leading-relaxed text-mute">
-    Informational only, not investment advice. Signals are rule-based and unvalidated; trading involves risk of loss. Stop-losses do not guarantee execution at the stop price.
-  </p>
-)
-
-/** Which exchange a stock or index is from. The same company can trade at different prices on NSE and BSE. */
-export const exchangeOf = (id: string): 'NSE' | 'BSE' => (id.startsWith('BSE:') ? 'BSE' : 'NSE')
-export function ExchangeTag({ id, className = '' }: { id: string; className?: string }) {
-  const ex = exchangeOf(id)
-  return <span className={`chip !py-0 text-[10px] ${ex === 'BSE' ? 'text-warn' : 'text-accent'} ${className}`} title={ex === 'BSE' ? 'Bombay Stock Exchange' : 'National Stock Exchange'}>{ex}</span>
-}
-
-/** LIVE, or the date of the close shown; amber when the stocks on screen are from a later session. */
-export function IndexDate({ level }: { level: IndexLevel }) {
-  const behind = isBehind(level, useMarket(s => s.publishedDate))
+/** One of a few choices, side by side. */
+export function Segmented<K extends string>({ options, value, onPick, label, disabled }: { options: { key: K; label: string; hint?: string }[]; value: K; onPick: (k: K) => void; label: string; disabled?: boolean }) {
   return (
-    <span className={level.live ? 'text-up' : behind ? 'text-warn' : ''} title={behind ? 'Older than the stock prices. The index source has not published the latest close yet.' : undefined}>
-      {level.live ? 'LIVE' : dayMonth(level.at)}
-    </span>
-  )
-}
-
-export function IndexStrip() {
-  const levels = useLive(s => s.indexLevels)
-  const entry = useCurrentEntry()
-  const status = useLive(s => s.marketStatus)
-  // Demo data must never sit beside real index levels.
-  if (entry?.synthetic || status !== 'ready') return null
-  if (levels.length === 0) {
-    return <p className="mb-4 text-xs text-mute">Index levels are not available yet. They appear once the shared market data or your broker provides them.</p>
-  }
-  return (
-    <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))] md:overflow-visible md:px-0" aria-label="Market indices">
-      {levels.map(l => {
-        const chg = l.prevClose ? (l.ltp / l.prevClose - 1) * 100 : null
-        const gauge = isGauge(l.id)
-        return (
-          <button key={l.id} onClick={() => openIndex(l.id)} className="card min-w-[8.25rem] shrink-0 cursor-pointer px-3 py-2.5 text-left transition hover:!border-accent/50 md:min-w-0" title={`${l.name} (${exchangeOf(l.id)}) · ${l.live ? 'live tick' : 'last daily close'}. Open chart`}>
-            <div className="flex items-center justify-between gap-2 text-[11px] text-mute">
-              <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{l.name}</span></span>
-              <span className={`flex shrink-0 items-center gap-1 ${l.live ? 'text-up' : ''}`}><span className={`h-1.5 w-1.5 rounded-full ${l.live ? 'animate-pulse bg-up' : 'bg-mute'}`} /><IndexDate level={l} /></span>
-            </div>
-            <div className="num mt-0.5 text-base font-semibold">{price(l.ltp)}</div>
-            <div className="flex items-center justify-between">
-              <span className={`num text-xs font-medium ${chg === null || gauge ? 'text-mute' : tone(chg)}`}>{chg === null ? '—' : pct(chg)}</span>
-              <ExchangeTag id={l.id} />
-            </div>
-          </button>
-        )
-      })}
+    <div role="group" aria-label={label} className="flex flex-wrap gap-0.5 rounded-2xl bg-soft p-[3px]">
+      {options.map(o => (
+        <button key={o.key} aria-pressed={o.key === value} disabled={disabled} onClick={() => { if (o.key !== value) onPick(o.key) }} className={`min-h-11 flex-1 rounded-[13px] px-2 text-sm font-semibold whitespace-nowrap transition-colors ${o.key === value ? 'bg-panel text-ink' : 'text-mute'}`}>
+          {o.label}{o.hint && <span className="block text-xs font-normal text-mute">{o.hint}</span>}
+        </button>
+      ))}
     </div>
   )
 }
+
+export const Pass = ({ ok }: { ok: boolean | null }) => (
+  <span className={ok === null ? 'text-warn' : ok ? 'text-up' : 'text-down'}>{ok === null ? <span className="grid size-5 place-items-center font-bold">?</span> : <Icon name={ok ? 'pass' : 'fail'} className="size-5" />}<span className="sr-only">{ok === null ? 'Not known' : ok ? 'Yes' : 'No'}</span></span>
+)
+
+/** Numbers with their names, two to a row. */
+export const Facts = ({ items }: { items: (readonly [name: string, value: string, tone?: string] | null | false)[] }) => (
+  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+    {items.map(i => i && <div key={i[0]}><dt className="label">{i[0]}</dt><dd className={`font-semibold ${i[2] ?? ''}`}>{i[1]}</dd></div>)}
+  </dl>
+)
+
+export const Disclaimer = () => (
+  <p className="px-1.5 pt-4 text-xs leading-relaxed text-mute">
+    Suggestions from fixed rules that have not been tested on past data, not investment advice. A stop does not guarantee the price you get out at. Charts by TradingView.
+  </p>
+)
+
+/** The same company can trade at different prices on NSE and BSE. */
+export const exchangeOf = (id: string): 'NSE' | 'BSE' => (id.startsWith('BSE:') ? 'BSE' : 'NSE')

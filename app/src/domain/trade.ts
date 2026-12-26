@@ -53,6 +53,8 @@ export interface Strategy {
   id: string
   version: number
   name: string
+  /** One word for a sentence: "Pullback entry is open". */
+  kind: string
   description: string
   timeframe: Timeframe
   /** Typical holding period, e.g. "5–15 trading days". */
@@ -101,11 +103,12 @@ function insufficient(st: Strategy, set: CandleSet, params: StrategyParams, need
 }
 
 const pct = (a: number, b: number) => ((a / b - 1) * 100).toFixed(1)
+const rs = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 /* ── Swing breakout ─────────────────────────────────────────────── */
 
 export const swingBreakout: Strategy = {
-  id: 'swing-breakout', version: 1, name: 'Swing breakout', timeframe: '1D', holding: '5–20 trading days', validBars: 3, minBars: 210,
+  id: 'swing-breakout', version: 1, name: 'Swing breakout', kind: 'Breakout', timeframe: '1D', holding: '5–20 trading days', validBars: 3, minBars: 210,
   description: 'Close above the prior 20-day high with volume confirmation inside an uptrend. Stop sits one ATR below the broken level.',
   evaluate(set, params = DEFAULT_PARAMS, ctx = makeContext(set, null)) {
     if (set.candles.length < this.minBars) return insufficient(this, set, params, this.minBars)
@@ -125,19 +128,19 @@ export const swingBreakout: Strategy = {
     const notExtended = close <= zone[1]
     const near = !broke && close >= level * 0.97
     const checks: Check[] = [
-      { label: 'Uptrend', pass: trend, detail: `Close ${close.toFixed(2)} vs SMA50 ${s50.toFixed(2)} vs SMA200 ${s200.toFixed(2)}`, weight: 2 },
-      { label: 'Closes above 20-day high', pass: broke, detail: `Resistance ${level.toFixed(2)}; close is ${pct(close, level)}% from it`, weight: 3 },
-      { label: 'Volume ≥ 1.5× average', pass: volOk, detail: `Relative volume ${rv.toFixed(2)}×`, weight: 2 },
-      { label: 'Not extended (≤ 1 ATR above level)', pass: !broke || notExtended, detail: `Entry zone tops out at ${zone[1].toFixed(2)}`, weight: 1 },
+      { label: 'Uptrend', pass: trend, detail: `Price ${rs(close)}, 50-day average ${rs(s50)}, 200-day average ${rs(s200)}`, weight: 2 },
+      { label: 'Closed above its 20-day high', pass: broke, detail: `The high is ${rs(level)}; the close is ${pct(close, level)}% from it`, weight: 3 },
+      { label: 'Volume at least 1.5 times the average', pass: volOk, detail: `${rv.toFixed(2)} times the average`, weight: 2 },
+      { label: 'Has not run too far above that high', pass: !broke || notExtended, detail: `Up to ${rs(zone[1])} is still close enough, one usual day’s range (ATR)`, weight: 1 },
     ]
 
     let state: SignalState = 'watching'
-    let summary = 'No breakout setup: trend or proximity to resistance is not met.'
+    let summary = 'No breakout setup: it is not in an uptrend, or not near its 20-day high.'
     let entry = level
-    if (trend && broke && volOk && notExtended) { state = 'entry_eligible'; entry = close; summary = `Closed above ${level.toFixed(2)} on ${rv.toFixed(1)}× volume. Entry zone ${zone[0].toFixed(2)}–${zone[1].toFixed(2)}.` }
-    else if (trend && broke && !notExtended) { state = 'missed_entry'; entry = close; summary = `Broke out but price is more than 1 ATR above the level. Chasing here widens risk.` }
-    else if (trend && broke && !volOk) { state = 'setup_forming'; entry = close; summary = 'Price cleared resistance but volume did not confirm. Wait for confirmation.' }
-    else if (trend && near) { state = 'setup_forming'; summary = `Within 3% of resistance ${level.toFixed(2)}. Trigger is a close above it with volume.` }
+    if (trend && broke && volOk && notExtended) { state = 'entry_eligible'; entry = close; summary = `Closed above ${rs(level)} on ${rv.toFixed(1)} times the usual volume. Buy between ${rs(zone[0])} and ${rs(zone[1])}.` }
+    else if (trend && broke && !notExtended) { state = 'missed_entry'; entry = close; summary = 'Broke out, but the price has already run more than one usual day’s range above the high. Buying here widens the risk.' }
+    else if (trend && broke && !volOk) { state = 'setup_forming'; entry = close; summary = 'Closed above its 20-day high, but on ordinary volume. Wait for volume to confirm it.' }
+    else if (trend && near) { state = 'setup_forming'; summary = `Within 3% of its 20-day high, ${rs(level)}. The trigger is a close above it on strong volume.` }
     return finish(this, set, params, checks, state, entry, zone, stop, level, summary)
   },
 }
@@ -145,7 +148,7 @@ export const swingBreakout: Strategy = {
 /* ── Trend pullback ─────────────────────────────────────────────── */
 
 export const trendPullback: Strategy = {
-  id: 'trend-pullback', version: 1, name: 'Trend pullback', timeframe: '1D', holding: '3–10 trading days', validBars: 2, minBars: 210,
+  id: 'trend-pullback', version: 1, name: 'Trend pullback', kind: 'Pullback', timeframe: '1D', holding: '3–10 trading days', validBars: 2, minBars: 210,
   description: 'Uptrend with a pullback to the 20 EMA and a bullish confirmation bar. Stop sits below the recent 5-day low.',
   evaluate(set, params = DEFAULT_PARAMS, ctx = makeContext(set, null)) {
     if (set.candles.length < this.minBars) return insufficient(this, set, params, this.minBars)
@@ -171,16 +174,16 @@ export const trendPullback: Strategy = {
     const rsiOk = rsi >= 40 && rsi > rsiPrev
     const stop = Math.min(...c.slice(n - 4).map(x => x.l)) - 0.25 * atr
     const checks: Check[] = [
-      { label: 'Uptrend (SMA50 > SMA200, close > SMA50)', pass: trend, detail: `SMA50 ${s50.toFixed(2)} · SMA200 ${s200.toFixed(2)}`, weight: 3 },
-      { label: 'Prior push above EMA20', pass: ran, detail: ran ? 'Closed ≥ 4% above EMA20 in the last 10 bars' : 'No recent extension above EMA20', weight: 1 },
-      { label: 'Pulled back to EMA20 (±2.5%)', pass: near, detail: `Close is ${dist.toFixed(1)}% from EMA20 (${ema20.toFixed(2)})`, weight: 2 },
-      { label: 'Bullish confirmation bar', pass: bullish, detail: bullish ? 'Close above open and prior close' : 'Last bar is not a bullish close', weight: 2 },
-      { label: 'RSI ≥ 40 and rising', pass: rsiOk, detail: `RSI ${rsi.toFixed(0)} (prev ${rsiPrev.toFixed(0)})`, weight: 1 },
+      { label: 'Uptrend', pass: trend, detail: `Price ${rs(close)}, 50-day average ${rs(s50)}, 200-day average ${rs(s200)}`, weight: 3 },
+      { label: 'Rose well above its 20-day average first', pass: ran, detail: ran ? 'Closed at least 4% above it in the last 10 days' : 'Never 4% above it in the last 10 days', weight: 1 },
+      { label: 'Came back to within 2.5% of that average', pass: near, detail: `The average (EMA) is ${rs(ema20)}; the close is ${dist.toFixed(1)}% from it`, weight: 2 },
+      { label: 'Turned up on the last day', pass: bullish, detail: bullish ? 'Closed above its open and the day before' : 'Did not close above both its open and the day before', weight: 2 },
+      { label: 'Momentum (RSI) at least 40 and rising', pass: rsiOk, detail: `${rsi.toFixed(0)}, was ${rsiPrev.toFixed(0)} the day before`, weight: 1 },
     ]
     let state: SignalState = 'watching'
     let summary = 'Not a pullback in an uptrend right now.'
-    if (trend && near && bullish && rsiOk) { state = 'entry_eligible'; summary = `Bounced from EMA20 (${ema20.toFixed(2)}) with RSI turning up.` }
-    else if (trend && near) { state = 'setup_forming'; summary = 'Resting near EMA20. Waiting for a bullish close with RSI turning up.' }
+    if (trend && near && bullish && rsiOk) { state = 'entry_eligible'; summary = `Bounced from its 20-day average, ${rs(ema20)}, with momentum turning up.` }
+    else if (trend && near) { state = 'setup_forming'; summary = 'Resting near its 20-day average. Waiting for a day that closes up with momentum rising.' }
     const entry = close
     const zone: [number, number] = [Math.min(close, ema20), Math.max(close, ema20 * 1.01)]
     return finish(this, set, params, checks, state, entry, zone, stop, ema20, summary)

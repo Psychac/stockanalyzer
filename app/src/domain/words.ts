@@ -1,0 +1,101 @@
+import type { Candle } from './types'
+import type { Sizing, TradePlan } from './trade'
+
+/** What the numbers say, in plain words. Every sentence is built from fixed rules, so the same data always reads the same. */
+
+const inr = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 })
+/** Prices in a sentence: no needless decimals, and whole rupees from ₹1,000 up. The exact ones are listed under the plan. */
+export const say = (n: number) => `₹${inr.format(n >= 1000 ? Math.round(n) : Math.round(n * 10) / 10)}`
+
+/** Smaller moves than this are called flat. */
+const FLAT = 0.05
+
+/** A company name without the "Ltd." every one of them ends in. */
+export const company = (name: string) => name.replace(/[\s,]+(limited|ltd)\.?\s*$/i, '') || name
+
+export interface MarketFacts {
+  name: string
+  /** Null when the previous close is not known. */
+  changePct: number | null
+  live: boolean
+  /** The day it is about, when that is not the latest session, e.g. "18 Dec". */
+  on?: string | null
+  /** How many stocks rose and fell. Leave out when it is from another session than the index. */
+  breadth?: { adv: number; dec: number } | null
+}
+export function marketWords({ name, changePct: x, live, on, breadth }: MarketFacts): string | null {
+  const size = x === null ? '' : `${Math.abs(x).toFixed(2)}%${on ? ` on ${on}` : ''}`
+  const index = x === null ? null : Math.abs(x) < FLAT ? `${name} ${live ? 'is' : 'was'} flat${on ? ` on ${on}` : ''}` : x > 0 ? `${name} ${live ? 'is up' : 'rose'} ${size}` : `${name} ${live ? 'is down' : 'fell'} ${size}`
+  if (!breadth) return index && `${index}.`
+  const lead = breadth.adv - breadth.dec
+  const most = lead === 0 ? 'as many stocks rose as fell' : lead > 0 ? 'more stocks rose than fell' : 'more stocks fell than rose'
+  if (!index) return `${most[0].toUpperCase()}${most.slice(1)}.`
+  const against = x !== null && Math.abs(x) >= FLAT && lead !== 0 && x > 0 !== lead > 0
+  return `${index}, ${against ? 'but' : 'and'} ${most}.`
+}
+
+/** "6 in 10 stocks rose" */
+export function breadthWords(adv: number, total: number): string {
+  const tenths = Math.round((adv / total) * 10)
+  if (tenths === 0) return adv === 0 ? 'No stocks rose' : 'Hardly any stocks rose'
+  return tenths === 10 ? (adv === total ? 'Every stock rose' : 'Nearly all stocks rose') : `${tenths} in 10 stocks rose`
+}
+
+const RANK: Record<TradePlan['state'], number> = { entry_eligible: 4, setup_forming: 3, missed_entry: 2, watching: 1, data_insufficient: 0 }
+/** The plan worth showing first: an open entry, then one that is forming, then the best score. */
+export const bestPlan = <P extends Pick<TradePlan, 'state' | 'score'>>(plans: P[]): P | undefined =>
+  [...plans].sort((a, b) => RANK[b.state] - RANK[a.state] || b.score - a.score)[0]
+
+/** An entry that is open now. A signal whose days have run out (old data) is not. */
+export const entryOpen = (p: Pick<TradePlan, 'state' | 'validUntil'>, now: number) => p.state === 'entry_eligible' && now < p.validUntil + 86_400_000
+
+/** One line about a watched stock. `kind` is the strategy's short name, e.g. Breakout. */
+export function stockNote(plan: TradePlan | undefined, kind: string, candles: Candle[], now: number): string {
+  if (!plan || plan.state === 'data_insufficient') return 'Not enough history yet'
+  if (plan.state === 'entry_eligible') return entryOpen(plan, now) ? `${kind} entry is open` : `${kind} entry has expired`
+  const last = candles[candles.length - 1].c
+  if (plan.state === 'setup_forming') return plan.entry > last ? `${kind} forming, needs a close above ${say(plan.entry)}` : `${kind} forming, not confirmed yet`
+  if (plan.state === 'missed_entry') return `${kind} has run too far to enter`
+  if (candles.length >= 50) {
+    const avg = candles.slice(-50).reduce((a, c) => a + c.c, 0) / 50
+    if (last < avg) return 'Below its 50-day average'
+  }
+  return 'No setup'
+}
+
+/** The headline of a stock page: what the strategy sees, and how many of its checks pass. */
+export function planHeadline(plan: TradePlan, kind: string, candles: Candle[], now: number): string {
+  if (plan.state === 'data_insufficient') return 'Not enough history to check this stock.'
+  const pass = plan.checks.filter(c => c.pass).length
+  const note = plan.state === 'watching' ? `No ${kind.toLowerCase()} setup right now` : stockNote(plan, kind, candles, now)
+  return `${note}. ${pass} of ${plan.checks.length} checks pass.`
+}
+
+export interface PlanWords {
+  title: string
+  /** What must happen before the plan counts, if anything. */
+  first: string | null
+  buy: string
+  stop: string
+  targets: string[]
+  /** Cost and possible loss; null when not even one share fits. */
+  cost: string | null
+}
+/** The plan as sentences. Null when there is no setup to plan for, or its entry has expired. */
+export function planWords(plan: TradePlan, sizing: Sizing | null, riskPct: number, last: number, now: number): PlanWords | null {
+  const open = entryOpen(plan, now)
+  if ((!open && plan.state !== 'setup_forming') || plan.riskPerShare <= 0 || !sizing) return null
+  const n = sizing.shares
+  const waits = plan.state === 'setup_forming'
+  return {
+    title: waits ? 'If it triggers' : 'If you take it',
+    first: !waits ? null : plan.entry > last ? `Wait for a close above ${say(plan.entry)}.` : 'Wait until it is confirmed.',
+    buy: n > 0 ? `Buy ${n.toLocaleString('en-IN')} share${n === 1 ? '' : 's'} near ${say(plan.entry)}.` : `Buy near ${say(plan.entry)}.`,
+    stop: say(plan.stop),
+    targets: plan.targets.map(t => say(t.price)),
+    cost: n > 0
+      ? `Costs about ${rupees(sizing.capitalNeeded)}. You would lose about ${rupees(sizing.plannedRisk)} if stopped${sizing.limitedBy === 'risk' ? `, ${riskPct}% of your capital` : ''}.`
+      : null,
+  }
+}
+const rupees = (n: number) => `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(n)}`

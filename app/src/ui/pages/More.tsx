@@ -1,0 +1,259 @@
+import { lazy, useRef, useState, type ReactNode } from 'react'
+import type { Sizing } from '../../config/schema'
+import { db, exportData } from '../../db/db'
+import { useAuth } from '../../market/auth'
+import { PROVIDERS } from '../../providers/registry'
+import { importBackup, removeMarketData, setSource } from '../../stores/app'
+import { setSettings, useConfig, useSettings } from '../../stores/config'
+import { useConnection } from '../../stores/connection'
+import { useLive } from '../../stores/live'
+import { loadMarketData, useMarket } from '../../stores/market'
+import { back, go } from '../../stores/nav'
+import { useProblems } from '../../stores/problems'
+import { syncNow, useSync } from '../../stores/sync'
+import { setTheme, useTheme, type Theme } from '../../stores/theme'
+import { Disclaimer, Icon, PageTitle, Segmented, Skeleton, type IconName } from '../components/bits'
+import { JobsCard } from '../components/JobsCard'
+import { LazyPanel } from '../components/LazyPanel'
+import { SignIn, SignOutButton } from '../components/SignIn'
+import { dateMs, dateTime, dayLong, rupees } from '../format'
+import { useWide } from '../hooks'
+
+const ConfigPanel = lazy(() => import('../components/ConfigPanel'))
+const SOURCES = [{ id: 'market', label: 'End of day' }, ...PROVIDERS.list.map(p => ({ id: p.id, label: p.label }))]
+const THEMES: { key: Theme; label: string; says: string }[] = [
+  { key: 'system', label: 'Automatic', says: 'Follows your phone' }, { key: 'light', label: 'Light', says: 'Always light' }, { key: 'dark', label: 'Dark', says: 'Always dark' },
+]
+
+interface Section { id: IconName; title: string; Status: () => ReactNode; Body: () => ReactNode }
+const GROUPS: { title: string; sections: Section[] }[] = [
+  { title: 'Your data', sections: [
+    { id: 'devices', title: 'Your devices', Status: () => SYNC_SHORT[useSync(s => s.status)], Body: Devices },
+    { id: 'data', title: 'Data and jobs', Status: DataStatus, Body: () => <><MarketWide /><JobsCard /></> },
+    { id: 'source', title: 'Price source', Status: () => { const id = useConnection(s => s.source); return SOURCES.find(s => s.id === id)?.label ?? id }, Body: PriceSource },
+  ] },
+  { title: 'Your rules', sections: [
+    { id: 'sizing', title: 'Risk and sizing', Status: () => { const s = useSettings(); return `${rupees(s.capital)}, ${s.riskPct}% risk per trade` }, Body: () => { const s = useSettings(); return <SizingCard key={JSON.stringify(s)} saved={s} /> } },
+    { id: 'config', title: 'Config', Status: () => { const v = useConfig(s => s.version); return v ? `Version ${v}` : 'Built-in values' }, Body: ConfigSection },
+  ] },
+  { title: 'This app', sections: [
+    { id: 'appearance', title: 'Appearance', Status: () => { const t = useTheme(s => s.theme); return THEMES.find(x => x.key === t)!.says }, Body: Appearance },
+    { id: 'backup', title: 'Backup and restore', Status: () => 'Export or import a file', Body: Backup },
+  ] },
+]
+const ALL = GROUPS.flatMap(g => g.sections)
+
+/** The list, and one section at a time: over the list on a phone, beside it on a desktop. */
+export function MorePage({ sub }: { sub: string | null }) {
+  const wide = useWide()
+  const section = ALL.find(s => s.id === sub) ?? (wide ? ALL[0] : undefined)
+  if (!wide && section) {
+    return (
+      <>
+        <button className="-ml-2.5 flex min-h-11 items-center gap-1 pr-3 text-sm text-mute" onClick={() => back('more')}><Icon name="back" />More</button>
+        <PageTitle title={section.title} />
+        <section.Body />
+      </>
+    )
+  }
+  const list = GROUPS.map(g => (
+    <section key={g.title} className="card mt-3 !py-3.5">
+      <h2 className="text-sm font-semibold text-mute">{g.title}</h2>
+      {g.sections.map(s => (
+        <button key={s.id} className="row gap-3.5" aria-current={wide && s === section ? 'page' : undefined} onClick={() => go('more', s.id)}>
+          <span className={`grid size-10 shrink-0 place-items-center rounded-[14px] ${wide && s === section ? 'bg-ink text-on-ink' : 'bg-soft'}`}><Icon name={s.id} className="size-5" /></span>
+          <span className="min-w-0 flex-1"><span className="block text-base font-semibold">{s.title}</span><span className="block truncate text-sm text-mute"><s.Status /></span></span>
+          <Icon name="next" className="size-5 text-mute" />
+        </button>
+      ))}
+    </section>
+  ))
+  if (!section) return <><PageTitle title="More" />{list}<Disclaimer /></>
+  return (
+    <div className="grid grid-cols-[340px_1fr] items-start gap-4">
+      <div><PageTitle title="More" />{list}<Disclaimer /></div>
+      <div className="min-w-0" key={section.id}><PageTitle title={section.title} /><section.Body /></div>
+    </div>
+  )
+}
+
+const SYNC_SHORT = { off: 'Not started yet', syncing: 'Syncing…', ok: 'Up to date', signedOut: 'Not signed in', unavailable: 'Not set up', offline: 'Offline', failed: 'The last sync failed' }
+
+/** Whether this device shares its watchlist, scanners and config with your others. */
+function Devices() {
+  const auth = useAuth()
+  const { status, message, at, pending } = useSync()
+  const text = {
+    off: 'Not started yet.', syncing: 'Syncing…', ok: `Up to date${at ? `, ${dateTime(at)}` : ''}.`, signedOut: 'Not signed in, so changes stay on this device.',
+    unavailable: `Not set up, so changes stay on this device. ${message ?? ''}`, offline: 'Offline. Changes are kept here and sent later.', failed: `The last sync failed: ${message ?? ''}`,
+  }[status]
+  return (
+    <section className="card mt-3 space-y-3">
+      <p className={`font-semibold ${status === 'failed' ? 'text-down' : ''}`} role="status">{text}{pending > 0 && ` ${pending} change${pending === 1 ? '' : 's'} waiting to be sent.`}</p>
+      <p className="note">Your stocks, scanners and config are the same wherever you sign in. Broker logins and downloaded prices stay on each device.</p>
+      {!auth.signedIn && status !== 'ok' && <SignIn why="Sign in to share them." />}
+      <div className="flex flex-wrap gap-2">
+        {(status === 'ok' || status === 'offline' || status === 'failed') && <button className="btn btn-primary" onClick={() => void syncNow()}>Sync now</button>}
+        {auth.signedIn && <SignOutButton />}
+      </div>
+    </section>
+  )
+}
+
+function DataStatus() {
+  const date = useMarket(s => s.publishedDate)
+  const problems = useProblems(s => Object.keys(s.problems).length)
+  if (problems) return <span className="text-warn">Some data could not be loaded</span>
+  return date ? `Prices up to ${dayLong(dateMs(date))}` : 'No shared prices yet'
+}
+
+/** The market-wide end-of-day data downloaded from this project's own backend. */
+function MarketWide() {
+  const meta = useMarket(s => s.marketMeta)
+  const market = useMarket(s => s.market)
+  const problems = Object.entries(useProblems(s => s.problems))
+  const busy = market.status === 'loading'
+  return (
+    <section className="card mt-3 space-y-3">
+      <div><h2 className="card-title">Prices on this device</h2><p className="note mt-1">The last closes of the more traded NSE and BSE stocks, updated once a day. Scanners and stock pages use them.</p></div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {(['NSE', 'BSE'] as const).map(ex => {
+          const m = meta[ex]
+          return (
+            <div key={ex} className="inset">
+              <h3 className="font-semibold">{ex}{m && `, ${m.stocks.toLocaleString('en-IN')} stocks`}</h3>
+              <p className="note mt-0.5">{m ? `Up to ${dayLong(dateMs(m.date))}. Saved ${dateTime(m.at)}.` : 'Not on this device. About 6 MB the first time, then small daily updates.'}</p>
+              <button className="btn-text" disabled={busy} onClick={() => void loadMarketData([ex])}>{busy ? 'Working…' : m ? 'Check for new prices' : `Download ${ex}`}</button>
+            </div>
+          )
+        })}
+      </div>
+      {market.message && <p className={`text-sm ${market.status === 'error' ? 'text-down' : 'text-warn'}`}>{market.message}</p>}
+      {problems.length > 0 && (
+        <div className="rounded-xl bg-hint p-3 text-sm">
+          <p className="font-semibold">Some data could not be loaded</p>
+          <ul className="mt-1 space-y-1">{problems.map(([what, why]) => <li key={what}>{what}: {why}</li>)}</ul>
+        </div>
+      )}
+      {(meta.NSE || meta.BSE) && <button className="btn text-down" disabled={busy} onClick={() => { if (confirm('Remove the downloaded prices from this device? You can download them again.')) void removeMarketData() }}>Remove from this device</button>}
+    </section>
+  )
+}
+
+/** Each provider's own login form, loaded the first time it is shown. */
+const PANELS = PROVIDERS.list.flatMap(p => (p.panel ? [{ id: p.id, Panel: lazy(p.panel) }] : []))
+
+function PriceSource() {
+  const source = useConnection(s => s.source)
+  const loading = useLive(s => s.marketStatus === 'loading')
+  const about = PROVIDERS.get(source)?.about ?? (source === 'market' ? { title: 'End-of-day prices, no broker needed.', text: 'They come from the daily NSE and BSE files and update once a day after the close.' } : null)
+  return (
+    <section className="card mt-3 space-y-4">
+      <p className="note">Where prices for your stocks come from. A broker adds live NSE prices for the stocks you follow. Remembered on this device.</p>
+      <Segmented label="Price source" disabled={loading} value={source} onPick={id => void setSource(id)} options={SOURCES.map(s => ({ key: s.id, label: s.label }))} />
+      {about && <p className="text-sm"><span className="font-semibold">{about.title}</span> {about.text}</p>}
+      <LazyPanel loading={<Skeleton className="h-96" />}>{PANELS.map(({ id, Panel }) => id === source && <Panel key={id} />)}</LazyPanel>
+    </section>
+  )
+}
+
+const NumField = ({ label, value, onChange, suffix, step = 1 }: { label: string; value: number; onChange: (n: number) => void; suffix: string; step?: number }) => (
+  <label className="block">
+    <span className="label">{label}</span>
+    <span className="relative mt-1 block">
+      <input className="field pr-9" type="number" inputMode="decimal" step={step} min={0} value={value} onChange={e => onChange(Number(e.target.value))} />
+      <span className="absolute top-1/2 right-3 -translate-y-1/2 text-sm text-mute">{suffix}</span>
+    </span>
+  </label>
+)
+
+/** Edited as a draft: each save is a config version, so not on every keystroke. */
+function SizingCard({ saved }: { saved: Sizing }) {
+  const [draft, setDraft] = useState(saved)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const patch = (p: Partial<Sizing>) => setDraft({ ...draft, ...p })
+  const changed = JSON.stringify(draft) !== JSON.stringify(saved)
+  async function save() {
+    setBusy(true)
+    setError(await setSettings(draft))
+    setBusy(false)
+  }
+  return (
+    <section className="card mt-3 space-y-4">
+      <p className="note">Every trade plan buys only as many shares as keep the loss at your stop within this risk.</p>
+      <div className="grid grid-cols-2 gap-3">
+        <NumField label="Capital for trading" value={draft.capital} onChange={n => patch({ capital: n })} suffix="₹" step={10000} />
+        <NumField label="Risk per trade" value={draft.riskPct} onChange={n => patch({ riskPct: n })} suffix="%" step={0.25} />
+        <NumField label="Most in one stock" value={draft.maxPositionPct} onChange={n => patch({ maxPositionPct: n })} suffix="%" step={5} />
+        <NumField label="Charges, buy and sell" value={draft.roundTripCostPct} onChange={n => patch({ roundTripCostPct: n })} suffix="%" step={0.05} />
+        <NumField label="First target, times risk" value={draft.rr1} onChange={n => patch({ rr1: n })} suffix="×" step={0.5} />
+        <NumField label="Second target, times risk" value={draft.rr2} onChange={n => patch({ rr2: n })} suffix="×" step={0.5} />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn btn-primary" disabled={!changed || busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
+        {changed && !busy && <button className="btn" onClick={() => { setDraft(saved); setError(null) }}>Undo</button>}
+        {error && <p className="text-sm text-down">Not saved: {error}</p>}
+      </div>
+      <p className="note">Charges are an estimate of brokerage, taxes, exchange fees and slippage. Check your broker&rsquo;s contract note.</p>
+    </section>
+  )
+}
+
+function ConfigSection() {
+  const shared = useConfig(s => s.shared)
+  if (!shared) return <section className="card mt-3"><p className="text-mute">The app is using its built-in values. Once you sign in under Your devices, you can see and change every value here.</p></section>
+  return <LazyPanel loading={<Skeleton className="mt-3 h-96" />}><ConfigPanel /></LazyPanel>
+}
+
+function Appearance() {
+  const theme = useTheme(s => s.theme)
+  return (
+    <section className="card mt-3 space-y-3">
+      <Segmented label="Appearance" value={theme} onPick={setTheme} options={THEMES} />
+      <p className="note">{THEMES.find(t => t.key === theme)!.says}. Remembered on this device.</p>
+    </section>
+  )
+}
+
+function Backup() {
+  const settings = useSettings()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  async function doExport() {
+    const blob = new Blob([JSON.stringify(await exportData(settings), null, 2)], { type: 'application/json' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `advofin-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.click()
+    URL.revokeObjectURL(a.href)
+    setMsg({ ok: true, text: 'Saved to a file. It has no passwords or logins in it.' })
+  }
+  async function doImport(file: File) {
+    try {
+      const r = await importBackup(JSON.parse(await file.text()))
+      setMsg({ ok: true, text: `Imported ${r.scanners} scanner${r.scanners === 1 ? '' : 's'} and ${r.shortlist} stock${r.shortlist === 1 ? '' : 's'}.` })
+    } catch (e) {
+      setMsg({ ok: false, text: `Not imported: ${e instanceof Error ? e.message : String(e)}` })
+    }
+  }
+  return (
+    <>
+      <section className="card mt-3 space-y-3">
+        <p className="note">Your stocks with their notes, your scanners, and your risk and sizing, in a file you keep.</p>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-primary" onClick={() => void doExport()}>Export</button>
+          <button className="btn" onClick={() => fileRef.current?.click()}>Import</button>
+          <input ref={fileRef} type="file" accept="application/json" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void doImport(f); e.target.value = '' }} />
+        </div>
+        {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-up' : 'text-down'}`}>{msg.text}</p>}
+      </section>
+      <section className="card mt-3 space-y-3">
+        <h2 className="card-title">Clear this device</h2>
+        <p className="note">Removes everything the app keeps here, broker logins included. What you share between devices comes back when it next syncs; changes not sent yet are lost.</p>
+        <button className="btn text-down" onClick={async () => { if (confirm('Delete everything the app keeps on this device?')) { await db.delete(); location.reload() } }}>Clear this device</button>
+      </section>
+    </>
+  )
+}

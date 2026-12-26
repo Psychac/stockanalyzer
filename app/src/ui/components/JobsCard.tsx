@@ -4,13 +4,13 @@ import { useAuth } from '../../market/auth'
 import { loadJobs, runNow, useJobs } from '../../stores/jobs'
 import { useConfig } from '../../stores/config'
 import { dateTime } from '../format'
-import { SignIn, SignOutButton } from './SignIn'
+import { SignIn } from './SignIn'
 import { Skeleton } from './bits'
 
 const POLL_MS = 5000
 const TRIGGER = { schedule: 'nightly', manual: 'run by you', app: 'on opening the app' }
 const STATUS: Record<JobRun['status'], [text: string, tone: string]> = {
-  running: ['Running', 'text-accent'], paused: ['Unfinished', 'text-warn'], done: ['Done', 'text-up'], failed: ['Failed', 'text-down'],
+  running: ['Running', 'text-ink'], paused: ['Unfinished', 'text-warn'], done: ['Done', 'text-up'], failed: ['Failed', 'text-down'],
 }
 
 function took(r: JobRun) {
@@ -36,17 +36,16 @@ export function JobsCard() {
   }, [open, working])
 
   return (
-    <section className="card space-y-4 p-5 lg:col-span-2">
+    <section className="card mt-3 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="font-semibold">Jobs</h2><p className="text-xs text-mute">Work done on the server so the app only has to read the result. Which jobs run each night is in the config.</p></div>
-        {auth.signedIn && <SignOutButton />}
+        <div><h2 className="card-title">Jobs</h2><p className="text-[13px] text-mute">Work done on the server so the app only has to read the result. Which jobs run each night is in the config.</p></div>
       </div>
       {!open ? <SignIn why="Sign in to see and run jobs." /> : !loaded ? <Skeleton className="h-40" /> : (
         <>
           {jobs.map(j => (
             <div key={j.id} className="space-y-2">
-              <div className="text-sm font-medium">{j.label} <span className="chip ml-1">{nightly.includes(j.id) ? 'every night' : 'by hand'}</span></div>
-              <p className="text-xs text-mute">{j.about}</p>
+              <div className="text-sm font-medium">{j.label} <span className="tag ml-1">{nightly.includes(j.id) ? 'every night' : 'by hand'}</span></div>
+              <p className="text-[13px] text-mute">{j.about}</p>
               <div className="flex flex-wrap gap-2">
                 {j.actions.map((a, i) => (
                   <button key={a.label} className={`btn ${i === 0 ? 'btn-primary' : a.confirm ? 'text-down' : ''}`} disabled={running !== null} onClick={() => { if (!a.confirm || confirm(a.confirm)) void runNow(j.id, a.params) }}>
@@ -56,14 +55,14 @@ export function JobsCard() {
               </div>
             </div>
           ))}
-          {message && <p className={`text-xs ${message.ok ? 'text-up' : 'text-warn'}`} role="status">{message.text}{message.ok ? ' Reload the app to see new data.' : ''}</p>}
+          {message && <p className={`text-[13px] ${message.ok ? 'text-up' : 'text-warn'}`} role="status">{message.text}{message.ok ? ' Reload the app to see new data.' : ''}</p>}
           <div>
             <h3 className="label mb-2">Latest runs</h3>
-            {problem && <p className="text-xs text-warn">{problem}</p>}
-            {!problem && runs.length === 0 && <p className="text-xs text-mute">No runs yet.</p>}
+            {problem && <p className="text-[13px] text-warn">{problem}</p>}
+            {!problem && runs.length === 0 && <p className="text-[13px] text-mute">No runs yet.</p>}
             <ul className="max-h-80 space-y-2 overflow-y-auto">
               {runs.map(r => (
-                <li key={r.id} className="rounded-xl border border-line/80 p-2.5 text-xs">
+                <li key={r.id} className="inset text-[13px]">
                   <div className="flex flex-wrap justify-between gap-x-3">
                     <span><span className={`font-medium ${STATUS[r.status][1]}`}>{STATUS[r.status][0]}</span> · {jobs.find(j => j.id === r.job)?.label ?? r.job}</span>
                     <span className="text-mute">{dateTime(Date.parse(r.startedAt))} · {TRIGGER[r.trigger]}{took(r)}</span>

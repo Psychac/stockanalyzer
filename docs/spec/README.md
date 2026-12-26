@@ -1,6 +1,6 @@
-# Stock Analyzer: as-built specification
+# Advofin: as-built specification
 
-What the app does **today**, written from the code (commit `6212473`, 2026-10-28). It complements, and does not replace:
+What the app does **today**, written from the code (last updated 2026-12-25, Phase 0 step 6). It complements, and does not replace:
 
 | Document | Role |
 |---|---|

@@ -3,15 +3,15 @@ import { parseBackup } from '../db/backup'
 import type { DataSource } from '../domain/types'
 import type { Login } from '../providers/entry'
 import { PROVIDERS } from '../providers/registry'
-import { acceptLogin, forgetLogin, loadConnection, loginOf, patchLogin, useConnection } from './connection'
+import { acceptLogin, currentEntry, forgetLogin, loadConnection, loginOf, patchLogin, useConnection } from './connection'
 import { attachLive, detachLive, loadMarket, resetLive, useLive, waitForIndices } from './live'
 import { clearMarketData, loadCachedMarket, loadIndices, loadMarketData, loadSearchIndex, refreshMarketMeta } from './market'
-import { followHash, go } from './nav'
+import { followHash, go, useNav } from './nav'
 import { errText } from './problems'
 import { loadConfig, setSettings, useConfig } from './config'
 import { loadScanners, loadUserScanners } from './scanners'
 import { startSync } from './sync'
-import { useStocks } from './stocks'
+import { openAddress, useStocks } from './stocks'
 import { addItem, loadWatchlist, removeItem, useWatchlist, watchedExchanges } from './watchlist'
 
 /** Actions that span several stores. Each store on its own knows nothing of these. */
@@ -21,6 +21,8 @@ export async function init() {
   if (started) return // React runs effects twice in development
   started = true
   followHash()
+  const asked = askedStock()
+  if (asked) useStocks.setState({ chartSymbol: asked, extraStatus: { id: asked, state: 'loading' } })
   await reloadUserData()
   const indices = loadIndices()
   waitForIndices(indices)
@@ -39,14 +41,21 @@ export async function init() {
     await selectAfterLogin(id)
   }
   void startSync(showShared)
-  await loadMarket()
+  const market = loadMarket()
+  // Demo stocks exist only once they are made. Real ones can open as soon as the index list tells a stock from an index.
+  await (currentEntry()?.synthetic ? market : indices)
+  const openAsked = () => { const id = askedStock(); if (id) openAddress(id) }
+  openAsked()
+  useNav.subscribe(openAsked)
+  await market
 }
+const askedStock = () => { const { route, sub } = useNav.getState(); return route === 'stock' ? sub : null }
 
-/** Back from a broker's login page: show Settings with the result. `init` loads the data afterwards. */
+/** Back from a broker's login page: show the price source with the result. `init` loads the data afterwards. */
 async function selectAfterLogin(source: DataSource) {
   useConnection.setState({ source })
   await saveDataSource(source)
-  go('settings')
+  go('more', 'source')
 }
 
 async function reloadUserData() {

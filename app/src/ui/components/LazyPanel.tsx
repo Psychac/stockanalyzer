@@ -7,9 +7,9 @@ export class LazyPanel extends Component<{ loading: ReactNode; children: ReactNo
   render() {
     if (!this.state.failed) return <Suspense fallback={this.props.loading}>{this.props.children}</Suspense>
     return (
-      <div className="card space-y-3 p-5" role="alert">
+      <div className="card mt-3 space-y-3" role="alert">
         <p className="text-sm text-mute">This part of the page could not be loaded. Check your connection, then reload.</p>
-        <button className="btn btn-sm" onClick={() => location.reload()}>Reload</button>
+        <button className="btn" onClick={() => location.reload()}>Reload</button>
       </div>
     )
   }

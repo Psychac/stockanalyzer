@@ -22,3 +22,9 @@ export function dayMonth(ms: number) {
 export function timeOnly(ms: number) {
   return new Date(ms).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
 }
+/** Thu 24 Dec */
+export function dayLong(ms: number) {
+  return new Date(ms).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')
+}
+/** Noon in India on a published date (YYYY-MM-DD), so it reads as that day anywhere. */
+export const dateMs = (d: string) => Date.parse(`${d}T12:00:00+05:30`)

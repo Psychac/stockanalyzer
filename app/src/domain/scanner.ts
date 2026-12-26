@@ -231,17 +231,17 @@ export function rankFactors(ctx: EvalContext, weights: ScannerConfig['ranking'])
   const s200 = last(series(ctx, 'sma', { period: 200 }))
 
   let trend: number | null = null
-  let trendNote = 'Needs 200 bars of history'
+  let trendNote = 'Needs 200 days of history'
   if (s20 !== null && s50 !== null && s200 !== null) {
     const prev50 = s50s[i - 10]
     const pts = [close > s50 ? 25 : 0, s50 > s200 ? 25 : 0, close > s200 ? 15 : 0, s20 > s50 ? 20 : 0, prev50 != null && s50 > prev50 ? 15 : 0]
     trend = pts.reduce((a, b) => a + b, 0)
-    trendNote = `${close > s50 ? '✓' : '✗'} close>SMA50 · ${s50 > s200 ? '✓' : '✗'} SMA50>SMA200 · ${s20 > s50 ? '✓' : '✗'} SMA20>SMA50`
+    trendNote = `${close > s50 ? 'Above' : 'Below'} its 50-day average, which is ${s50 > s200 ? 'above' : 'below'} the 200-day`
   }
 
   const rs = last(series(ctx, 'relStrength', { period: 63 }))
   const relStrength = rs === null ? null : clamp01((rs + 10) / 40) * 100
-  const rsNote = rs === null ? 'Needs 63 bars + benchmark' : `${rs >= 0 ? '+' : ''}${rs.toFixed(1)}pp vs benchmark over 63 bars`
+  const rsNote = rs === null ? 'Needs 63 days of history and an index to compare with' : `${Math.abs(rs).toFixed(1)} points ${rs >= 0 ? 'ahead of' : 'behind'} the index over 63 days`
 
   const rv = last(series(ctx, 'relVolume', { period: 20 }))
   const volume = rv === null ? null : clamp01((rv - 0.5) / 2.5) * 100
@@ -252,8 +252,8 @@ export function rankFactors(ctx: EvalContext, weights: ScannerConfig['ranking'])
   return [
     { key: 'trend', label: 'Trend alignment', score: trend, weight: weights.trend, note: trendNote },
     { key: 'relStrength', label: 'Relative strength', score: relStrength, weight: weights.relStrength, note: rsNote },
-    { key: 'volume', label: 'Volume confirmation', score: volume, weight: weights.volume, note: rv === null ? 'No volume baseline' : `Volume ${rv.toFixed(2)}× 20-bar average` },
-    { key: 'momentum', label: 'Momentum', score: momentum, weight: weights.momentum, note: rsi === null ? 'Needs 15 bars' : `RSI ${rsi.toFixed(0)} · MACD hist ${hist !== null && hist > 0 ? 'positive' : 'not positive'}` },
+    { key: 'volume', label: 'Volume confirmation', score: volume, weight: weights.volume, note: rv === null ? 'No usual volume to compare with' : `Volume ${rv.toFixed(1)} times its 20-day average` },
+    { key: 'momentum', label: 'Momentum', score: momentum, weight: weights.momentum, note: rsi === null ? 'Needs 15 days of history' : `RSI ${rsi.toFixed(0)}, MACD ${hist !== null && hist > 0 ? 'rising' : 'not rising'}` },
   ]
 }
 
@@ -290,7 +290,7 @@ export interface ScanRun {
   /** How many stocks were looked at. */
   universeSize: number
   source: CandleSet['source']
-  /** Which stock universe this ran on, e.g. "My watchlist" or "All NSE". */
+  /** Which stock universe this ran on, e.g. "My stocks" or "All NSE". */
   universe?: string
   /** Large scans keep only the matches, so the saved run stays small. */
   matchesOnly?: boolean

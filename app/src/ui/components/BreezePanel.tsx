@@ -28,7 +28,7 @@ export default function BreezePanel() {
   const auth = useAuth()
   const session = login.session as BreezeSession | null
   const helper = !relay ? 'unknown' : relay.available ? 'ok' : 'missing'
-  const helperTone = helper === 'ok' ? 'border-up/30 bg-up/5 text-mute' : helper === 'missing' ? 'border-down/40 bg-down/5 text-down' : 'border-line text-mute'
+  const helperTone = helper === 'ok' ? 'bg-soft text-mute' : helper === 'missing' ? 'bg-hint text-down' : 'bg-soft text-mute'
   useEffect(() => { void helperInfo().then(setRelay) }, [auth.signedIn])
 
   async function diagnose() {
@@ -40,7 +40,7 @@ export default function BreezePanel() {
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="space-y-3">
-        <div className={`rounded-xl border p-3 text-xs ${helperTone}`}>
+        <div className={`rounded-xl p-3 text-[13px] ${helperTone}`}>
           <span className="font-medium text-ink">Breeze relay: {helper === 'ok' ? 'running' : helper === 'missing' ? 'not available' : 'checking…'}</span>
           <p className="mt-1">
             {helper === 'missing'
@@ -49,24 +49,24 @@ export default function BreezePanel() {
           </p>
         </div>
         {relay?.needsLogin && !auth.signedIn && (
-          <div className="rounded-xl border border-line p-3">
+          <div className="inset">
             <SignIn why="This relay only answers a signed-in browser." />
           </div>
         )}
 
-        <div className={`rounded-xl border p-3 text-sm ${session ? 'border-up/30 bg-up/5' : 'border-line'}`}>
+        <div className={`rounded-xl p-3 text-sm ${session ? 'bg-soft' : 'bg-soft'}`}>
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium">{session ? 'Connected' : 'Not connected'}</span>
-            {session && <span className="chip border-up/40 text-up">Session active</span>}
+            {session && <span className="tag !text-up">Session active</span>}
           </div>
-          <p className="mt-1 text-xs text-mute">
+          <p className="mt-1 text-[13px] text-mute">
             {session
               ? `Signed in as ${session.userId}. Sessions are daily; this one is assumed to last until ${dateTime(session.expiresAt)}.`
               : 'Log in with ICICI to load NSE prices. Without a session the app shows data saved on this device.'}
           </p>
         </div>
-        {login.error && <p className="rounded-lg border border-down/40 bg-down/5 p-2.5 text-xs text-down">{login.error}</p>}
-        {feed.message && <p className="text-xs text-warn">{feed.message}</p>}
+        {login.error && <p className="rounded-xl bg-hint p-2.5 text-[13px] text-down">{login.error}</p>}
+        {feed.message && <p className="text-[13px] text-warn">{feed.message}</p>}
 
         <label className="block">
           <span className="label">App key</span>
@@ -80,9 +80,9 @@ export default function BreezePanel() {
           <button className="btn" disabled={loading} onClick={() => void loadMarket()}>{loading ? 'Loading…' : 'Refresh data'}</button>
         </div>
 
-        <div className="rounded-xl border border-line p-3">
+        <div className="inset">
           <div className="label mb-1">Or paste the session code</div>
-          <p className="mb-2 text-xs text-mute">
+          <p className="mb-2 text-[13px] text-mute">
             If ICICI does not return you here after login, copy the <code className="text-ink">API_Session</code> value from the address bar of the page it lands on. Each code works once.
           </p>
           <div className="flex gap-2">
@@ -98,23 +98,23 @@ export default function BreezePanel() {
         </div>
       </div>
 
-      <div className="space-y-3 text-xs text-mute">
-        <div className="rounded-xl border border-line p-3">
+      <div className="space-y-3 text-[13px] text-mute">
+        <div className="inset">
           <div className="label mb-1">Redirect URL for your Breeze app</div>
-          <code className="block break-all rounded-lg bg-bg/60 p-2 text-[11px] text-ink">{breezeRedirectUri()}</code>
+          <code className="block break-all rounded-lg bg-soft p-2 text-[13px] text-ink">{breezeRedirectUri()}</code>
           <p className="mt-2">Set this exact address as the redirect URL in the Breeze API portal. ICICI sends you back with a POST, which only this address accepts, so do not use the site root. No secret key is needed: this app only reads data, and never signs requests or places orders.</p>
         </div>
 
-        <div className="rounded-xl border border-line p-3">
+        <div className="inset">
           <div className="flex items-center justify-between">
             <span className="label">Connection test</span>
-            <button className="btn btn-sm" disabled={running} onClick={() => void diagnose()}>{running ? 'Testing…' : 'Run test'}</button>
+            <button className="btn" disabled={running} onClick={() => void diagnose()}>{running ? 'Testing…' : 'Run test'}</button>
           </div>
           {steps === null && <p className="mt-2">Checks the helper, your session, a real history call, the symbol map and the live feed, one stage at a time.</p>}
           <ul className="mt-2 space-y-2">
             {steps?.map(st => (
               <li key={st.label} className="flex gap-2">
-                <span className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] ${dotClass(st.status)}`}>{dotGlyph(st.status)}</span>
+                <span className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-[13px] ${dotClass(st.status)}`}>{dotGlyph(st.status)}</span>
                 <div><div className="text-ink">{st.label}</div><div>{st.detail}</div></div>
               </li>
             ))}

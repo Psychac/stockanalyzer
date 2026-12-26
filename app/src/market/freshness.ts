@@ -23,5 +23,5 @@ export const STALE_AFTER = 2
 export function staleNote(date: string | null | undefined, now = Date.now()): string | null {
   if (!date) return null
   const n = sessionsBehind(date, now)
-  return n >= STALE_AFTER ? `This data is ${n} trading days old (latest ${date}). The nightly update may be failing; run an update from Settings.` : null
+  return n >= STALE_AFTER ? `This data is ${n} trading days old (latest ${date}). The nightly update may be failing; run an update under More, Data and jobs.` : null
 }

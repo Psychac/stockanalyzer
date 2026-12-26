@@ -13,8 +13,8 @@ TypeScript, React 19, Vite 8, Tailwind 4, Zustand (state), Dexie over IndexedDB 
 | Market | `src/market` | Client for the shared backend (`client.ts`), intraday candles (`intraday.ts`), breadth summary for demo (`pulse.ts`). |
 | Config | `src/config` | The Zod schema of the config, its built-in values and their YAML text. Runs in the app and on the server; only the server parses YAML. |
 | Persistence | `src/db` | Dexie schema, the queue of unsent changes, settings, candle cache, market cache, credentials, export/import. |
-| State | `src/stores/` | One small Zustand store per area: `nav`, `config` (the config in use, position sizing included), `sync` (shares changes with the private database), `jobs` (jobs on the server and their runs), `connection` (data source and broker logins), `market` (shared end-of-day data), `live` (prices from the selected source), `watchlist`, `stocks` (what is being looked at), `scanners`, `problems` (failed background loads, listed in Settings). Actions are plain functions beside each store; those spanning several are in `app.ts`. Every load takes a token, and results from an older token are dropped. |
-| UI | `src/ui` | Pages (`pages/`) and components (`components/`). |
+| State | `src/stores/` | One small Zustand store per area: `nav`, `config` (the config in use, position sizing included), `sync` (shares changes with the private database), `jobs` (jobs on the server and their runs), `connection` (data source and broker logins), `market` (shared end-of-day data), `live` (prices from the selected source), `watchlist`, `stocks` (what is being looked at), `scanners`, `problems` (failed background loads, listed in More), `theme` (light or dark, per device). Actions are plain functions beside each store; those spanning several are in `app.ts`. Every load takes a token, and results from an older token are dropped. |
+| UI | `src/ui` | Pages (`pages/`), components (`components/`) and shared hooks (`hooks.ts`). Colours are `light-dark()` tokens in `index.css`; the chart reads them from there. The Geist font is part of the build, so no other site is asked for it. |
 | Backend | `api/` | Vercel functions. `api/_lib` holds shared modules (underscore keeps Vercel from routing them). |
 | Vite plugins | `vite/` | `registries.ts` writes the registry indexes (2.3). `breezeHelper.ts` serves the same Breeze relay inside `vite dev` and `vite preview`. `privateApi.ts` serves `/api/sync`, `/api/config` and `/api/jobs` there from a local SQLite file. |
 
@@ -28,7 +28,7 @@ Each folder below holds one entry per file, as its default export. Adding a file
 |---|---|---|
 | Indicators | `src/domain/indicators` | Scanner fields (with a pure `compute`) and chart studies (pane, plots, guide lines) |
 | Built-in scanners | `src/domain/scanners` | A scanner config with a fixed `preset:` id |
-| Providers | `src/providers/entries` | Labels, polling interval, how to create it, and optionally its login, stock list and Settings panel |
+| Providers | `src/providers/entries` | Labels, polling interval, how to create it, and optionally its login, stock list and panel under Price source |
 | Data sources | `api/_lib/sources` | `fetch(net, date)` and a pure `parse(raw)`, of kind `prices`, `indices` or `companies` |
 | Jobs | `api/_lib/jobs` | `run(params, ctx)`, a schema for its parameters, its Run now buttons, and optionally when to refuse a repeat |
 
@@ -51,12 +51,14 @@ The private database (Turso) holds the watchlist, your scanners and the config v
 1. A change to the watchlist or a scanner is saved on the device and added to its `outbox` in one transaction, so the app never waits for the network.
 2. A sync (`src/stores/sync.ts`) posts up to 100 queued changes and gets back everything. The device replaces its copy with that, then puts any changes made meanwhile back on top. It runs at start, after each change, on sign-in, when the app is looked at or comes online, and every minute while visible.
 3. The server applies changes in the order they arrive, so the last to arrive wins. `add` never replaces: if two devices starred the same stock, both notes are kept.
-4. A change the server refuses stays on the device and is listed as a problem in Settings.
+4. A change the server refuses stays on the device and is listed as a problem in More.
 5. The upgrade to database version 4 queues what the device already held, as `add`. The first device to connect also brings its position sizing; after that the server's config wins.
 
 The config is saved online only, as a new version. A save names the version it started from, and is refused if another device saved in between.
 
 ## 2.6 Storage (IndexedDB database `stock-analyzer`)
+
+The database and the backup file keep the old name: renaming would lose what devices hold and refuse old backups.
 
 | Table | Key | Contents | Exported? |
 |---|---|---|---|

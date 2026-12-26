@@ -1,5 +1,5 @@
 {
-  "name": "stock-analyzer",
+  "name": "advofin",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
     "@libsql/client": "^0.18.0",
     "@vercel/blob": "^3.0.1",
     "dexie": "^4.4.7",

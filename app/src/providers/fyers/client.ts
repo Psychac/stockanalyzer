@@ -11,7 +11,7 @@ export function toFyersError(body: { s?: string; code?: number; message?: string
   const code = typeof body?.code === 'number' ? body.code : null
   const message = body?.message || `FYERS request failed (HTTP ${status})`
   if (status === 429 || code === -429) return new FyersError('FYERS rate limit hit. Wait a minute before refreshing again.', 'rate', code)
-  if ((code !== null && AUTH_CODES.has(code)) || status === 401) return new FyersError('Session expired or invalid. Reconnect FYERS in Settings.', 'auth', code)
+  if ((code !== null && AUTH_CODES.has(code)) || status === 401) return new FyersError('Session expired or invalid. Reconnect FYERS under More, Price source.', 'auth', code)
   return new FyersError(message, 'api', code)
 }
 

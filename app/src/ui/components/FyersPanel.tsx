@@ -21,22 +21,22 @@ export default function FyersPanel() {
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="space-y-3">
-        <div className={`rounded-xl border p-3 text-sm ${session ? 'border-up/30 bg-up/5' : 'border-line'}`}>
+        <div className={`rounded-xl p-3 text-sm ${session ? 'bg-soft' : 'bg-soft'}`}>
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium">{session ? 'Connected' : 'Not connected'}</span>
-            {session && <span className="chip border-up/40 text-up">Session active</span>}
+            {session && <span className="tag !text-up">Session active</span>}
           </div>
-          <p className="mt-1 text-xs text-mute">
+          <p className="mt-1 text-[13px] text-mute">
             {session ? `Signed in as ${session.appId}. FYERS sessions end at 06:30 IST (${dateTime(session.expiresAt)}); reconnect each trading day.` : 'Log in with your FYERS app to load live NSE prices. Without a session the app shows data saved on this device.'}
           </p>
         </div>
-        {login.error && <p className="rounded-lg border border-down/40 bg-down/5 p-2.5 text-xs text-down">{login.error}</p>}
-        {feed.message && <p className="text-xs text-warn">{feed.message}</p>}
+        {login.error && <p className="rounded-xl bg-hint p-2.5 text-[13px] text-down">{login.error}</p>}
+        {feed.message && <p className="text-[13px] text-warn">{feed.message}</p>}
 
         <label className="block"><span className="label">App ID</span><input className="field mt-1" placeholder="XXXXXXXXXX-100" autoComplete="off" value={appId} onChange={e => setAppId(e.target.value)} /></label>
         <label className="block"><span className="label">App secret</span><input className="field mt-1" type="password" autoComplete="off" placeholder={login.hasSecret ? 'Saved on this device. Enter again to change' : ''} value={secret} onChange={e => setSecret(e.target.value)} /></label>
-        <label className="flex items-start gap-2 text-xs text-mute">
-          <input type="checkbox" className="mt-0.5 accent-[var(--color-accent)]" checked={remember} onChange={e => setRemember(e.target.checked)} />
+        <label className="flex items-start gap-2 text-[13px] text-mute">
+          <input type="checkbox" className="mt-0.5 accent-ink" checked={remember} onChange={e => setRemember(e.target.checked)} />
           <span>Remember the secret on this device so reconnecting only needs a tap. It is stored unencrypted in this browser's local database and is never included in backups. Leave unchecked to type it each day.</span>
         </label>
         <div className="flex flex-wrap gap-2">
@@ -46,11 +46,11 @@ export default function FyersPanel() {
         </div>
       </div>
 
-      <div className="space-y-3 text-xs text-mute">
-        <div className="rounded-xl border border-line p-3">
+      <div className="space-y-3 text-[13px] text-mute">
+        <div className="inset">
           <div className="label mb-1">Redirect URL for your FYERS app</div>
-          <code className="block break-all rounded-lg bg-bg/60 p-2 text-[11px] text-ink">{redirect}</code>
-          <button className="btn btn-sm mt-2" onClick={() => { void navigator.clipboard?.writeText(redirect); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>{copied ? 'Copied' : 'Copy'}</button>
+          <code className="block break-all rounded-lg bg-soft p-2 text-[13px] text-ink">{redirect}</code>
+          <button className="btn mt-2" onClick={() => { void navigator.clipboard?.writeText(redirect); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>{copied ? 'Copied' : 'Copy'}</button>
           <p className="mt-2">FYERS only redirects to the exact URL registered on the app, so register this one unchanged.</p>
         </div>
         <ol className="list-decimal space-y-1.5 pl-4">

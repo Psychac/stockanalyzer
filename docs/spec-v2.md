@@ -140,7 +140,7 @@ Rules for every source: store the raw file unchanged, record source and fetch ti
 - [ ] What are your gold and silver targets and bands, and how much do you buy of each every week? (before Phase 6)
 - [ ] Which of your holdings should count together as one sector for the sector cap (for example, all private banks)? (before Phase 8)
 - [ ] What are your satellite size, risk per trade, open-position limit and loss stops? The `v2-proposal.md` values are the starting point. (before Phase 9)
-- [ ] What should the app look like: colours, type and overall feel? (before reworking screens)
+- [x] What should the app look like: colours, type and overall feel? See `design/README.md`
 - [ ] Is Advofin safe as a public name? An Austrian litigation funder, AdvoFin Prozessfinanzierung AG, has used it since 2001 (advofin.at). Fine for personal use; check IP India and WIPO before publishing anything.
 
 ## Phase details

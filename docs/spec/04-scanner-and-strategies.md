@@ -102,4 +102,4 @@ Plan score is the share of weighted checks met (0 to 100). Targets are `entry + 
 - shares = max(0, min(by risk, by capital)); `limitedBy` reports `risk`, `capital`, or `invalid` (stop not below entry)
 - also returns planned risk (excludes costs and gaps), capital needed, and estimated costs
 
-Defaults come from the config (`sizing`), editable in Settings: capital Rs 5,00,000, risk 1%, max position 25%, costs 0.3%, targets 2R and 3R.
+Defaults come from the config (`sizing`), editable under More, Risk and sizing: capital Rs 5,00,000, risk 1%, max position 25%, costs 0.3%, targets 2R and 3R.

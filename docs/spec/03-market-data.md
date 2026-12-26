@@ -55,7 +55,7 @@ Published by the backend (doc 5), downloaded by the client.
 - **Metadata**: NSE ISIN and name come from Upstox's public instrument master; industry comes from the free Nifty Total Market list by ISIN (about 750 companies, so about a third of stocks). The rest are `Unclassified`; choosing a sector excludes them.
 - **Benchmarks** for relative strength: `NSE:NIFTY500` for NSE stocks, `BSE:BSE500` for BSE stocks.
 - **Indices** published daily (about 270 bars each), listed in the config (`market.indices`): Nifty 50, Bank Nifty, Nifty IT, Nifty Fin Service, Nifty Midcap Select, Nifty 500, India VIX, Sensex, BSE 500, Bankex. Each shows the date of its own close, in amber when the stocks are from a later session.
-- **Pulse**: a small daily summary (breadth, 52-week highs and lows among stocks with about 6 months of history, top movers) so the dashboard downloads no prices.
+- **Pulse**: a small daily summary (breadth, 52-week highs and lows among stocks with about 6 months of history, top movers) so the Markets page downloads no prices.
 - **Search index**: every stock as `[id, symbol, name, isin, sector]`, about 65 KB gzipped.
 - **Degradation**: if the backend is unreachable, the device cache stays usable and is labelled stale. Cached data is public and re-downloadable, so it is excluded from export.
 

@@ -28,7 +28,7 @@ export type Backup = z.infer<typeof backup>
 /** Checks an exported file completely before any of it is stored. Throws an Error that names the first problem. */
 export function parseBackup(raw: unknown): Backup {
   const head = z.object({ app: z.literal(BACKUP_APP), schema: z.unknown().optional() }).safeParse(raw)
-  if (!head.success) throw new Error('Not a Stock Analyzer export')
+  if (!head.success) throw new Error('Not an Advofin backup')
   if (head.data.schema !== BACKUP_SCHEMA) throw new Error(`Unsupported export version (${String(head.data.schema)}); this app reads version ${BACKUP_SCHEMA}.`)
   const r = backup.safeParse(raw)
   if (r.success) return r.data

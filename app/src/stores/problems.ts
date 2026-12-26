@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
 /**
- * Background loads that failed. Nothing on screen depends on them, so they do not interrupt, but they are listed in Settings
+ * Background loads that failed. Nothing on screen depends on them, so they do not interrupt, but they are listed under More, Data and jobs
  * instead of being swallowed. One entry per kind of load; a later success clears it.
  */
 export const useProblems = create<{ problems: Record<string, string> }>(() => ({ problems: {} }))

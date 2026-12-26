@@ -49,7 +49,7 @@ export function useTimeframeData(set: CandleSet | undefined, tf: Timeframe): Tim
     if (!set || !wantsIntraday || !intradayAvailable(tf)) return
     // Demo prices are synthetic. Real intraday candles beside them would show two different prices for one stock.
     if (isSynthetic(set.source)) {
-      setState({ key, loading: false, error: 'Demo prices are synthetic, so real intraday candles are not shown with them. Choose a live data source in Settings, or open the stock from search or a market-wide scan. Daily, weekly and monthly work.' })
+      setState({ key, loading: false, error: 'Demo prices are synthetic, so real intraday candles are not shown with them. Choose a live source under More, Price source, or open the stock from search or a market-wide scan. Daily, weekly and monthly work.' })
       return
     }
     const upstox = upstoxKey(set.instrument, isinFor(set.instrument.id), useConfig.getState().values.market.indices)
@@ -79,18 +79,12 @@ export function useTimeframeData(set: CandleSet | undefined, tf: Timeframe): Tim
   return { view: intra && intra.key === key ? intra.set : null, loading: !mine || state.loading, error: mine ? state.error : null }
 }
 
-/** 1m 5m 15m 30m 1h | 1D 1W 1M */
+/** 1m 5m 15m 30m 1h 1D 1W 1M */
 export function TimeframeBar({ tf, onChange }: { tf: Timeframe; onChange: (t: Timeframe) => void }) {
   return (
-    <div className="flex items-center gap-1" role="group" aria-label="Timeframe">
-      {CHART_TFS.map((t, i) => (
-        <span key={t.key} className="flex items-center gap-1">
-          {i > 0 && CHART_TFS[i - 1].intraday !== t.intraday && <span className="mx-0.5 h-4 w-px bg-line" aria-hidden />}
-          <button
-            onClick={() => onChange(t.key)} aria-pressed={tf === t.key}
-            className={`rounded-md px-2 py-1 text-xs font-medium transition ${tf === t.key ? 'bg-accent/15 text-accent' : 'text-mute hover:bg-panel2 hover:text-ink'}`}
-          >{t.label}</button>
-        </span>
+    <div className="flex" role="group" aria-label="Timeframe">
+      {CHART_TFS.map(t => (
+        <button key={t.key} onClick={() => onChange(t.key)} aria-pressed={tf === t.key} className={`min-h-11 min-w-0 flex-1 rounded-full text-sm font-semibold transition-colors ${tf === t.key ? 'bg-ink text-on-ink' : 'text-mute'}`}>{t.label}</button>
       ))}
     </div>
   )

@@ -8,7 +8,7 @@ export interface Session { expiresAt: number }
 export interface Login<S extends Session = Session> { fields: Record<string, string | undefined>; session: S }
 
 /**
- * One source of live prices. Each file in `entries/` default-exports one, and that is all it takes: it then appears in Settings
+ * One source of live prices. Each file in `entries/` default-exports one, and that is all it takes: it then appears under More, Price source
  * and works on every screen.
  */
 export interface ProviderEntry<S extends Session | null = Session | null> {
@@ -35,8 +35,8 @@ export interface ProviderEntry<S extends Session | null = Session | null> {
   instruments?(symbols: string[]): Promise<Instrument[]>
   /** Every stock it can open on demand. Search adds those the shared market list leaves out. */
   catalog?(): Promise<Instrument[]>
-  /** A note for Settings, for a provider that needs no form. */
+  /** A note for the price source page, for a provider that needs no form. */
   about?: { title: string; text: string }
-  /** Login form and help for Settings. Loaded when it is first shown. */
+  /** Login form and help for the price source page. Loaded when it is first shown. */
   panel?(): Promise<{ default: ComponentType }>
 }
