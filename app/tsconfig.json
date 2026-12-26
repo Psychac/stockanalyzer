@@ -13,6 +13,8 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "noEmit": true,
+    // Vercel compiles api/ from a temporary config outside this folder; without this it cannot find the types below.
+    "typeRoots": ["./node_modules/@types", "./node_modules"],
     "types": ["vite/client", "vite-plugin-pwa/client", "node"]
   },
   "include": ["src", "api", "vite", "vite.config.ts"]

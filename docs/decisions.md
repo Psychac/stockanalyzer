@@ -5,6 +5,7 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
 | 2026-12-26 | The content security policy is enforced on the branch now, after a clean run of the production build under it on this computer; the owner checks the preview before merging | The preview shows any problem before the live app has it | Keep reporting only until a deployed copy has been checked |
+| 2026-12-26 | `typeRoots` is set in `app/tsconfig.json` | With TypeScript 7, Vercel compiles `api/` from a temporary config outside the project, where the names in `types` cannot be found; every function logged three errors | Ignore them (the output is the same, but real errors would be hidden); downgrade TypeScript |
 | 2026-12-26 | `vite preview` sends the headers of `vercel.json` | The policy can be tried before every deployment | Check only on Vercel |
 | 2026-12-26 | Zod runs without building code from text (`src/noEval.ts`) | The policy forbids it, and every start reported a violation. Checking data is slightly slower | Allow `unsafe-eval` |
 | 2026-12-26 | A test compares the hosts named in the code with the policy | A new data source would otherwise work in dev and be blocked once deployed | Remember to do it |

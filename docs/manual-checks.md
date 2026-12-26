@@ -16,10 +16,10 @@ Never write a password, token or account number in this file: the repository is 
 
 ## 1. Set up (once)
 
-- [ ] **Create the private database.** At [turso.tech](https://turso.tech), make a free account and one database, in Mumbai or the nearest region offered. Create a token for it that can read and write.
-- [ ] **Add it to Vercel.** Project → Settings → Environment Variables: `TURSO_DATABASE_URL` (starts with `libsql://`) and `TURSO_AUTH_TOKEN`, for Production and Preview.
-- [ ] **Check the others are there for Preview too:** `APP_PASSWORD`, `CRON_SECRET`, `BLOB_READ_WRITE_TOKEN`.
-- [ ] **Redeploy** the `advofin-phase-0` branch, so it picks the variables up, and open its preview address.
+- [X] **Create the private database.** At [turso.tech](https://turso.tech), make a free account and one database, in Mumbai or the nearest region offered. Create a token for it that can read and write.
+- [X] **Add it to Vercel.** Project → Settings → Environment Variables: `TURSO_DATABASE_URL` (starts with `libsql://`) and `TURSO_AUTH_TOKEN`, for Production and Preview.
+- [X] **Check the others are there for Preview too:** `APP_PASSWORD`, `CRON_SECRET`, `BLOB_READ_WRITE_TOKEN`.
+- [X] **Redeploy** the `advofin-phase-0` branch, so it picks the variables up, and open its preview address.
 
 A preview that has the same variables uses your real database and your real published market data. That is fine for these checks, but it is not a sandbox.
 
