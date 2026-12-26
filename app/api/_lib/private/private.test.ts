@@ -123,12 +123,13 @@ describe('endpoints', () => {
     expect((await call(syncEndpoint, { open, allowed }, { body: { changes: 'all' } })).status).toBe(400)
     expect((await call(configEndpoint, { open, allowed }, { body: { base: 0, change: { drop: 1 } } })).status).toBe(400)
   })
-  it('says when there is no database, and keeps the details of a failure out of the reply', async () => {
+  it('says when there is no database, and logs the details of a failure but keeps them out of the reply', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     expect((await call(syncEndpoint, { open: () => null, allowed }, { body: { changes: [] } })).status).toBe(503)
-    const r = await call(syncEndpoint, { open: () => Promise.reject(new Error('libsql://secret-host')), allowed }, { body: { changes: [] } })
+    const r = await call(syncEndpoint, { open: () => Promise.reject(new TypeError('fetch failed', { cause: new Error('ENOTFOUND secret-host') })), allowed }, { body: { changes: [] } })
     expect(r.status).toBe(502)
     expect(JSON.stringify(r.body)).not.toContain('secret-host')
+    expect(log).toHaveBeenCalledWith('Private database:', 'fetch failed (ENOTFOUND secret-host)')
     log.mockRestore()
   })
   it('serves and saves the config', async () => {

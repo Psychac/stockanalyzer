@@ -19,6 +19,12 @@ type Method = (db: Client, input: { body: unknown; query: URLSearchParams }) => 
 
 const MAX_BODY = 4_000_000
 
+/** A network error says only "fetch failed"; what went wrong (an unknown host, a refused connection) is in its cause. */
+function reason(e: unknown): string {
+  if (!(e instanceof Error)) return String(e)
+  return e.cause instanceof Error && e.cause.message !== e.message ? `${e.message} (${e.cause.message})` : e.message
+}
+
 function endpoint(methods: Partial<Record<'GET' | 'POST', Method>>) {
   return ({ allowed = hasSession, open = privateDb }: PrivateOptions = {}) => async (req: IncomingMessage, res: ServerResponse) => {
     if (!allowed(req)) return send(res, 401, { error: 'Sign in first.' })
@@ -34,7 +40,7 @@ function endpoint(methods: Partial<Record<'GET' | 'POST', Method>>) {
       send(res, r.status, r.body)
     } catch (e) {
       // The message can name tables, never values: queries are parameterised.
-      console.error('Private database:', e instanceof Error ? e.message : String(e))
+      console.error('Private database:', reason(e))
       send(res, 502, { error: 'The private database could not be reached. Try again.' })
     }
   }
