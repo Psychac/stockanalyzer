@@ -2,7 +2,7 @@ import type { Config } from '../config/schema'
 import type { Change, SyncResponse } from '../../api/_lib/private/records'
 import type { JobsReply } from '../../api/_lib/jobsEndpoint'
 import type { JobResult } from '../../api/_lib/job'
-import type { ConfigVersion, SavedConfig, Change as ConfigChange } from '../../api/_lib/private/config'
+import type { ConfigVersion, Change as ConfigChange } from '../../api/_lib/private/config'
 
 /** The deployment's private endpoints: what is shared between your devices. Reached only when signed in. */
 
@@ -31,7 +31,6 @@ async function call<T>(path: string, body?: unknown, accept: number[] = []): Pro
 
 export const postChanges = (changes: Change[]) => call<SyncResponse<Config>>('/api/sync', { changes })
 export const fetchConfig = () => call<{ current: { id: number; yaml: string }; versions: ConfigVersion[] }>('/api/config')
-export const fetchConfigVersion = (id: number) => call<SavedConfig>(`/api/config?id=${id}`)
 export const postConfig = (change: ConfigChange, note: string, base: number) => call<{ version: number; config: Config }>('/api/config', { change, note, base })
 
 /** The result of a call, or `ok: false` with why it did not run. */

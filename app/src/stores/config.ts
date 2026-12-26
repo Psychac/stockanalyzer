@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { changesBetween } from '../config/names'
 import { DEFAULT_CONFIG, configSchema, type Config, type Sizing } from '../config/schema'
 import { loadCachedConfig, loadSettings, saveCachedConfig, saveSettings } from '../db/db'
 import { postConfig } from '../market/private'
@@ -62,16 +63,22 @@ export async function saveConfig(change: ConfigChange, note: string, base = get(
 
 export const useSettings = () => useConfig(s => s.values.sizing)
 
-/** Resolves to an error message, or null when saved. */
-export async function setSettings(sizing: Sizing): Promise<string | null> {
+/** Save some values of one section for every device. Resolves to an error message, or null when saved. */
+export async function saveSection<K extends keyof Config>(section: K, values: Partial<Config[K]>): Promise<string | null> {
   try {
-    if (get().shared) await saveConfig({ section: 'sizing', values: sizing }, 'Position sizing')
-    else {
-      const issue = checkSizing(sizing).error?.issues[0]
-      if (issue) return `${String(issue.path.at(-1))}: ${issue.message}`
-      await saveSettings(sizing)
-      set({ values: { ...get().values, sizing } })
-    }
+    await saveConfig({ section, values }, changesBetween(get().values[section], values))
+    return null
+  } catch (e) { return errText(e) }
+}
+
+/** The same for position sizing, which can also be changed before anything is shared. */
+export async function setSettings(sizing: Sizing): Promise<string | null> {
+  if (get().shared) return saveSection('sizing', sizing)
+  try {
+    const issue = checkSizing(sizing).error?.issues[0]
+    if (issue) return `${String(issue.path.at(-1))}: ${issue.message}`
+    await saveSettings(sizing)
+    set({ values: { ...get().values, sizing } })
     return null
   } catch (e) { return errText(e) }
 }

@@ -3,6 +3,7 @@ import { PRESETS, presetsWith } from '../domain/presets'
 import { sortLevels } from '../indices'
 import { DEFAULT_YAML } from './defaults'
 import { DEFAULT_CONFIG } from './schema'
+import { NAMES, changesBetween } from './names'
 import { parseConfig, patchConfig } from './yaml'
 
 const error = (yaml: string) => { const r = parseConfig(yaml); return r.ok ? null : r.error }
@@ -28,6 +29,26 @@ describe('config document', () => {
     const next = patchConfig(DEFAULT_YAML, 'sizing', { capital: 900_000 })
     expect(next).toContain('capital: 900000 # rupees')
     expect(next.replace('900000', '500000')).toBe(DEFAULT_YAML)
+  })
+  it('takes lists and groups, as the settings screen sends them', () => {
+    const indices = [...DEFAULT_CONFIG.market.indices.slice(1), { id: 'NSE:NIFTYPHARMA', name: 'Nifty Pharma', upstox: 'NSE_INDEX|Nifty Pharma' }]
+    const ranking = { trend: 5, relStrength: 0, volume: 1, momentum: 2 }
+    const next = patchConfig(patchConfig(patchConfig(DEFAULT_YAML, 'market', { indices }), 'scanners', { ranking }), 'jobs', { nightly: [] })
+    expect(parseConfig(next)).toEqual({ ok: true, config: { ...DEFAULT_CONFIG, jobs: { nightly: [] }, market: { ...DEFAULT_CONFIG.market, indices }, scanners: { ...DEFAULT_CONFIG.scanners, ranking } } })
+  })
+})
+
+describe('what a save changed', () => {
+  const { sizing, scanners, market } = DEFAULT_CONFIG
+  it('names the values, also inside a group, and leaves out the rest', () => {
+    expect(changesBetween(sizing, { ...sizing, riskPct: 2, capital: 600_000 })).toBe('Capital for trading 5,00,000 to 6,00,000; Risk per trade 1 to 2')
+    expect(changesBetween(scanners, { ...scanners, ranking: { ...scanners.ranking, volume: 0 } })).toBe('Volume confirmation 2 to 0')
+    expect(changesBetween(market, { indices: market.indices.slice(1) })).toBe('Indices')
+    expect(changesBetween(sizing, sizing)).toBe('')
+  })
+  it('has a name for every setting', () => {
+    const names = Object.values(DEFAULT_CONFIG).flatMap(s => Object.keys(s)).filter(k => k !== 'ranking')
+    expect(names.filter(k => !(k in NAMES))).toEqual([])
   })
 })
 

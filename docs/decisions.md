@@ -4,6 +4,10 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-26 | The config is edited through settings forms; the YAML editor is gone. It is still stored as one YAML document, and the server still accepts one | Asked for by the owner: raw text is easy to get wrong on a phone. The storage and history did not need to change | Keep the editor as an advanced option; store JSON |
+| 2026-12-26 | The app writes what a save changed into its history | Replaces the typed note and the raw view of a version, so there is still something to choose by when restoring | A typed note; showing the old document |
+| 2026-12-26 | Nifty 50, Nifty 500 and BSE 500 cannot be removed from the indices | Stocks are compared with them | Allow it and lose relative strength |
+| 2026-12-26 | A stock's note has a Save button, and is also saved when the page or the app is left | It was saved without saying so. Forgetting the button must not lose a note | Save only with the button; save as you type |
 | 2026-12-26 | The content security policy is enforced on the branch now, after a clean run of the production build under it on this computer; the owner checks the preview before merging | The preview shows any problem before the live app has it | Keep reporting only until a deployed copy has been checked |
 | 2026-12-26 | `typeRoots` is set in `app/tsconfig.json` | With TypeScript 7, Vercel compiles `api/` from a temporary config outside the project, where the names in `types` cannot be found; every function logged three errors | Ignore them (the output is the same, but real errors would be hidden); downgrade TypeScript |
 | 2026-12-26 | `vite preview` sends the headers of `vercel.json` | The policy can be tried before every deployment | Check only on Vercel |

@@ -1,5 +1,4 @@
 import { lazy, useRef, useState, type ReactNode } from 'react'
-import type { Sizing } from '../../config/schema'
 import { db, exportData } from '../../db/db'
 import { useAuth } from '../../market/auth'
 import { PROVIDERS } from '../../providers/registry'
@@ -13,13 +12,14 @@ import { useProblems } from '../../stores/problems'
 import { syncNow, useSync } from '../../stores/sync'
 import { setTheme, useTheme, type Theme } from '../../stores/theme'
 import { Disclaimer, Icon, PageTitle, Segmented, Skeleton, type IconName } from '../components/bits'
+import { DraftForm, NumField, useDraft } from '../components/form'
 import { JobsCard } from '../components/JobsCard'
 import { LazyPanel } from '../components/LazyPanel'
 import { SignIn, SignOutButton } from '../components/SignIn'
 import { dateMs, dateTime, dayLong, rupees } from '../format'
 import { useWide } from '../hooks'
 
-const ConfigPanel = lazy(() => import('../components/ConfigPanel'))
+const SettingsPanel = lazy(() => import('../components/SettingsPanel'))
 const SOURCES = [{ id: 'market', label: 'End of day' }, ...PROVIDERS.list.map(p => ({ id: p.id, label: p.label }))]
 const THEMES: { key: Theme; label: string; says: string }[] = [
   { key: 'system', label: 'Automatic', says: 'Follows your phone' }, { key: 'light', label: 'Light', says: 'Always light' }, { key: 'dark', label: 'Dark', says: 'Always dark' },
@@ -33,8 +33,8 @@ const GROUPS: { title: string; sections: Section[] }[] = [
     { id: 'source', title: 'Price source', Status: () => { const id = useConnection(s => s.source); return SOURCES.find(s => s.id === id)?.label ?? id }, Body: PriceSource },
   ] },
   { title: 'Your rules', sections: [
-    { id: 'sizing', title: 'Risk and sizing', Status: () => { const s = useSettings(); return `${rupees(s.capital)}, ${s.riskPct}% risk per trade` }, Body: () => { const s = useSettings(); return <SizingCard key={JSON.stringify(s)} saved={s} /> } },
-    { id: 'config', title: 'Config', Status: () => { const v = useConfig(s => s.version); return v ? `Version ${v}` : 'Built-in values' }, Body: ConfigSection },
+    { id: 'sizing', title: 'Risk and sizing', Status: () => { const s = useSettings(); return `${rupees(s.capital)}, ${s.riskPct}% risk per trade` }, Body: SizingCard },
+    { id: 'config', title: 'Scanners and market', Status: () => 'Defaults, indices, history', Body: SharedSettings },
   ] },
   { title: 'This app', sections: [
     { id: 'appearance', title: 'Appearance', Status: () => { const t = useTheme(s => s.theme); return THEMES.find(x => x.key === t)!.says }, Body: Appearance },
@@ -79,7 +79,7 @@ export function MorePage({ sub }: { sub: string | null }) {
 
 const SYNC_SHORT = { off: 'Not started yet', syncing: 'Syncing…', ok: 'Up to date', signedOut: 'Not signed in', unavailable: 'Not set up', offline: 'Offline', failed: 'The last sync failed' }
 
-/** Whether this device shares its watchlist, scanners and config with your others. */
+/** Whether this device shares its watchlist, scanners and settings with your others. */
 function Devices() {
   const auth = useAuth()
   const { status, message, at, pending } = useSync()
@@ -90,7 +90,7 @@ function Devices() {
   return (
     <section className="card mt-3 space-y-3">
       <p className={`font-semibold ${status === 'failed' ? 'text-down' : ''}`} role="status">{text}{pending > 0 && ` ${pending} change${pending === 1 ? '' : 's'} waiting to be sent.`}</p>
-      <p className="note">Your stocks, scanners and config are the same wherever you sign in. Broker logins and downloaded prices stay on each device.</p>
+      <p className="note">Your stocks, scanners and settings are the same wherever you sign in. Broker logins and downloaded prices stay on each device.</p>
       {!auth.signedIn && status !== 'ok' && <SignIn why="Sign in to share them." />}
       <div className="flex flex-wrap gap-2">
         {(status === 'ok' || status === 'offline' || status === 'failed') && <button className="btn btn-primary" onClick={() => void syncNow()}>Sync now</button>}
@@ -157,53 +157,31 @@ function PriceSource() {
   )
 }
 
-const NumField = ({ label, value, onChange, suffix, step = 1 }: { label: string; value: number; onChange: (n: number) => void; suffix: string; step?: number }) => (
-  <label className="block">
-    <span className="label">{label}</span>
-    <span className="relative mt-1 block">
-      <input className="field pr-9" type="number" inputMode="decimal" step={step} min={0} value={value} onChange={e => onChange(Number(e.target.value))} />
-      <span className="absolute top-1/2 right-3 -translate-y-1/2 text-sm text-mute">{suffix}</span>
-    </span>
-  </label>
-)
-
-/** Edited as a draft: each save is a config version, so not on every keystroke. */
-function SizingCard({ saved }: { saved: Sizing }) {
-  const [draft, setDraft] = useState(saved)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const patch = (p: Partial<Sizing>) => setDraft({ ...draft, ...p })
-  const changed = JSON.stringify(draft) !== JSON.stringify(saved)
-  async function save() {
-    setBusy(true)
-    setError(await setSettings(draft))
-    setBusy(false)
-  }
+function SizingCard() {
+  const form = useDraft(useSettings(), setSettings)
+  const { draft, patch } = form
   return (
     <section className="card mt-3 space-y-4">
       <p className="note">Every trade plan buys only as many shares as keep the loss at your stop within this risk.</p>
-      <div className="grid grid-cols-2 gap-3">
-        <NumField label="Capital for trading" value={draft.capital} onChange={n => patch({ capital: n })} suffix="₹" step={10000} />
-        <NumField label="Risk per trade" value={draft.riskPct} onChange={n => patch({ riskPct: n })} suffix="%" step={0.25} />
-        <NumField label="Most in one stock" value={draft.maxPositionPct} onChange={n => patch({ maxPositionPct: n })} suffix="%" step={5} />
-        <NumField label="Charges, buy and sell" value={draft.roundTripCostPct} onChange={n => patch({ roundTripCostPct: n })} suffix="%" step={0.05} />
-        <NumField label="First target, times risk" value={draft.rr1} onChange={n => patch({ rr1: n })} suffix="×" step={0.5} />
-        <NumField label="Second target, times risk" value={draft.rr2} onChange={n => patch({ rr2: n })} suffix="×" step={0.5} />
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button className="btn btn-primary" disabled={!changed || busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
-        {changed && !busy && <button className="btn" onClick={() => { setDraft(saved); setError(null) }}>Undo</button>}
-        {error && <p className="text-sm text-down">Not saved: {error}</p>}
-      </div>
+      <DraftForm form={form}>
+        <div className="grid grid-cols-2 items-end gap-3">
+          <NumField name="capital" value={draft.capital} onChange={n => patch({ capital: n })} suffix="₹" />
+          <NumField name="riskPct" value={draft.riskPct} onChange={n => patch({ riskPct: n })} suffix="%" max={100} />
+          <NumField name="maxPositionPct" value={draft.maxPositionPct} onChange={n => patch({ maxPositionPct: n })} suffix="%" max={100} />
+          <NumField name="roundTripCostPct" value={draft.roundTripCostPct} onChange={n => patch({ roundTripCostPct: n })} suffix="%" max={100} />
+          <NumField name="rr1" value={draft.rr1} onChange={n => patch({ rr1: n })} suffix="×" />
+          <NumField name="rr2" value={draft.rr2} onChange={n => patch({ rr2: n })} suffix="×" />
+        </div>
+      </DraftForm>
       <p className="note">Charges are an estimate of brokerage, taxes, exchange fees and slippage. Check your broker&rsquo;s contract note.</p>
     </section>
   )
 }
 
-function ConfigSection() {
+function SharedSettings() {
   const shared = useConfig(s => s.shared)
-  if (!shared) return <section className="card mt-3"><p className="text-mute">The app is using its built-in values. Once you sign in under Your devices, you can see and change every value here.</p></section>
-  return <LazyPanel loading={<Skeleton className="mt-3 h-96" />}><ConfigPanel /></LazyPanel>
+  if (!shared) return <section className="card mt-3"><p className="text-mute">The app is using its built-in values. Once you sign in under Your devices, you can change these settings here.</p></section>
+  return <LazyPanel loading={<Skeleton className="mt-3 h-96" />}><SettingsPanel /></LazyPanel>
 }
 
 function Appearance() {

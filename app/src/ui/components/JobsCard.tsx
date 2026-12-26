@@ -1,8 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { JobRun } from '../../../api/_lib/private/runs'
 import { useAuth } from '../../market/auth'
 import { loadJobs, runNow, useJobs } from '../../stores/jobs'
-import { useConfig } from '../../stores/config'
+import { saveSection, useConfig } from '../../stores/config'
 import { dateTime } from '../format'
 import { SignIn } from './SignIn'
 import { Skeleton } from './bits'
@@ -24,9 +24,19 @@ export function JobsCard() {
   const auth = useAuth()
   const { jobs, runs, problem, loaded, running, message } = useJobs()
   const nightly = useConfig(s => s.values.jobs.nightly)
+  const shared = useConfig(s => s.shared)
+  const [saving, setSaving] = useState(false)
+  const [notSaved, setNotSaved] = useState<string | null>(null)
   // Development serves the jobs without a sign-in.
   const open = auth.signedIn || import.meta.env.DEV
   const working = running !== null || runs.some(r => r.status === 'running')
+
+  async function setNightly(id: string, on: boolean) {
+    setSaving(true)
+    // In the order the server lists them, which is the order they depend on each other.
+    setNotSaved(await saveSection('jobs', { nightly: jobs.map(j => j.id).filter(x => (x === id ? on : nightly.includes(x))) }))
+    setSaving(false)
+  }
 
   useEffect(() => { if (open) void loadJobs() }, [open])
   useEffect(() => {
@@ -38,14 +48,15 @@ export function JobsCard() {
   return (
     <section className="card mt-3 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="card-title">Jobs</h2><p className="text-[13px] text-mute">Work done on the server so the app only has to read the result. Which jobs run each night is in the config.</p></div>
+        <div><h2 className="card-title">Jobs</h2><p className="text-[13px] text-mute">Work done on the server so the app only has to read the result.</p></div>
       </div>
       {!open ? <SignIn why="Sign in to see and run jobs." /> : !loaded ? <Skeleton className="h-40" /> : (
         <>
           {jobs.map(j => (
             <div key={j.id} className="space-y-2">
-              <div className="text-sm font-medium">{j.label} <span className="tag ml-1">{nightly.includes(j.id) ? 'every night' : 'by hand'}</span></div>
+              <h3 className="font-semibold">{j.label}</h3>
               <p className="text-[13px] text-mute">{j.about}</p>
+              <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="size-5 accent-ink" disabled={!shared || saving} checked={nightly.includes(j.id)} onChange={e => void setNightly(j.id, e.target.checked)} />Run every night</label>
               <div className="flex flex-wrap gap-2">
                 {j.actions.map((a, i) => (
                   <button key={a.label} className={`btn ${i === 0 ? 'btn-primary' : a.confirm ? 'text-down' : ''}`} disabled={running !== null} onClick={() => { if (!a.confirm || confirm(a.confirm)) void runNow(j.id, a.params) }}>
@@ -55,6 +66,7 @@ export function JobsCard() {
               </div>
             </div>
           ))}
+          {notSaved && <p className="text-[13px] text-down" role="status">Not saved: {notSaved}</p>}
           {message && <p className={`text-[13px] ${message.ok ? 'text-up' : 'text-warn'}`} role="status">{message.text}{message.ok ? ' Reload the app to see new data.' : ''}</p>}
           <div>
             <h3 className="label mb-2">Latest runs</h3>

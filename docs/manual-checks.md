@@ -38,9 +38,10 @@ Before you start, note the Risk and sizing values in the live app. A preview has
 - [ ] Sign in on a second device. Stocks starred on either one show on both. *(It starts empty: what the live app has stored on a device is not visible here. That move is checked in part 3.)*
 - [ ] Star a stock on the phone, then open the app on the laptop: it is there within a minute.
 - [ ] Turn on flight mode, change a note, turn it off again: the note reaches the other device.
-- [ ] More → **Config**: change a value, add a note, Save. A new version appears in the history.
-- [ ] Type a word where a number belongs and Save: it is refused, with the line number.
-- [ ] **Restore** the earlier version: its values are back.
+- [ ] On a stock you follow, type a note and press **Save**: it says Saved. Type more and leave the page without saving: it is kept too.
+- [ ] More → **Scanners and market**: change a value and Save. A new version, saying what changed, appears under Earlier versions.
+- [ ] Under Stocks in the app, make the second value larger than the first and Save: it is refused, at the field.
+- [ ] **Restore** the earlier version: its values are back. *(This includes Risk and sizing.)*
 - [ ] Change **Risk and sizing** and Save: the trade plan on a chart uses the new numbers, on both devices.
 
 ### Jobs (step 5)

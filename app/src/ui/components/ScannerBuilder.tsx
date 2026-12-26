@@ -3,6 +3,7 @@ import {
   OPERATORS, fieldOperand, newGroup, newRule, valueOperand, validateTree,
   type Group, type Node, type Operand, type Rule, type ScannerConfig,
 } from '../../domain/scanner'
+import { NAMES, RANKING } from '../../config/names'
 import { FIELDS } from '../../domain/fields'
 import { Icon } from './bits'
 import { FIELD_GROUPS } from '../../domain/indicator'
@@ -130,9 +131,9 @@ export function ScannerBuilder({ initial, sectors, onSave, onCancel, isNew }: { 
             <h3 className="mb-1 font-semibold">Ranking weights</h3>
             <p className="mb-3 text-[13px] text-mute">Filtering and ranking are separate. Matches are ordered by this setup score. Weight 0 turns a factor off.</p>
             <div className="grid gap-3 sm:grid-cols-2">
-              {([['trend', 'Trend alignment'], ['relStrength', 'Relative strength'], ['volume', 'Volume confirmation'], ['momentum', 'Momentum']] as const).map(([k, label]) => (
+              {RANKING.map(k => (
                 <label key={k} className="block">
-                  <div className="flex justify-between text-[13px]"><span>{label}</span><span className="text-ink">{draft.ranking[k]}</span></div>
+                  <div className="flex justify-between text-[13px]"><span>{NAMES[k]}</span><span className="text-ink">{draft.ranking[k]}</span></div>
                   <input type="range" min={0} max={5} step={1} value={draft.ranking[k]} className="h-11 w-full accent-ink" onChange={e => setDraft({ ...draft, ranking: { ...draft.ranking, [k]: Number(e.target.value) } })} />
                 </label>
               ))}

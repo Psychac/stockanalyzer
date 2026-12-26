@@ -1,4 +1,4 @@
-import { lazy, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { lazy, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { STATUSES, type ShortlistStatus } from '../../db/db'
 import { STUDIES } from '../../domain/fields'
 import { isIntraday } from '../../domain/timeframes'
@@ -10,11 +10,13 @@ import { useSettings } from '../../stores/config'
 import { useLive } from '../../stores/live'
 import { useMarket } from '../../stores/market'
 import { back } from '../../stores/nav'
+import { errText, reportProblem } from '../../stores/problems'
 import { setFor, useStocks } from '../../stores/stocks'
 import { updateItem, useWatchlist } from '../../stores/watchlist'
 import { isSynthetic } from '../../providers/registry'
 import { Disclaimer, Facts, Icon, NoData, Pass, Segmented, Skeleton, StarButton, exchangeOf } from '../components/bits'
 import { chartHeight, studiesFor, type ChartOptions } from '../components/chartOptions'
+import { SaveBar } from '../components/form'
 import { LazyPanel } from '../components/LazyPanel'
 import { TF_NAME, TimeframeBar, useChartTimeframe, useTimeframeData } from '../components/timeframe'
 import { dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
@@ -182,7 +184,7 @@ function StockView({ set }: { set: CandleSet }) {
               </details>
             )}
           </section>
-          {watched && <Notes id={id} />}
+          {watched && <Notes key={id} id={id} />}
         </div>
         <Why plan={plan} />
       </div>
@@ -203,11 +205,34 @@ function Why({ plan }: { plan: Judged }) {
   )
 }
 
-/** The group and note you keep on a stock you follow. Saved as you leave the field. */
+/** The group and note you keep on a stock you follow. */
 function Notes({ id }: { id: string }) {
   const item = useWatchlist(s => s.shortlist.find(x => x.instrumentId === id))
   const uid = useId()
+  /** What is typed and not saved yet. */
+  const [text, setText] = useState<string | null>(null)
+  const [state, setState] = useState<{ busy?: boolean; saved?: boolean; error?: string | null }>({})
+  const changed = text !== null && text !== item?.note
+  const unsaved = useRef<string | null>(null)
+  useEffect(() => { unsaved.current = changed ? text : null })
+  // Leaving the page or the app keeps what was typed too: forgetting to press Save must not lose a note.
+  useEffect(() => {
+    const keep = () => { if (unsaved.current !== null) void updateItem(id, { note: unsaved.current }).catch((e: unknown) => reportProblem('Your note', e)) }
+    const hidden = () => { if (document.visibilityState === 'hidden') keep() }
+    document.addEventListener('visibilitychange', hidden)
+    return () => { document.removeEventListener('visibilitychange', hidden); keep() }
+  }, [id])
   if (!item) return null
+
+  async function save() {
+    if (text === null) return
+    setState({ busy: true })
+    try {
+      await updateItem(id, { note: text })
+      setText(null)
+      setState({ saved: true })
+    } catch (e) { setState({ error: errText(e) }) }
+  }
   return (
     <section className="card mt-3">
       <h2 className="card-title">Your notes</h2>
@@ -215,8 +240,11 @@ function Notes({ id }: { id: string }) {
       <select id={`${uid}g`} className="field font-semibold" value={item.status} onChange={e => void updateItem(id, { status: e.target.value as ShortlistStatus })}>
         {STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
       </select>
-      <label htmlFor={`${uid}n`} className="label mt-3 mb-1 block">Note</label>
-      <textarea id={`${uid}n`} key={item.note} rows={3} className="field resize-y" placeholder="Why you follow it, and what would change your mind" defaultValue={item.note} onBlur={e => { if (e.target.value !== item.note) void updateItem(id, { note: e.target.value }) }} />
+      <form onSubmit={e => { e.preventDefault(); void save() }}>
+        <label htmlFor={`${uid}n`} className="label mt-3 mb-1 block">Note</label>
+        <textarea id={`${uid}n`} rows={3} maxLength={20_000} className="field mb-2 resize-y py-2" placeholder="Why you follow it, and what would change your mind" value={text ?? item.note} disabled={state.busy} onChange={e => { setText(e.target.value); setState({}) }} />
+        <SaveBar changed={changed} {...state} undo={() => { setText(null); setState({}) }} />
+      </form>
       <p className="note mt-2">Added {dateOnly(item.addedAt)}, from {item.source}.</p>
     </section>
   )

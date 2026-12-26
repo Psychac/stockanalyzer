@@ -45,7 +45,7 @@ export async function saveConfig(db: Client, change: Change, note: string, base:
     sql: 'INSERT INTO config_versions (created_at, yaml, note) SELECT ?, ?, ? WHERE (SELECT COALESCE(MAX(id), 0) FROM config_versions) = ?',
     args: [new Date(now).toISOString(), yaml, note, base],
   })
-  if (!r.rowsAffected) return { ok: false, status: 409, error: 'The config was changed on another device. Nothing was saved. Reload it and make your change again.' }
+  if (!r.rowsAffected) return { ok: false, status: 409, error: 'The settings were changed on another device. They arrive here within a minute; then make your change again.' }
   return { ok: true, id: Number(r.lastInsertRowid), config: parsed.config }
 }
 

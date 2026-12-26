@@ -103,7 +103,7 @@ Rules for every source: store the raw file unchanged, record source and fetch ti
 
 ## Config and registries
 
-- **Config** is one YAML document validated by a schema, stored as versions in the private database. Each module owns its section (`sources`, `jobs`, `live`, `alerts`, `rules`, `metals`, `charges`, `strategies`, …). Every save is a new version; any version can be restored; every recommendation records the version it used.
+- **Config** is one YAML document validated by a schema, stored as versions in the private database. Each module owns its section (`sources`, `jobs`, `live`, `alerts`, `rules`, `metals`, `charges`, `strategies`, …). It is edited in the app through settings forms, never as raw text. Every save is a new version; any version can be restored; every recommendation records the version it used.
 - **Registries** are how Advofin grows. Adding one is one module plus its config section:
 
 | Registry | Interface | Entries today | Next |
@@ -162,7 +162,7 @@ A TypeScript PWA on Vercel with 204 passing tests: market-wide NSE and BSE end-o
 | Name and navigation | Stock Analyzer: Dashboard, Discover, Shortlist, Charts, Settings | Advofin: Markets, Portfolio (from Phase 4), Swing, More; one stock page for everything |
 | State | One 775-line `store.ts` with races after awaits | Small stores per area; each re-reads state after an await; a load token drops stale results |
 | Registries | Providers have a contract; the rest is wired by hand | One registry helper used by providers, sources, jobs, indicators and scanners |
-| Config | Values scattered in code (liquidity floors, index list, which jobs run, scanner defaults) | One schema (Zod) in `src/config`; versions stored in the private database; Settings shows it as YAML with history and Restore. If the database is unreachable, jobs run on the built-in defaults and flag the run. The cron time stays in `vercel.json` |
+| Config | Values scattered in code (liquidity floors, index list, which jobs run, scanner defaults) | One schema (Zod) in `src/config`; versions stored in the private database; More shows it as settings forms, never as raw text, with history and Restore. If the database is unreachable, jobs run on the built-in defaults and flag the run. The cron time stays in `vercel.json` |
 | User data | Watchlist, scanners and settings in IndexedDB on one device | In the private database (Turso) through functions, so phone and laptop match; IndexedDB stays as the offline cache |
 | Jobs | One ingest endpoint | A job registry with a `job_runs` table; the ingest becomes the first job; Data screen shows runs and Run now |
 | Delivery | No CI | GitHub Actions: `tsc`, `vitest`, build, `oxlint` (no empty catch) on every push |
@@ -181,7 +181,7 @@ A TypeScript PWA on Vercel with 204 passing tests: market-wide NSE and BSE end-o
 
 - [ ] CI is green on every push, and the existing 204 tests still pass.
 - [ ] Switching data source quickly or polling during a load never shows the old source’s data.
-- [ ] Saving config creates a version; invalid YAML is refused; Restore works.
+- [ ] Saving config creates a version; an invalid value is refused; Restore works.
 - [ ] A watchlist change on the phone shows on the laptop.
 - [ ] A dummy provider and a dummy indicator, each added as one module, appear in the app with no other code changed.
 
