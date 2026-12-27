@@ -55,9 +55,9 @@ Before you start, note the Risk and sizing values in the live app. A preview has
 
 ### Brokers (step 3 reorganised these)
 
-- [ ] **FYERS**: More → Price source → FYERS, log in. The app returns to Price source. In market hours the top line says the prices are live and prices change about once a minute.
+- **FYERS**: skipped, as there is no account to test with. Its login and live prices have not been checked with a real account.
 - [ ] **ICICI Breeze**: log in, press **Run test**. Every stage passes; in market hours prices move by themselves.
-- [ ] Switch quickly between End-of-day, FYERS and Breeze: the prices always belong to the source that is selected.
+- [ ] Switch quickly between End-of-day, Demo and Breeze: the prices always belong to the source that is selected.
 
 ### Screens (step 6)
 
@@ -77,7 +77,7 @@ Checked here in a desktop browser at phone and laptop sizes, with demo and real 
 The browser now blocks anything the app is not meant to load. Tried here on the production build with no violations; the preview is the first real deployment that has it.
 
 - [ ] On a laptop, open the preview with the browser's console showing (F12). Go through Markets, a stock, a 5m chart, Swing and More: no red line mentions "Content Security Policy". *(Vercel's own comment toolbar, `vercel.live`, may be blocked on previews. That is fine: it is not part of the app.)*
-- [ ] The same while logged in to FYERS, and to ICICI Breeze with **Run test**, in market hours. Their live connections could not be tried here with a real login.
+- [ ] The same while logged in to ICICI Breeze with **Run test**, in market hours. Its live connection could not be tried here with a real login.
 
 ### Charts
 
