@@ -88,7 +88,8 @@ Each source is an adapter in the sources registry. Sources marked verify are tes
 | --- | --- | --- | --- |
 | Daily prices, delivery % | NSE `sec_bhavdata_full`, BSE UDiFF bhavcopy | Breeze daily candles (NSE) | Built and verified from Vercel (delivery % not yet stored) |
 | Universe and search | Exchange files, Upstox instrument master, Breeze security master | — | Built for liquid stocks |
-| Sector | Nifty Total Market list (about a third of stocks) | — | Built; coverage gap open |
+| Sector | Nifty Total Market, Microcap 250 and IPO lists, matched to both exchanges by ISIN | Shown as unknown | Total Market built (about a third of stocks); the other two are Phase 1 |
+| Surveillance (ASM, GSM) | NSE `REG1_IND<ddmmyy>.csv` in `nsearchives.nseindia.com/content/cm/`, matched to BSE by ISIN | Shown as unknown | Opened and checked on 26 Dec 2026, not yet from Vercel. In it 100 means not flagged and 0 is a real GSM stage |
 | Index levels | NSE index closing file | Upstox index candles (also gives Sensex, BSE 500, Bankex) | Upstox built; undocumented endpoint, may close |
 | Corporate actions | Previous-close ratio in the daily files | Exchange corporate-action files | Built; no real split fixture yet |
 | Trading calendar | NSE and BSE holiday lists | A bundled YAML for the year | Not built |
@@ -135,7 +136,7 @@ Rules for every source: store the raw file unchanged, record source and fetch ti
 - [ ] Does a real Breeze token stream ticks to the browser, including index ticks, and how long does a session last? (Phase 3)
 - [ ] Where can we get Sensex and BSE index closes if Upstox closes its public endpoint? (Phase 1)
 - [x] Market files keep only liquid stocks (about 2,400 per exchange); a holding outside them is priced privately from Phase 4 (see `decisions.md`)
-- [ ] Which free source can give sectors for the two-thirds of stocks the Nifty list misses? (Phase 1)
+- [x] Sectors come from three official Nifty lists; no clean free source covers every stock, so the rest show as unknown (see `decisions.md`)
 - [ ] Do the Groww and ICICI Direct exports include buy dates, and if not, which report gives them? (before Phase 4)
 - [ ] What are your gold and silver targets and bands, and how much do you buy of each every week? (before Phase 6)
 - [ ] Which of your holdings should count together as one sector for the sector cap (for example, all private banks)? (before Phase 8)
@@ -204,7 +205,10 @@ The daily ingest (Vercel cron at 20:00 IST) fetches NSE `sec_bhavdata_full` and 
 | No holiday calendar; “2 trading days old” guesses | `calendar` job and `trading_calendar` table from the NSE and BSE holiday lists; every job and staleness check asks it |
 | Delivery % dropped at ingest | Stored per day; shown on the stock page; available to scanners |
 | Liquidity averaged only over days traded | Averaged over all sessions, with the floors in config |
-| No tradability flags | Per stock per day: series (T2T, SME), ASM/GSM surveillance, circuit-locked close; scanners and trade plans can exclude them |
+| No tradability flags | Per stock per day: series (T2T, SME; on BSE from its group code), ASM/GSM surveillance, circuit-locked close; scanners and trade plans can exclude them. A stock listed only on BSE has surveillance status unknown, never clear, and scans leave it out unless a config setting includes it |
+| Surveillance file comes out close to the job (19:40 and 19:55 IST on two days checked; the job starts at 20:00) | If the day's file is not there yet, try again later in the evening. Until it arrives, show the last known status with its date |
+| Sector known for about a third of stocks | Add the Nifty Microcap 250 and IPO lists (751 to 869 companies). A sector filter says how many stocks it left out because their sector is unknown |
+| SME stocks kept on BSE but dropped on NSE | Kept on both, above the same liquidity floors, and marked SME wherever they appear. Scans leave them out unless a config setting or the scanner includes them. They trade in fixed lots, so a trade plan rounds to whole lots |
 | Dropped stocks disappear from history | Kept with an inactive flag, so later backtests see them |
 | NSE indices only from Upstox (undocumented) | NSE index closing file first; Upstox stays the fallback and the only source for BSE indices |
 | Silent failures | Telegram alert on any failed or one-sided day (alerts registry, first entry) |
@@ -225,8 +229,8 @@ The daily ingest (Vercel cron at 20:00 IST) fetches NSE `sec_bhavdata_full` and 
 
 ### Open items
 
-- A free source for sectors beyond the Nifty list’s third of stocks.
-- A free source for ASM/GSM lists that works from Vercel.
+- Does the NSE surveillance file download from Vercel? The daily prices already come from the same server.
+- Where to get lot sizes for NSE SME stocks. BSE's daily file has a lot size column.
 
 ## Phase 2 — History and charts
 
