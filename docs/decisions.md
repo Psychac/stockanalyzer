@@ -4,6 +4,7 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-27 | Market files keep only liquid stocks (about 2,400 per exchange). From Phase 4, a holding outside them is priced separately and stored with the private data | Chosen by the owner. Thinly traded stocks give false signals and stops that may not fill, and more stocks make every download bigger. Adding a holding to a public file could reveal what is owned | Every listed stock |
 | 2026-12-26 | The config is edited through settings forms; the YAML editor is gone. It is still stored as one YAML document, and the server still accepts one | Asked for by the owner: raw text is easy to get wrong on a phone. The storage and history did not need to change | Keep the editor as an advanced option; store JSON |
 | 2026-12-26 | The app writes what a save changed into its history | Replaces the typed note and the raw view of a version, so there is still something to choose by when restoring | A typed note; showing the old document |
 | 2026-12-26 | Nifty 50, Nifty 500 and BSE 500 cannot be removed from the indices | Stocks are compared with them | Allow it and lose relative strength |

@@ -134,7 +134,7 @@ Rules for every source: store the raw file unchanged, record source and fetch ti
 - [x] Login: password only in Phase 0; a 6-digit code is added in Phase 4, before holdings are stored
 - [ ] Does a real Breeze token stream ticks to the browser, including index ticks, and how long does a session last? (Phase 3)
 - [ ] Where can we get Sensex and BSE index closes if Upstox closes its public endpoint? (Phase 1)
-- [ ] Should the market files keep only liquid stocks (about 2,400 per exchange, as now) or every listed stock? (Phase 1)
+- [x] Market files keep only liquid stocks (about 2,400 per exchange); a holding outside them is priced privately from Phase 4 (see `decisions.md`)
 - [ ] Which free source can give sectors for the two-thirds of stocks the Nifty list misses? (Phase 1)
 - [ ] Do the Groww and ICICI Direct exports include buy dates, and if not, which report gives them? (before Phase 4)
 - [ ] What are your gold and silver targets and bands, and how much do you buy of each every week? (before Phase 6)
@@ -225,7 +225,6 @@ The daily ingest (Vercel cron at 20:00 IST) fetches NSE `sec_bhavdata_full` and 
 
 ### Open items
 
-- Liquid stocks only (about 2,400 per exchange) or every listed stock?
 - A free source for sectors beyond the Nifty list’s third of stocks.
 - A free source for ASM/GSM lists that works from Vercel.
 
@@ -319,6 +318,7 @@ Phase 4 brings every holding into one portfolio: ICICI Direct through Breeze, Gr
 - Lots (date, quantity, price) drive holding period and tax. Missing buy dates can be entered by hand or from a tradebook upload.
 - Each hand-kept account shows when it was last updated; reviews flag accounts not updated for `holdings.stale_days` (7).
 - Holdings live only in the private database, never in market files.
+- A holding missing from the market files, which keep only liquid stocks, gets its price separately; that price is stored with the private data, because adding the stock to a public file could reveal what is owned.
 - Sign-in gains a 6-digit code before the first holding is stored.
 
 ### Data
