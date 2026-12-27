@@ -27,31 +27,31 @@ A preview that has the same variables uses your real database and your real publ
 
 ### Deployment
 
-- [ ] Vercel's build finishes with no error. *(The functions now use code from `src/`, which has only been tried in plain Node, not on Vercel.)*
-- [ ] Markets shows index levels and market data with the date of the last trading day.
+- [X] Vercel's build finishes with no error. *(The functions now use code from `src/`, which has only been tried in plain Node, not on Vercel.)*
+- [X] Markets shows index levels and market data with the date of the last trading day.
 
 ### Sign-in and sharing (step 4)
 
 Before you start, note the Risk and sizing values in the live app. A preview has its own address, so it cannot see them, and whatever you save here becomes the shared config for the live app too.
 
-- [ ] More → **Your devices**: after signing in it says "Up to date". "Not set up" means the Turso variables are missing.
-- [ ] Sign in on a second device. Stocks starred on either one show on both. *(It starts empty: what the live app has stored on a device is not visible here. That move is checked in part 3.)*
-- [ ] Star a stock on the phone, then open the app on the laptop: it is there within a minute.
-- [ ] Turn on flight mode, change a note, turn it off again: the note reaches the other device.
-- [ ] On a stock you follow, type a note and press **Save**: it says Saved. Type more and leave the page without saving: it is kept too.
-- [ ] More → **Scanners and market**: change a value and Save. A new version, saying what changed, appears under Earlier versions.
-- [ ] Under Stocks in the app, make the second value larger than the first and Save: it is refused, at the field.
-- [ ] **Restore** the earlier version: its values are back. *(This includes Risk and sizing.)*
-- [ ] Change **Risk and sizing** and Save: the trade plan on a chart uses the new numbers, on both devices.
+- [X] More → **Your devices**: after signing in it says "Up to date". "Not set up" means the Turso variables are missing.
+- [X] Sign in on a second device. Stocks starred on either one show on both. *(It starts empty: what the live app has stored on a device is not visible here. That move is checked in part 3.)*
+- [X] Star a stock on the phone, then open the app on the laptop: it is there within a minute.
+- [X] Turn on flight mode, change a note, turn it off again: the note reaches the other device.
+- [X] On a stock you follow, type a note and press **Save**: it says Saved. Type more and leave the page without saving: it is kept too.
+- [X] More → **Scanners and market**: change a value and Save. A new version, saying what changed, appears under Earlier versions.
+- [X] Under Stocks in the app, make the second value larger than the first and Save: it is refused, at the field.
+- [X] **Restore** the earlier version: its values are back. *(This includes Risk and sizing.)*
+- [X] Change **Risk and sizing** and Save: the trade plan on a chart uses the new numbers, on both devices.
 
 ### Jobs (step 5)
 
-- [ ] More → **Data and jobs** → **Update now**. It finishes with "Added … days" or "Nothing new", and the run appears under Latest runs as Done.
-- [ ] Press **Update now** again straight away: it says the last one finished a short while ago.
-- [ ] **Refresh company info** finishes as Done. *(This is the first real run against Upstox since the data sources were reorganised.)*
-- [ ] Open Data and jobs on a second device while a job runs: it shows as Running, with its progress.
-- [ ] Any warning under a run makes sense to you. "Indices behind" is normal in the evening and should be gone the next morning.
-- [ ] Optional, about 6 minutes: **Rebuild all**. The run continues by itself until Done, and the app keeps showing the old data meanwhile.
+- [X] More → **Data and jobs** → **Update now**. It finishes with "Added … days" or "Nothing new", and the run appears under Latest runs as Done.
+- [X] Press **Update now** again straight away: it says the last one finished a short while ago.
+- [X] **Refresh company info** finishes as Done. *(This is the first real run against Upstox since the data sources were reorganised.)*
+- [X] Open Data and jobs on a second device while a job runs: it shows as Running, with its progress.
+- [X] Any warning under a run makes sense to you. "Indices behind" is normal in the evening and should be gone the next morning.
+- [X] Optional, about 6 minutes: **Rebuild all**. The run continues by itself until Done, and the app keeps showing the old data meanwhile.
 
 ### Brokers (step 3 reorganised these)
 
@@ -76,19 +76,19 @@ Checked here in a desktop browser at phone and laptop sizes, with demo and real 
 
 The browser now blocks anything the app is not meant to load. Tried here on the production build with no violations; the preview is the first real deployment that has it.
 
-- [ ] On a laptop, open the preview with the browser's console showing (F12). Go through Markets, a stock, a 5m chart, Swing and More: no red line mentions "Content Security Policy". *(Vercel's own comment toolbar, `vercel.live`, may be blocked on previews. That is fine: it is not part of the app.)*
+- [X] On a laptop, open the preview with the browser's console showing (F12). Go through Markets, a stock, a 5m chart, Swing and More: no red line mentions "Content Security Policy". *(Vercel's own comment toolbar, `vercel.live`, may be blocked on previews. That is fine: it is not part of the app.)*
 - [ ] The same while logged in to ICICI Breeze with **Run test**, in market hours. Its live connection could not be tried here with a real login.
 
 ### Charts
 
-- [ ] A stock's 5m and 1h charts load. *(They come from Upstox, which could not be reached from the development network.)*
-- [ ] An index chart does too, for example Nifty 50 and Sensex.
-- [ ] More → Backup and restore: export a file, then import it again. The counts match.
+- [X] A stock's 5m and 1h charts load. *(They come from Upstox, which could not be reached from the development network.)*
+- [X] An index chart does too, for example Nifty 50 and Sensex.
+- [X] More → Backup and restore: export a file, then import it again. The counts match.
 
 ## 3. After merging to `main`
 
-- [ ] An old bookmark, for example one ending in `#/shortlist`, opens Markets.
-- [ ] The live app shows what you had before: starred stocks, notes and your own scanners. Do this on each device you used. If an installed app still looks old, close and reopen it once.
-- [ ] More → **Risk and sizing** has the values you want. If you saved any config on the preview, that version is in use now, not what this device had before: enter your own values and Save.
-- [ ] **The next trading day after about 21:00 IST**: Latest runs has a "nightly" run that is Done. Vercel only runs the schedule for the live app, so this cannot be checked earlier.
+- [X] An old bookmark, for example one ending in `#/shortlist`, opens Markets.
+- [X] The live app shows what you had before: starred stocks, notes and your own scanners. Do this on each device you used. If an installed app still looks old, close and reopen it once.
+- [X] More → **Risk and sizing** has the values you want. If you saved any config on the preview, that version is in use now, not what this device had before: enter your own values and Save.
+- [X] **The next trading day after about 21:00 IST**: Latest runs has a "nightly" run that is Done. Vercel only runs the schedule for the live app, so this cannot be checked earlier.
 - [ ] Vercel → Settings → Cron Jobs shows one job, `/api/jobs?nightly=1`.
