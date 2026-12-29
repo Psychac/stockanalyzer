@@ -234,6 +234,8 @@ The daily ingest (Vercel cron at 20:00 IST) fetches NSE `sec_bhavdata_full` and 
 
 ## Phase 2 — History and charts
 
+*Exception to the build order, 29 Dec 2026: the Indicators and Layouts rows may be built before Phase 1 is closed. Depth, Backfill and Adjustment may not.*
+
 Phase 2 extends history from about one year to 10+ years, makes split adjustment exact and reversible, and turns indicators into a registry.
 
 ### Already built

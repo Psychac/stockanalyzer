@@ -4,6 +4,7 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-29 | Phase 2's indicators and chart layouts may start before Phase 1 is closed, on a branch of their own. Split adjustment and the long history wait until it is | Chosen by the owner. Phase 1 still needs 10 trading days of nightly runs, and these two parts do not touch the nightly job. The other two do, and would disturb what is being checked | Wait for all of Phase 1; start all of Phase 2 |
 | 2026-12-29 | Run now for chosen dates takes a first day only and always goes on to the latest | Days have to be applied in order: each one's previous close is what adjusts the days before it. Prices adjusted for a split may come out one paisa different | A first and a last day |
 | 2026-12-29 | When fetching days again fails, it is dropped and nothing changes, while a full rebuild waits and goes on later | The published data is usable as it is, and waiting for one exchange would keep new days from the app | Wait, like a rebuild |
 | 2026-12-29 | Each source's last success is one row in `source_status`, written after every run. A source that has nothing out yet is left as it was | The run history shows runs, not which source failed, and is cut after 180 days | Work it out from the run history |
