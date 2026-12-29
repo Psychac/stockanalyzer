@@ -98,7 +98,7 @@ describe('what is registered', () => {
   })
   // Saved scanners and chart choices refer to these ids, so losing one breaks what is on people's devices.
   it('still has every field saved scanners can refer to', () => {
-    const ids = ['close', 'open', 'high', 'low', 'volume', 'tradedValue', 'avgTradedValue', 'pctChange', 'gap', 'relVolume', 'sma', 'ema', 'vwap', 'rsi', 'macd', 'macdSignal', 'macdHist', 'atr', 'atrPct', 'highest', 'lowest', 'prevClose', 'relStrength', 'midpoint']
+    const ids = ['close', 'open', 'high', 'low', 'volume', 'tradedValue', 'avgTradedValue', 'pctChange', 'gap', 'relVolume', 'delivery', 'avgDelivery', 'sma', 'ema', 'vwap', 'rsi', 'macd', 'macdSignal', 'macdHist', 'atr', 'atrPct', 'highest', 'lowest', 'prevClose', 'relStrength', 'midpoint']
     expect(FIELDS.list.map(x => x.id).sort()).toEqual(ids.sort())
   })
   it('has no preset or study that uses a missing field', () => {

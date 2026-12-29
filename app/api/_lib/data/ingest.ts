@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
-import { admissible, applyDay, emptyHistory, mergeHistories, prune, sliceOf, type DayRow, type History } from './history.js'
+import { PARTS, admissible, applyDay, emptyHistory, mergeHistories, partOf, sliceOf, updateActive, type DayRow, type History } from './history.js'
 import { buildPulse } from './pulse.js'
 import { afterClose } from './refresh.js'
 import { buildSearchIndex, enrichHistory, enrichRow, type Meta } from './meta.js'
@@ -23,7 +23,7 @@ import entries from '../sources/index.js'
  * adjusted, which fields exist). The next ingest then rebuilds the history from scratch by itself, so a deploy that changes the
  * data fixes the data without anyone running a special command. Never bump it for changes that only affect new days.
  */
-export const DATA_VERSION = 2
+export const DATA_VERSION = 3
 
 export const SOURCES = registry<Source>('source', entries)
 const PRICES = SOURCES.list.filter((s): s is PriceSource => s.kind === 'prices')
@@ -106,7 +106,7 @@ const filesOf = (x: Manifest): string[] => [
 /** Rebuild history from the latest snapshot plus deltas. */
 async function load(store: Store, m: Manifest): Promise<History> {
   const parts: History[] = []
-  for (const ex of ['NSE', 'BSE'] as const) {
+  for (const ex of PARTS) {
     const ref = m.snapshots[ex]
     const p = ref ? await store.getJson<History>(ref.file) : null
     if (p) parts.push(p)
@@ -268,11 +268,13 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   const stale: string[] = []
   const foldIntoSnapshot = rebuild || metaFresh || !m.snapshots.NSE || newDays.length > 3 || new Set(m.deltas.map(x => x.date)).size + newDays.length > 7
   if (foldIntoSnapshot) {
-    prune(h, config.keepTurnover)
+    updateActive(h, config)
     next.snapshots = {}
-    for (const ex of ['NSE', 'BSE'] as const) {
+    for (const ex of PARTS) {
+      const slice = sliceOf(h, ex)
+      if (ex === 'INACTIVE' && !Object.keys(slice.stocks).length) continue
       const file = `snapshot-${ex}-${res.latestDate}-r${rev}.json.gz`
-      urls[file] = await deps.store.putJson(file, sliceOf(h, ex))
+      urls[file] = await deps.store.putJson(file, slice)
       res.wrote.push(file)
       next.snapshots[ex] = { file, date: res.latestDate!, rev }
     }
@@ -297,8 +299,8 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   } else {
     next.deltas = [...m.deltas]
     for (const day of newDays) {
-      for (const ex of ['NSE', 'BSE'] as const) {
-        const rows = day.rows.filter(r => r.ex === ex)
+      for (const ex of PARTS) {
+        const rows = day.rows.filter(r => partOf(h.stocks[r.id] ?? r) === ex)
         if (!rows.length) continue
         const file = `delta-${ex}-${day.date}.json.gz`
         urls[file] = await deps.store.putJson(file, rows)

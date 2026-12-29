@@ -99,3 +99,12 @@ export function planWords(plan: TradePlan, sizing: Sizing | null, riskPct: numbe
   }
 }
 const rupees = (n: number) => `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(n)}`
+
+/** The latest delivery figure beside the average of the `usualOver` days before it. Null when there is none, as for BSE stocks. */
+export function deliveryWords(candles: Candle[], usualOver: number): { pct: number; usual: number | null; t: number } | null {
+  const known = candles.filter(c => c.d !== undefined)
+  const last = known.at(-1)
+  if (!last) return null
+  const before = known.slice(-1 - usualOver, -1)
+  return { pct: last.d!, usual: before.length === usualOver ? Math.round(before.reduce((a, c) => a + c.d!, 0) / usualOver) : null, t: last.t }
+}

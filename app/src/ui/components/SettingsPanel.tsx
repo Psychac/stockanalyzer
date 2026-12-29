@@ -49,15 +49,16 @@ function Scanners() {
 
 function Stocks() {
   const market = useConfig(s => s.values.market)
-  const form = useDraft({ admitTurnover: market.admitTurnover, keepTurnover: market.keepTurnover }, v => saveSection('market', v))
+  const form = useDraft({ admitTurnover: market.admitTurnover, keepTurnover: market.keepTurnover, recentSessions: market.recentSessions }, v => saveSection('market', v))
   const { draft, patch } = form
   return (
     <section className="card mt-3 space-y-4">
-      <div><h2 className="card-title">Stocks in the app</h2><p className="note mt-1">A stock is added on a day this much of it is traded, and dropped when its average falls below the second value. Used from the next update of the market data.</p></div>
+      <div><h2 className="card-title">Stocks in the app</h2><p className="note mt-1">A stock is added on a day this much of it is traded, and dropped when its average falls below the second value. Days without a trade count as zero. It comes back once its average over the recent sessions reaches the first value. Used from the next update of the market data.</p></div>
       <DraftForm form={form}>
         <div className="grid grid-cols-2 items-end gap-3">
           <NumField name="admitTurnover" value={draft.admitTurnover / LAKH} onChange={n => patch({ admitTurnover: Math.round(n * LAKH) })} suffix="₹ lakh" />
           <NumField name="keepTurnover" value={draft.keepTurnover / LAKH} onChange={n => patch({ keepTurnover: Math.round(n * LAKH) })} suffix="₹ lakh" max={draft.admitTurnover / LAKH} />
+          <NumField name="recentSessions" value={draft.recentSessions} onChange={n => patch({ recentSessions: n })} suffix="sessions" max={260} />
         </div>
       </DraftForm>
     </section>

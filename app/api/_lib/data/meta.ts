@@ -76,9 +76,9 @@ export function enrichHistory(h: History, meta: Meta): number {
 export type SearchItem = [id: string, symbol: string, name: string, isin: string, sector: string]
 export interface SearchIndex { date: string; items: SearchItem[] }
 
-/** Tiny list of every stock in the history, so a device can search without downloading any price data. */
+/** Tiny list of every active stock, so a device can search without downloading any price data. */
 export function buildSearchIndex(h: History): SearchIndex {
-  const items = Object.values(h.stocks).map((s): SearchItem => [s.id, s.sym, s.name ?? '', s.isin ?? '', s.sector ?? ''])
+  const items = Object.values(h.stocks).filter(s => !s.inactive).map((s): SearchItem => [s.id, s.sym, s.name ?? '', s.isin ?? '', s.sector ?? ''])
   items.sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]))
   return { date: h.dates[h.dates.length - 1] ?? '', items }
 }

@@ -20,6 +20,8 @@ export interface DayRow {
   /** Previous close, paise, as reported by the exchange for that day. */
   pc: number
   v: number
+  /** Share of the volume that was delivered, whole percent. Left out when the exchange gives none (BSE never does). */
+  d?: number
 }
 
 export interface Stock {
@@ -30,6 +32,10 @@ export interface Stock {
   name?: string
   sector?: string
   o: number[]; h: number[]; l: number[]; c: number[]; v: number[]
+  /** Delivery, whole percent, -1 when not known. Only on stocks that have had one. */
+  d?: number[]
+  /** Not traded enough: still recorded every day, but kept out of the files the app downloads (see `updateActive`). */
+  inactive?: true
 }
 
 export interface History {
@@ -47,24 +53,44 @@ const turnover = (c: number, v: number) => (c / 100) * v
 /**
  * Liquidity rule. About 9,700 NSE and BSE stocks trade, but thousands barely do, and shipping them all would cost ~28 MB per
  * device for rows no sensible scan would use. A new stock is admitted only on a day its turnover reaches `floor` rupees, and
- * `prune` later drops those whose average falls below a lower floor (lower, to avoid churn). Only the ingest applies it, with the
- * floors in the config: published rows have passed it already.
+ * `updateActive` later sets aside those whose average falls below a lower floor (lower, to avoid churn). Only the ingest applies
+ * it, with the floors in the config: published rows have passed it already.
  */
 export const admissible = (h: History, rows: DayRow[], floor: number) => rows.filter(r => r.id in h.stocks || turnover(r.c, r.v) >= floor)
 
-/** Drop stocks whose average turnover over the days they traded is below `floor`. Returns how many were dropped. */
-export function prune(h: History, floor: number): number {
-  let dropped = 0
-  for (const [id, s] of Object.entries(h.stocks)) {
-    let t = 0, k = 0
-    for (let i = 0; i < s.c.length; i++) if (s.c[i] > 0) { t += turnover(s.c[i], s.v[i]); k++ }
-    if (!k || t / k < floor) { delete h.stocks[id]; dropped++ }
-  }
-  return dropped
+/** Average turnover a session over the last `sessions`, or since the stock's first bar if that is later. Days without a trade count as zero. */
+export function avgTurnover(s: Stock, sessions = Infinity): number {
+  const first = s.c.findIndex(x => x > 0)
+  if (first < 0) return 0
+  const from = Math.max(first, s.c.length - sessions)
+  let t = 0
+  for (let i = from; i < s.c.length; i++) t += turnover(s.c[i], s.v[i])
+  return t / (s.c.length - from)
 }
 
-/** One exchange's slice, so a device that only wants NSE does not download BSE. */
-export const sliceOf = (h: History, ex: Exchange): History => ({ version: 1, dates: h.dates, stocks: Object.fromEntries(Object.entries(h.stocks).filter(([, s]) => s.ex === ex)) })
+export interface Floors { admitTurnover: number; keepTurnover: number; recentSessions: number }
+
+/**
+ * Decide which stocks are active: those averaging the lower floor over the whole history, or the higher one lately, so a stock
+ * that wakes up is not held back by a quiet year. The others stay in history as inactive, so a backtest can still see them. One
+ * that has not had a single day good enough to be admitted is removed: everything from when it was active is gone by then.
+ */
+export function updateActive(h: History, f: Floors): { inactive: number; removed: number } {
+  const n = { inactive: 0, removed: 0 }
+  for (const [id, s] of Object.entries(h.stocks)) {
+    delete s.inactive
+    if (avgTurnover(s) >= f.keepTurnover || avgTurnover(s, f.recentSessions) >= f.admitTurnover) continue
+    if (s.c.some((c, i) => turnover(c, s.v[i]) >= f.admitTurnover)) { s.inactive = true; n.inactive++ }
+    else { delete h.stocks[id]; n.removed++ }
+  }
+  return n
+}
+
+/** History is published in parts: a device that only wants NSE does not download BSE, and none downloads the inactive stocks. */
+export type Part = Exchange | 'INACTIVE'
+export const PARTS: readonly Part[] = ['NSE', 'BSE', 'INACTIVE']
+export const partOf = (s: Pick<Stock, 'ex' | 'inactive'>): Part => (s.inactive ? 'INACTIVE' : s.ex)
+export const sliceOf = (h: History, part: Part): History => ({ version: 1, dates: h.dates, stocks: Object.fromEntries(Object.entries(h.stocks).filter(([, s]) => partOf(s) === part)) })
 
 export function mergeHistories(parts: History[]): History {
   const out = emptyHistory()
@@ -111,9 +137,11 @@ export function applyDay(h: History, date: string, rows: DayRow[]): boolean {
       }
     }
     s.o.push(r.o); s.h.push(r.h); s.l.push(r.l); s.c.push(r.c); s.v.push(r.v)
+    if (r.d !== undefined) (s.d ??= new Array(n).fill(-1)).push(r.d)
+    else s.d?.push(-1)
   }
   for (const s of Object.values(h.stocks)) {
-    if (s.c.length === n) { s.o.push(0); s.h.push(0); s.l.push(0); s.c.push(0); s.v.push(0) }
+    if (s.c.length === n) { s.o.push(0); s.h.push(0); s.l.push(0); s.c.push(0); s.v.push(0); s.d?.push(-1) }
   }
   if (h.dates.length > MAX_SESSIONS) trim(h, h.dates.length - MAX_SESSIONS)
   return true
@@ -122,7 +150,7 @@ export function applyDay(h: History, date: string, rows: DayRow[]): boolean {
 function trim(h: History, drop: number) {
   h.dates.splice(0, drop)
   for (const [id, s] of Object.entries(h.stocks)) {
-    s.o.splice(0, drop); s.h.splice(0, drop); s.l.splice(0, drop); s.c.splice(0, drop); s.v.splice(0, drop)
+    s.o.splice(0, drop); s.h.splice(0, drop); s.l.splice(0, drop); s.c.splice(0, drop); s.v.splice(0, drop); s.d?.splice(0, drop)
     if (!s.c.some(x => x > 0)) delete h.stocks[id]
   }
 }

@@ -86,7 +86,7 @@ Each source is an adapter in the sources registry. Sources marked verify are tes
 
 | Need | Primary (free) | Fallback | Status |
 | --- | --- | --- | --- |
-| Daily prices, delivery % | NSE `sec_bhavdata_full`, BSE UDiFF bhavcopy | Breeze daily candles (NSE) | Built and verified from Vercel (delivery % not yet stored) |
+| Daily prices, delivery % | NSE `sec_bhavdata_full`, BSE UDiFF bhavcopy | Breeze daily candles (NSE) | Built and verified from Vercel. Delivery % is stored for NSE; BSE's file has none |
 | Universe and search | Exchange files, Upstox instrument master, Breeze security master | — | Built for liquid stocks |
 | Sector | Nifty Total Market, Microcap 250 and IPO lists, matched to both exchanges by ISIN | Shown as unknown | Total Market built (about a third of stocks); the other two are Phase 1 |
 | Surveillance (ASM, GSM) | NSE `REG1_IND<ddmmyy>.csv` in `nsearchives.nseindia.com/content/cm/`, matched to BSE by ISIN | Shown as unknown | Opened and checked on 26 Dec 2026, not yet from Vercel. In it 100 means not flagged and 0 is a real GSM stage |
@@ -203,13 +203,13 @@ The daily ingest (Vercel cron at 20:00 IST) fetches NSE `sec_bhavdata_full` and 
 | Gap | Change |
 | --- | --- |
 | No holiday calendar; “2 trading days old” guesses | `calendar` job and `trading_calendar` table from the NSE and BSE holiday lists; every job and staleness check asks it |
-| Delivery % dropped at ingest | Stored per day; shown on the stock page; available to scanners |
+| Delivery % dropped at ingest | Stored per day for NSE (BSE's daily file has none); shown on the stock page; available to scanners |
 | Liquidity averaged only over days traded | Averaged over all sessions, with the floors in config |
 | No tradability flags | Per stock per day: series (T2T, SME; on BSE from its group code), ASM/GSM surveillance, circuit-locked close; scanners and trade plans can exclude them. A stock listed only on BSE has surveillance status unknown, never clear, and scans leave it out unless a config setting includes it |
 | Surveillance file comes out close to the job (19:40 and 19:55 IST on two days checked; the job starts at 20:00) | If the day's file is not there yet, try again later in the evening. Until it arrives, show the last known status with its date |
 | Sector known for about a third of stocks | Add the Nifty Microcap 250 and IPO lists (751 to 869 companies). A sector filter says how many stocks it left out because their sector is unknown |
 | SME stocks kept on BSE but dropped on NSE | Kept on both, above the same liquidity floors, and marked SME wherever they appear. Scans leave them out unless a config setting or the scanner includes them. They trade in fixed lots, so a trade plan rounds to whole lots |
-| Dropped stocks disappear from history | Kept with an inactive flag, so later backtests see them |
+| Dropped stocks disappear from history | Kept with an inactive flag, so later backtests see them, in a file the app does not download |
 | NSE indices only from Upstox (undocumented) | NSE index closing file first; Upstox stays the fallback and the only source for BSE indices |
 | Silent failures | Telegram alert on any failed or one-sided day (alerts registry, first entry) |
 | One fixed cron | Ingest, calendar and later jobs are registered; config decides which run each day; Run now takes a job and date range |

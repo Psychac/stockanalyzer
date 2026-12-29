@@ -46,8 +46,8 @@ Starring an NSE stock while FYERS or Breeze is connected fetches only that stock
 
 Published by the backend (doc 5), downloaded by the client.
 
-- **Content**: per stock, arrays of open, high, low, close (integer paise) and volume aligned to a shared `dates` list; up to **260 sessions**; one history per exchange.
-- **Liquidity rule**: a stock is admitted on a day its turnover reaches Rs 50 lakh; it is dropped when its average turnover falls under Rs 25 lakh. Both values are in the config (`market`) and applied by the ingest only. Result: about 2,400 stocks per exchange.
+- **Content**: per stock, arrays of open, high, low, close (integer paise) and volume aligned to a shared `dates` list, and for NSE delivery as a whole percent (-1 when not known); up to **260 sessions**; one history per exchange.
+- **Liquidity rule**: a stock is admitted on a day its turnover reaches Rs 50 lakh; it becomes inactive when its average turnover, counting sessions without a trade as zero, falls under Rs 25 lakh, unless it averaged Rs 50 lakh over the last 20 sessions. Inactive stocks are still updated every day, in files only the server reads. The values are in the config (`market`) and applied by the ingest only. Result: about 2,400 stocks per exchange.
 - **BSE filter**: real shares only (series A, B, T, X, XT, Z and SME with an ISIN starting `INE`); ETFs, funds and bonds are dropped.
 - **Corporate actions**: bhavcopy prices are unadjusted, so each row's previous close is compared with yesterday's stored close; a difference above 0.05% back-adjusts that stock's history by the ratio, so splits and bonuses do not look like crashes.
 - **Sync** (`syncExchange`): a cache whose revision is current and date is latest costs nothing; one at or after the snapshot date applies only the daily delta files; otherwise the snapshot is downloaded and deltas applied on top. A rewrite with the same date carries a higher `rev`, which forces clients with older caches to download again.

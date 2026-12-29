@@ -26,7 +26,7 @@ class AppDB extends Dexie {
   candles!: Table<{ id: string; candles: Candle[]; fetchedAt: number }, string>
   /** One row per provider. Secrets live here, in their own table, and are never read by export. */
   credentials!: Table<{ key: string } & Record<string, unknown>, string>
-  market!: Table<{ ex: string; history: History; date: string; rev?: number }, string>
+  market!: Table<{ ex: string; history: History; date: string; rev?: number; format?: number }, string>
   scanners!: Table<ScannerConfig, string>
   shortlist!: Table<ShortlistItem, string>
   /** Changes to the watchlist and scanners that the private database does not have yet, oldest first. */
@@ -112,11 +112,17 @@ export const cacheFor = (source: DataSource): CandleCache => ({
   put: async (id, candles, fetchedAt) => { await db.candles.put({ id: `${source}:${id}`, candles, fetchedAt }) },
 })
 
+/**
+ * Raise when `applyDay` starts keeping something new. A copy an older app kept up to date would lack it from some day on, without
+ * any sign of it, so it is downloaded again.
+ */
+const MARKET_FORMAT = 2
+
 /** Not part of export/import: it is public market data that can be re-downloaded. */
 export const marketCache: MarketCache = {
-  get: async (ex: Exchange) => { const r = await db.market.get(ex); return r ? { history: r.history, date: r.date, rev: r.rev } : undefined },
+  get: async (ex: Exchange) => { const r = await db.market.get(ex); return r?.format === MARKET_FORMAT ? { history: r.history, date: r.date, rev: r.rev } : undefined },
   put: async (ex, history, date, rev) => {
-    await db.market.put({ ex, history, date, rev })
+    await db.market.put({ ex, history, date, rev, format: MARKET_FORMAT })
     // A small summary for Settings, so it does not have to read megabytes to say what is on the device.
     await db.settings.put({ key: `marketMeta:${ex}`, value: { date, rev: rev ?? 0, stocks: Object.keys(history.stocks).length, at: Date.now() } })
   },

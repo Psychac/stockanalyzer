@@ -4,11 +4,11 @@ import { STUDIES } from '../../domain/fields'
 import { isIntraday } from '../../domain/timeframes'
 import { sizePosition } from '../../domain/trade'
 import type { CandleSet } from '../../domain/types'
-import { bestPlan, company, entryOpen, planHeadline, planWords } from '../../domain/words'
+import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords } from '../../domain/words'
 import { indexStats, isGauge } from '../../indices'
 import { useSettings } from '../../stores/config'
 import { useLive } from '../../stores/live'
-import { useMarket } from '../../stores/market'
+import { marketSet, useMarket } from '../../stores/market'
 import { back } from '../../stores/nav'
 import { errText, reportProblem } from '../../stores/problems'
 import { setFor, useStocks } from '../../stores/stocks'
@@ -23,6 +23,8 @@ import { dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format
 import { judge, useWide, type Judged } from '../hooks'
 
 const PriceChart = lazy(() => import('../components/PriceChart'))
+
+const USUAL_DAYS = 20
 
 /** One page for any stock or index, wherever it was opened from. */
 export function StockPage({ id }: { id: string }) {
@@ -186,10 +188,25 @@ function StockView({ set }: { set: CandleSet }) {
           </section>
           {watched && <Notes key={id} id={id} />}
         </div>
-        <Why plan={plan} />
+        <div><Why plan={plan} /><Delivery set={set} /></div>
       </div>
       <Disclaimer />
     </>
+  )
+}
+
+/** How much of the day's trading was kept. A live source has no such figure, so then it comes from the end-of-day data, if loaded. */
+function Delivery({ set }: { set: CandleSet }) {
+  const own = deliveryWords(set.candles, USUAL_DAYS)
+  const eod = own || isSynthetic(set.source) ? undefined : marketSet(set.instrument.id)
+  const d = own ?? (eod && deliveryWords(eod.candles, USUAL_DAYS))
+  if (!d) return null
+  return (
+    <section className="card mt-3">
+      <h2 className="card-title">Delivery</h2>
+      <Facts items={[[dayLong(d.t), `${d.pct}%`], [`Average of the ${USUAL_DAYS} days before`, d.usual === null ? 'Not enough history' : `${d.usual}%`]]} />
+      <p className="note mt-3">The share of traded shares that buyers kept instead of selling again the same day. A rise in price with more delivery than usual means more of the buying was to hold.</p>
+    </section>
   )
 }
 

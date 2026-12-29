@@ -17,10 +17,12 @@ jobs:
 
 # The nightly market data
 market:
-  # A stock joins on a day its turnover reaches the first value (rupees), and leaves when its average falls below the second.
+  # A stock joins on a day its turnover reaches the first value (rupees), and is set aside when its average falls below the second.
+  # Every session counts, also those without a trade. It is back once its average over the recent sessions reaches the first value.
   # Changes apply from the next update; use Rebuild all to apply them to past days.
   admitTurnover: 5000000
   keepTurnover: 2500000
+  recentSessions: 20
   # Shown in this order. "upstox" is the name of the index at Upstox, where its prices come from.
   indices:
     - { id: "NSE:NIFTY50", name: Nifty 50, upstox: "NSE_INDEX|Nifty 50" }

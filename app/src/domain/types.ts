@@ -24,6 +24,10 @@ export interface Candle {
   l: number
   c: number
   v: number
+  /** Share of the volume that was delivered, percent. Daily end-of-day bars of NSE stocks only. */
+  d?: number
+  /** Sessions without a trade just before this bar, which have no bar of their own. */
+  gap?: number
   /** Closed candles only feed final signals. */
   closed: boolean
 }

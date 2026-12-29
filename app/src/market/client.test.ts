@@ -34,6 +34,18 @@ const memCache = (seed: Partial<Record<Exchange, { history: History; date: strin
   return { data, get: async ex => data[ex], put: async (ex, history, date) => { data[ex] = { history, date } } }
 }
 
+describe('candles from the published history', () => {
+  it('carry delivery where known, and how many sessions passed without a trade', () => {
+    const h = emptyHistory()
+    applyDay(h, days[0], [row('NSE', 'LATE', 100), { ...row('NSE', 'AAA', 10000), d: 45 }])
+    applyDay(h, days[1], [])
+    applyDay(h, days[2], [])
+    applyDay(h, days[3], [row('NSE', 'AAA', 10000), row('NSE', 'NEW', 10000)])
+    expect(toCandleSet(h, 'NSE:AAA')!.candles.map(c => [c.d, c.gap])).toEqual([[45, undefined], [undefined, 2]])
+    expect(toCandleSet(h, 'NSE:NEW')!.candles[0].gap).toBeUndefined() // not listed before is not a gap
+  })
+})
+
 describe('market sync', () => {
   it('downloads the snapshot (plus later deltas) on first use and caches it', async () => {
     const { manifest, net, fetched } = publish('NSE', '2026-10-26', '2026-10-28')

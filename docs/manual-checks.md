@@ -8,6 +8,22 @@ Each has a recommendation, which is what gets built if you do not say otherwise.
 
 Nothing open. Settled on 25 Dec 2026 and recorded in [decisions.md](decisions.md): the look (D1), light and dark (D2), the Shortlist's groups and notes (D3). The final style is in [design/README.md](design/README.md).
 
+# To do at home
+
+These need the exchange sites or a broker login, which the work network blocks. Files go in `docs/samples/` (make the folder); they are public exchange data, so they can be committed.
+
+- [ ] **Holiday list.** Open [nseindia.com](https://www.nseindia.com) first, then `https://www.nseindia.com/api/holiday-master?type=trading`. Save the text it shows as `docs/samples/nse-holidays.json`. If it does not open, note what you saw here. *(For the job that keeps the trading calendar current.)*
+- [ ] **Index closing file.** Save `https://nsearchives.nseindia.com/content/indices/ind_close_all_24122026.csv` as `docs/samples/ind_close_all_24122026.csv`. *(For taking NSE index levels from NSE itself.)*
+- [ ] **NSE daily file.** Save `https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_24122026.csv` as `docs/samples/sec_bhavdata_full_24122026.csv`. *(To test delivery % on a real file.)*
+- [ ] **Breeze with the browser console open.** See "Security policy" under part 2.
+
+# Phase 1: when it goes live
+
+- **On a preview of `advofin-phase-1`, do not run jobs and do not save settings.** A preview shares the live app's data. Its jobs would make the two rebuild each other's market files, and the live app cannot read a config that has the new "Recent sessions" setting.
+- [ ] After merging to `main`: More → **Data and jobs** → **Rebuild all**, and leave it open until it says Done (a few minutes; the app shows the old data meanwhile). Without this, the nightly run does it, which may take two nights.
+- [ ] An NSE stock's page has a **Delivery** card, and the percentage for five stocks matches NSE's site for that day. BSE stocks have no such card, as BSE's daily file has no figure.
+- [ ] The number of stocks per exchange, under Data and jobs, is somewhat lower than before, not wildly different. *(Quiet days now count against a stock.)*
+
 # Manual checks
 
 Work from the top; tick a box when what you see matches. If something does not, note what you saw next to it.

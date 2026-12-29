@@ -27,11 +27,11 @@ Evaluation is on the **latest bar**. Crossing compares the previous bar too. If 
 
 **Typed validation** (`validateRule`) blocks saving when: a field is unknown; a parameter is out of range; the left is a number; two fields have different units (price vs volume vs percent vs oscillator vs ratio vs money vs MACD); an intraday-only field is used on `1D`; `withinPct` lacks a tolerance or a field on the right.
 
-## 4.3 Fields (23)
+## 4.3 Fields (25)
 
 | Group | Fields (parameters) |
 |---|---|
-| Price and volume | close, open, high, low, volume, traded value, avg traded value (period 20), % change over N bars (1), gap % vs prior close, relative volume (20) |
+| Price and volume | close, open, high, low, volume, traded value, avg traded value (period 20; sessions without a trade count as zero), delivery % and its average (20) for NSE stocks, % change over N bars (1), gap % vs prior close, relative volume (20) |
 | Trend | SMA (50), EMA (20), VWAP (session; intraday only) |
 | Momentum | RSI (14), MACD line, MACD signal, MACD histogram |
 | Volatility | ATR (14), ATR % of close (14) |

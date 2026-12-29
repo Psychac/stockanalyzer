@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_SESSIONS, admissible, applyDay, candlesOf, emptyHistory, prune, type DayRow, type Exchange, type History } from './history.js'
+import { MAX_SESSIONS, admissible, applyDay, avgTurnover, candlesOf, emptyHistory, mergeHistories, sliceOf, updateActive, type DayRow, type Exchange, type History } from './history.js'
 import { nseDate, parseBse, parseNse, splitCsv } from './parse.js'
 import { DATA_VERSION, advance, type Deps } from './ingest.js'
 import { bseUrl } from '../sources/bse.js'
@@ -14,6 +14,7 @@ const BSE_HEAD = 'TradDt,BizDt,Sgmt,Src,FinInstrmTp,FinInstrmId,ISIN,TckrSymb,Sc
 const bseRow = (date: string, id: string, sym: string, name: string, o: number, h: number, l: number, c: number, pc: number, v: number, tp = 'STK') =>
   `${date},${date},CM,BSE,${tp},${id},INE000A01000,${sym},A,,,,,${name},${o},${h},${l},${c},${c},${pc},,${c},,,${v},1,1,F1,1,,,,,`
 
+const FLOORS = { admitTurnover: 5_000_000, keepTurnover: 2_500_000, recentSessions: 20 }
 const row = (id: string, c: number, pc: number, v = 1_000_000): DayRow => ({ id, ex: 'NSE', sym: id.slice(4), o: c, h: c, l: c, c, pc, v })
 
 describe('parsers', () => {
@@ -29,11 +30,15 @@ describe('parsers', () => {
     ]))!
     expect(p.date).toBe('2026-10-27')
     expect(p.rows).toEqual([
-      { id: 'NSE:ABC', ex: 'NSE', sym: 'ABC', o: 10150, h: 10525, l: 9900, c: 10410, pc: 10000, v: 5000 },
-      { id: 'NSE:XYZ', ex: 'NSE', sym: 'XYZ', o: 1000, h: 1050, l: 990, c: 1020, pc: 1000, v: 700 },
+      { id: 'NSE:ABC', ex: 'NSE', sym: 'ABC', o: 10150, h: 10525, l: 9900, c: 10410, pc: 10000, v: 5000, d: 50 },
+      { id: 'NSE:XYZ', ex: 'NSE', sym: 'XYZ', o: 1000, h: 1050, l: 990, c: 1020, pc: 1000, v: 700, d: 1 },
     ])
     expect(nseDate('1-Jan-2026')).toBe('2026-01-01')
     expect(nseDate('garbage')).toBeNull()
+  })
+  it('reads delivery as a whole percent, and keeps "none given" apart from zero', () => {
+    const r = (sym: string, pct: string) => `${sym}, EQ, DATE, 100, 100, 105, 99, 104, 104, 103, 5000, 5.0, 10, -, ${pct}`
+    expect(parseNse(NSE_CSV('27-Oct-2026', [r('A', '63.48'), r('B', '-'), r('C', '0.00'), r('D', '')]))!.rows.map(x => x.d)).toEqual([63, undefined, 0, undefined])
   })
   it('rejects a file whose columns are not the expected ones', () => {
     expect(parseNse('foo,bar\n1,2')).toBeNull()
@@ -96,7 +101,7 @@ describe('history', () => {
     applyDay(h, '2026-10-28', [row('NSE:A', 10100, 1)]) // ratio 0.0001: ignore rather than destroy history
     expect(h.stocks['NSE:A'].c).toEqual([10000, 10100, 10100])
   })
-  it('admits a new stock only when liquid enough, always tracks known ones, and prunes the persistently illiquid', () => {
+  it('admits a new stock only when liquid enough, always tracks known ones, and sets the persistently illiquid aside', () => {
     const day = (h: History, date: string, rows: DayRow[]) => applyDay(h, date, admissible(h, rows, 5_000_000))
     const h = emptyHistory()
     day(h, '2026-10-26', [row('NSE:LIQ', 10000, 10000, 1_000_000), row('NSE:THIN', 10000, 10000, 10_000)])
@@ -107,8 +112,45 @@ describe('history', () => {
     day(quiet, '2026-10-26', [row('NSE:X', 10000, 10000, 55_000)]) // admitted at Rs 55 lakh
     day(quiet, '2026-10-27', [row('NSE:X', 10000, 10000, 1_000)])
     day(quiet, '2026-10-28', [row('NSE:X', 10000, 10000, 1_000)])
-    expect(prune(quiet, 2_500_000)).toBe(1) // average now far below the keep threshold
-    expect(quiet.stocks['NSE:X']).toBeUndefined()
+    expect(updateActive(quiet, FLOORS)).toEqual({ inactive: 1, removed: 0 }) // average now far below the keep threshold
+    expect(quiet.stocks['NSE:X']).toMatchObject({ inactive: true, c: [10000, 10000, 10000] })
+    expect(Object.keys(sliceOf(quiet, 'NSE').stocks)).toEqual([])
+    expect(Object.keys(sliceOf(quiet, 'INACTIVE').stocks)).toEqual(['NSE:X'])
+  })
+  it('averages turnover over every session since the first bar, not only those with a trade', () => {
+    const h = emptyHistory()
+    applyDay(h, '2026-10-23', [row('NSE:OTHER', 10000, 10000)])
+    applyDay(h, '2026-10-26', [row('NSE:A', 10000, 10000, 60_000)]) // Rs 60 lakh, then two sessions without a trade
+    applyDay(h, '2026-10-27', [])
+    applyDay(h, '2026-10-28', [])
+    expect(avgTurnover(h.stocks['NSE:A'])).toBe(2_000_000)
+    expect(avgTurnover(h.stocks['NSE:A'], 2)).toBe(0)
+    expect(updateActive(h, FLOORS).inactive).toBe(1) // Rs 20 lakh a session; over traded days only it looked like Rs 60 lakh
+  })
+  it('brings a stock back once it trades enough again, and removes one with no such day left', () => {
+    const h = emptyHistory()
+    const day = (i: number, v: number) => applyDay(h, new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), [row('NSE:A', 10000, 10000, v)])
+    day(0, 55_000)
+    for (let i = 1; i < 60; i++) day(i, 100)
+    updateActive(h, FLOORS)
+    expect(h.stocks['NSE:A'].inactive).toBe(true)
+    for (let i = 60; i < 80; i++) day(i, 60_000) // twenty sessions at Rs 60 lakh; the average since January is still only Rs 16 lakh
+    expect(updateActive(h, FLOORS)).toEqual({ inactive: 0, removed: 0 })
+    expect(h.stocks['NSE:A'].inactive).toBeUndefined()
+    const thin = emptyHistory()
+    applyDay(thin, '2026-10-27', [row('NSE:T', 10000, 10000, 100)])
+    expect(updateActive(thin, FLOORS)).toEqual({ inactive: 0, removed: 1 })
+  })
+  it('keeps delivery in line with the dates, whatever is missing', () => {
+    const h = emptyHistory()
+    applyDay(h, '2026-10-23', [row('NSE:A', 10000, 10000)])
+    applyDay(h, '2026-10-26', [{ ...row('NSE:A', 10000, 10000), d: 0 }, row('NSE:B', 10000, 10000)])
+    applyDay(h, '2026-10-27', [])
+    applyDay(h, '2026-10-28', [{ ...row('NSE:A', 5000, 5000), d: 60 }]) // a split changes prices, not percentages
+    expect(h.stocks['NSE:A'].d).toEqual([-1, 0, -1, 60])
+    expect(h.stocks['NSE:B'].d).toBeUndefined()
+    for (let i = 0; i < MAX_SESSIONS; i++) applyDay(h, new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10), [{ ...row('NSE:A', 5000, 5000), d: 70 }])
+    expect(h.stocks['NSE:A'].d).toEqual(new Array(MAX_SESSIONS).fill(70))
   })
   it('keeps only the last MAX_SESSIONS and drops stocks that vanish from the window', () => {
     const h = emptyHistory()
@@ -336,6 +378,34 @@ describe('ingest', () => {
   it('uses the documented file URLs', () => {
     expect(nseUrl('2026-10-27')).toBe('https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_27102026.csv')
     expect(bseUrl('2026-10-27')).toBe('https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_20261027_F_0000.CSV')
+  })
+})
+
+describe('stocks that stop trading enough', () => {
+  it('stay in history as inactive, are still updated, and never reach the app', async () => {
+    const store = memoryStore()
+    const quiet = (today: string, nseQty: number) => {
+      const w = world({ today })
+      return { ...w, fetchText: async (url: string) => { const r = await w.fetchText(url); return url.includes('nsearchives') ? { ...r, text: r.text.replace(', 1000000,', `, ${nseQty},`) } : r } }
+    }
+    const saved = async () => mergeHistories((await Promise.all(Object.values(store.manifest()!.snapshots).map(s => store.getJson<History>(s!.file)))) as History[])
+    await advance({ store, ...quiet('2026-10-05', 60_000) }, { startDate: '2026-10-05' })
+    expect(store.manifest()!.snapshots.NSE).toBeDefined()
+    // Thirteen quiet sessions, in steps of at least four so that each run writes new snapshots.
+    for (const today of ['2026-10-09', '2026-10-15', '2026-10-22']) await advance({ store, ...quiet(today, 10) })
+    const m = store.manifest()!
+    expect(m.snapshots.INACTIVE).toBeDefined()
+    expect(Object.keys((await store.getJson<History>(m.snapshots.NSE!.file))!.stocks)).toEqual([])
+    expect((await store.getJson<{ items: string[][] }>(m.search!.file))!.items.map(i => i[0])).toEqual(['BSE:500001'])
+    expect((await saved()).stocks['NSE:AAA']).toMatchObject({ inactive: true })
+    // A single day goes into a daily file of its own, which the app does not read.
+    await advance({ store, ...quiet('2026-10-23', 10) })
+    expect(store.manifest()!.deltas.map(d => d.ex).sort()).toEqual(['BSE', 'INACTIVE'])
+    // Trading picks up: it is published again, with every bar it had.
+    for (const today of ['2026-10-29', '2026-11-05']) await advance({ store, ...quiet(today, 1_000_000) })
+    const back = (await store.getJson<History>(store.manifest()!.snapshots.NSE!.file))!
+    expect(back.stocks['NSE:AAA'].inactive).toBeUndefined()
+    expect(back.stocks['NSE:AAA'].c.filter(c => c > 0)).toHaveLength(back.dates.length)
   })
 })
 

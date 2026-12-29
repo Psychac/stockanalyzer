@@ -26,6 +26,12 @@ const int = (s: string | undefined) => {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : 0
 }
 
+/** Whole percent, 0 to 100. The file has "-" where there is no figure, which is not the same as 0. */
+const percent = (s: string | undefined) => {
+  const n = s ? Number(s) : NaN
+  return n >= 0 && n <= 100 ? Math.round(n) : undefined
+}
+
 function table(csv: string): { col: Record<string, number>; rows: string[][] } {
   const lines = csv.split(/\r?\n/).filter(l => l.trim())
   const header = splitCsv(lines[0] ?? '')
@@ -58,7 +64,8 @@ export function parseNse(csv: string): Parsed | null {
     if (!(o && h && l && c) || h < l) continue
     const sym = r[col.SYMBOL]
     date ??= nseDate(r[col.DATE1])
-    out.push({ id: `NSE:${sym}`, ex: 'NSE', sym, o, h, l, c, pc, v: int(r[col.TTL_TRD_QNTY]) })
+    const d = percent(r[col.DELIV_PER])
+    out.push({ id: `NSE:${sym}`, ex: 'NSE', sym, o, h, l, c, pc, v: int(r[col.TTL_TRD_QNTY]), ...(d === undefined ? {} : { d }) })
   }
   return { date, rows: out }
 }

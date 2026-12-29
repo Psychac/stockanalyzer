@@ -1,4 +1,4 @@
-import type { Exchange, History } from './history.js'
+import { avgTurnover, type Exchange, type History } from './history.js'
 
 /**
  * A tiny market summary computed once per day from the full history, so the dashboard can show whole-market breadth and the
@@ -38,7 +38,7 @@ export function buildPulse(h: History, opts: PulseOptions = {}): Pulse {
     BSE: { p: { total: 0, adv: 0, dec: 0, unch: 0, highs: 0, lows: 0, gainers: [], losers: [] }, movers: [] },
   }
   for (const s of Object.values(h.stocks)) {
-    if (!(s.c[n - 1] > 0)) continue // did not trade on the latest session
+    if (s.inactive || !(s.c[n - 1] > 0)) continue // not published, or did not trade on the latest session
     let prev = 0
     for (let i = n - 2; i >= 0; i--) if (s.c[i] > 0) { prev = s.c[i]; break }
     if (!prev) continue
@@ -53,11 +53,7 @@ export function buildPulse(h: History, opts: PulseOptions = {}): Pulse {
       if (last >= Math.max(...closes)) a.p.highs++
       if (last <= Math.min(...closes)) a.p.lows++
     }
-    // Average daily turnover over the last 20 sessions the stock traded.
-    let t = 0
-    let k = 0
-    for (let i = n - 1; i >= 0 && k < 20; i--) if (s.c[i] > 0) { t += (s.c[i] / 100) * s.v[i]; k++ }
-    if (k && t / k >= minAvg) a.movers.push({ id: s.id, sym: s.sym, name: s.name ?? s.sym, c: last, chg: Math.round((last / prev - 1) * 10_000) / 100 })
+    if (avgTurnover(s, 20) >= minAvg) a.movers.push({ id: s.id, sym: s.sym, name: s.name ?? s.sym, c: last, chg: Math.round((last / prev - 1) * 10_000) / 100 })
   }
   for (const ex of EXCHANGES) {
     const { p, movers } = acc[ex]

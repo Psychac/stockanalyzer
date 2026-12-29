@@ -142,13 +142,19 @@ export async function fetchSearchIndex(m: Manifest, net: Net = realNet): Promise
   return f && m.urls[f] ? net.gz<SearchIndex>(m.urls[f]) : null
 }
 
-/** One stock's bars as the app's candle set. Prices come back from integer paise to rupees; non-trading days are skipped. */
+/** One stock's bars as the app's candle set. Prices come back from integer paise to rupees; non-trading days are skipped, and counted in `gap`. */
 export function toCandleSet(h: History, id: string, names?: Map<string, string>): CandleSet | null {
   const s = h.stocks[id]
   if (!s) return null
   const candles: Candle[] = []
+  let gap = 0
   for (let i = 0; i < h.dates.length; i++) {
-    if (s.c[i] > 0) candles.push({ t: sessionOpen(h.dates[i]), o: s.o[i] / 100, h: s.h[i] / 100, l: s.l[i] / 100, c: s.c[i] / 100, v: s.v[i], closed: true })
+    if (!(s.c[i] > 0)) { gap++; continue }
+    const bar: Candle = { t: sessionOpen(h.dates[i]), o: s.o[i] / 100, h: s.h[i] / 100, l: s.l[i] / 100, c: s.c[i] / 100, v: s.v[i], closed: true }
+    if (gap && candles.length) bar.gap = gap
+    if (s.d && s.d[i] >= 0) bar.d = s.d[i]
+    candles.push(bar)
+    gap = 0
   }
   if (!candles.length) return null
   const inst: Instrument = { id, exchange: s.ex, symbol: s.sym, name: s.name ?? names?.get(s.sym) ?? s.sym, sector: s.sector ?? UNCLASSIFIED, kind: 'equity' }
