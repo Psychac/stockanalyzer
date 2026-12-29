@@ -1,20 +1,26 @@
+import { createHash } from 'node:crypto'
 import https from 'node:https'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { hasSession } from './auth.js'
+import { hasSession, holdingsAllowed } from './auth.js'
 
 /**
  * Relay for ICICI Breeze, which a browser cannot call directly: its login is a GET with a JSON body and its data host
  * sends no CORS headers. The same code runs in the Vite dev/preview server and as Vercel functions (`api/breeze/*`),
  * so what is tested locally is what is deployed.
  *
- * It is stateless and holds no credentials: the caller's own app key and session token pass through to ICICI and are
- * never stored or logged. Because a deployed copy is a public URL, it is deliberately narrow: two fixed ICICI
- * endpoints, whitelisted parameters, same-origin callers only, and a sign-in (see auth.ts) when deployed.
+ * It is stateless: the caller's own app key and session token pass through to ICICI and are never stored or logged. Because a
+ * deployed copy is a public URL, it is deliberately narrow: four fixed ICICI endpoints that only read, whitelisted parameters,
+ * same-origin callers only, and a sign-in (see auth.ts) when deployed.
+ *
+ * Reading holdings has to be signed with the secret key of the Breeze app (BREEZE_SECRET_KEY). That key could also sign orders, so
+ * it stays here, is never sent or shown, and signs only the two requests written out below: nothing from the caller is in them.
  *
  * The underscore folder keeps Vercel from exposing this file as a route.
  */
 const SESSION = { hostname: 'api.icicidirect.com', path: '/breezeapi/api/v1/customerdetails' }
 const DATA = { hostname: 'breezeapi.icicidirect.com', path: '/api/v2/historicalcharts' }
+
+const HOLDINGS = { hostname: 'api.icicidirect.com', demat: '/breezeapi/api/v1/dematholdings', portfolio: '/breezeapi/api/v1/portfolioholdings' }
 
 /** Vercel's default function limit is 10 s; stay under it so errors come from us, not a platform timeout. */
 const TIMEOUT_MS = 9000
@@ -38,6 +44,9 @@ export interface RelayOptions {
   authHint?: string
   /** Dev servers only: also require a loopback Host header, which blocks DNS-rebinding attacks. */
   loopbackOnly?: boolean
+  /** The Breeze app's secret key, or why holdings cannot be read here. */
+  holdings?: { secret: string } | { why: string }
+  now?: () => number
   /** Injectable for tests. */
   request?: typeof https.request
 }
@@ -53,7 +62,7 @@ function send(res: ServerResponse, status: number, body: unknown) {
 }
 
 /** Refusals from the relay itself carry `relayError`, which the app uses to tell them apart from ICICI's own errors. */
-const refuse = (res: ServerResponse, status: number, relayError: 'origin' | 'auth' | 'request' | 'method', message: string) =>
+const refuse = (res: ServerResponse, status: number, relayError: 'origin' | 'auth' | 'request' | 'method' | 'setup', message: string) =>
   send(res, status, { relayError, message })
 
 const header = (req: IncomingMessage, name: string) => {
@@ -115,32 +124,41 @@ export function createRelay(o: RelayOptions = {}) {
     return true
   }
 
-  /** Forward to ICICI and return its status and JSON body. Cookies and other upstream headers are dropped. */
-  function forward(res: ServerResponse, options: https.RequestOptions, body?: string): Promise<void> {
+  /** Ask ICICI. Always gives an answer: a failure to reach it looks like one of its own errors. */
+  function ask(options: https.RequestOptions, body?: string): Promise<{ status: number; text: string }> {
     return new Promise(resolve => {
-      let done = false
-      const finish = (fn: () => void) => { if (!done) { done = true; fn(); resolve() } }
+      const failed = (Error: string) => resolve({ status: 502, text: JSON.stringify({ Success: null, Status: 502, Error }) })
       const out = request({ ...options, timeout: TIMEOUT_MS }, up => {
         const chunks: Buffer[] = []
         let size = 0
         up.on('data', (c: Buffer) => {
           size += c.length
-          if (size > MAX_RESPONSE) { up.destroy(); finish(() => send(res, 502, { Success: null, Status: 502, Error: 'ICICI response was too large.' })) } else chunks.push(c)
+          if (size > MAX_RESPONSE) { up.destroy(); failed('ICICI response was too large.') } else chunks.push(c)
         })
-        up.on('end', () => finish(() => {
-          res.statusCode = up.statusCode ?? 502
-          res.setHeader('content-type', 'application/json; charset=utf-8')
-          res.setHeader('cache-control', 'no-store')
-          res.setHeader('x-content-type-options', 'nosniff')
-          res.end(Buffer.concat(chunks))
-        }))
-        up.on('error', () => finish(() => send(res, 502, { Success: null, Status: 502, Error: 'ICICI connection dropped.' })))
+        up.on('end', () => resolve({ status: up.statusCode ?? 502, text: Buffer.concat(chunks).toString('utf8') }))
+        up.on('error', () => failed('ICICI connection dropped.'))
       })
       out.on('timeout', () => out.destroy(new Error('timeout')))
-      out.on('error', e => finish(() => send(res, 502, { Success: null, Status: 502, Error: `Could not reach ICICI: ${e.message}` })))
+      out.on('error', e => failed(`Could not reach ICICI: ${e.message}`))
       if (body !== undefined) out.write(body)
       out.end()
     })
+  }
+
+  /** Forward to ICICI and return its status and JSON body. Cookies and other upstream headers are dropped. */
+  async function forward(res: ServerResponse, options: https.RequestOptions, body?: string): Promise<void> {
+    const { status, text } = await ask(options, body)
+    res.statusCode = status
+    res.setHeader('content-type', 'application/json; charset=utf-8')
+    res.setHeader('cache-control', 'no-store')
+    res.setHeader('x-content-type-options', 'nosniff')
+    res.end(text)
+  }
+
+  /** The caller's own Breeze login, or null when it is missing or malformed. */
+  function login(req: IncomingMessage) {
+    const token = header(req, 'x-sessiontoken'), apikey = header(req, 'apikey')
+    return token && apikey && CREDENTIAL.test(token) && CREDENTIAL.test(apikey) ? { token, apikey } : null
   }
 
   const ping: Handler = async (req, res) => {
@@ -166,16 +184,34 @@ export function createRelay(o: RelayOptions = {}) {
   const history: Handler = async (req, res) => {
     if (req.method !== 'GET') return refuse(res, 405, 'method', 'Use GET.')
     if (!allowed(req, res, true)) return
-    const token = header(req, 'x-sessiontoken')
-    const apikey = header(req, 'apikey')
-    if (!token || !apikey || !CREDENTIAL.test(token) || !CREDENTIAL.test(apikey)) return refuse(res, 400, 'request', 'Session headers are required.')
+    const who = login(req)
+    if (!who) return refuse(res, 400, 'request', 'Session headers are required.')
     const out = new URLSearchParams()
     for (const [k, v] of new URL(req.url ?? '', 'http://relay').searchParams) {
       if (!HISTORY_PARAMS.has(k) || !PARAM_VALUE.test(v)) return refuse(res, 400, 'request', `Unsupported parameter: ${k}`)
       out.set(k, v)
     }
     if (!out.get('stock_code')) return refuse(res, 400, 'request', 'stock_code is required.')
-    await forward(res, { hostname: DATA.hostname, path: `${DATA.path}?${out}`, method: 'GET', headers: { 'Content-Type': 'application/json', 'X-SessionToken': token, apikey } })
+    await forward(res, { hostname: DATA.hostname, path: `${DATA.path}?${out}`, method: 'GET', headers: { 'Content-Type': 'application/json', 'X-SessionToken': who.token, apikey: who.apikey } })
+  }
+
+  /** What is in the demat account and what it cost. Takes no parameters. */
+  const holdings: Handler = async (req, res) => {
+    if (req.method !== 'GET') return refuse(res, 405, 'method', 'Use GET.')
+    if (!allowed(req, res, true)) return
+    const setup = o.holdings ?? { why: 'Holdings are only read on your own deployment, not in a local run.' }
+    if ('why' in setup) return refuse(res, 403, 'setup', setup.why)
+    const who = login(req)
+    if (!who) return refuse(res, 400, 'request', 'Session headers are required.')
+    const timestamp = `${new Date(o.now?.() ?? Date.now()).toISOString().slice(0, 19)}.000Z`
+    const signed = async (path: string, fields: object) => {
+      const body = JSON.stringify(fields)
+      const checksum = createHash('sha256').update(timestamp + body + setup.secret).digest('hex')
+      const { text } = await ask({ hostname: HOLDINGS.hostname, path, method: 'GET', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'X-Checksum': `token ${checksum}`, 'X-Timestamp': timestamp, 'X-AppKey': who.apikey, 'X-SessionToken': who.token } }, body)
+      try { return JSON.parse(text) as unknown } catch { return { Success: null, Error: 'ICICI gave an answer that cannot be read.' } }
+    }
+    const [demat, portfolio] = await Promise.all([signed(HOLDINGS.demat, {}), signed(HOLDINGS.portfolio, { exchange_code: 'NSE', from_date: '2000-01-01T06:00:00.000Z', to_date: timestamp })])
+    send(res, 200, { demat, portfolio })
   }
 
   /**
@@ -205,7 +241,13 @@ export function createRelay(o: RelayOptions = {}) {
     res.end()
   }
 
-  return { ping, session, history, callback }
+  return { ping, session, history, holdings, callback }
+}
+
+/** The secret key is only used on a deployment whose sign-in asks for a 6-digit code. */
+export const holdingsSetup = (env: Record<string, string | undefined>): { secret: string } | { why: string } => {
+  if (!holdingsAllowed(env)) return { why: 'Turn on the 6-digit sign-in code first (TOTP_SECRET).' }
+  return env.BREEZE_SECRET_KEY ? { secret: env.BREEZE_SECRET_KEY } : { why: 'BREEZE_SECRET_KEY is not set in the Vercel project.' }
 }
 
 /**
@@ -214,5 +256,7 @@ export function createRelay(o: RelayOptions = {}) {
  */
 export const deployedRelay = (env: Record<string, string | undefined> = process.env) =>
   createRelay(env.VERCEL
-    ? { authorize: req => hasSession(req, env), authHint: env.APP_PASSWORD ? 'Sign in under More, Your devices first.' : 'This deployment has no APP_PASSWORD set, so nobody can sign in. Set it in the Vercel project.' }
+    ? {
+        holdings: holdingsSetup(env),
+        authorize: req => hasSession(req, env), authHint: env.APP_PASSWORD ? 'Sign in under More, Your devices first.' : 'This deployment has no APP_PASSWORD set, so nobody can sign in. Set it in the Vercel project.' }
     : {})

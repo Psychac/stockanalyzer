@@ -26,7 +26,7 @@ export function privateApi(): Plugin {
         mkdirSync(join(root, '.data'), { recursive: true })
         return openDb(`file:${join(root, '.data', 'private.sqlite').replaceAll('\\', '/')}`)
       })()
-      const options = { open, allowed: () => LOOPBACK.test(req.headers.host ?? '') }
+      const options = { open, holdings: true, allowed: () => LOOPBACK.test(req.headers.host ?? '') }
       // Market data is not published from here: there is no Blob store, so the ingest says so and stops.
       if (path === '/api/jobs') return await (await load<typeof import('../api/_lib/jobsEndpoint')>('api/_lib/jobsEndpoint.ts')).jobsEndpoint(options)(req, res)
       const { syncEndpoint, configEndpoint } = await load<typeof import('../api/_lib/private/endpoints')>('api/_lib/private/endpoints.ts')

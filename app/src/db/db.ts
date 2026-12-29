@@ -6,7 +6,7 @@ import type { CandleCache } from '../providers/loader'
 import type { Exchange, History } from '../../api/_lib/data/history'
 import type { MarketCache } from '../market/client'
 import { DEFAULT_CONFIG, configSchema, type Config, type Sizing } from '../config/schema'
-import type { Change, LayoutRecord, SyncResponse, WatchItem } from '../../api/_lib/private/records'
+import type { Change, Entry, LayoutRecord, SyncResponse, WatchItem } from '../../api/_lib/private/records'
 import { BACKUP_APP, BACKUP_SCHEMA } from './backup'
 
 export type ShortlistStatus = WatchItem['status']
@@ -30,7 +30,9 @@ class AppDB extends Dexie {
   scanners!: Table<ScannerConfig, string>
   shortlist!: Table<ShortlistItem, string>
   layouts!: Table<LayoutRecord, string>
-  /** Changes to the watchlist, scanners and layouts that the private database does not have yet, oldest first. */
+  /** What was bought and sold. Private: never exported, and cleared when signing out. */
+  entries!: Table<Entry, string>
+  /** Changes to the watchlist, scanners, layouts and holdings that the private database does not have yet, oldest first. */
   outbox!: Table<{ seq?: number; change: Change }, number>
   settings!: Table<{ key: string; value: unknown }, string>
   scanRuns!: Table<ScanRun & { id: string }, string>
@@ -57,6 +59,8 @@ class AppDB extends Dexie {
     })
     // v5: chart layouts (additive).
     this.version(5).stores({ layouts: 'id' })
+    // v6: holdings (additive).
+    this.version(6).stores({ entries: 'id' })
   }
 }
 
@@ -71,6 +75,9 @@ async function apply(c: Change) {
   } else if (c.table === 'layouts') {
     if (c.op === 'delete') await db.layouts.delete(c.id)
     else if (c.op === 'put' || !(await db.layouts.get(c.value.id))) await db.layouts.put(c.value)
+  } else if (c.table === 'entries') {
+    if (c.op === 'delete') await db.entries.delete(c.id)
+    else if (c.op === 'put' || !(await db.entries.get(c.value.id))) await db.entries.put(c.value)
   } else if (c.op === 'delete') await db.scanners.delete(c.id)
   else if (c.op === 'put' || !(await db.scanners.get(c.value.id))) await db.scanners.put(c.value as unknown as ScannerConfig)
 }
@@ -79,9 +86,9 @@ let recorded = () => {}
 /** Called after a change has been saved and queued. */
 export const onRecorded = (f: () => void) => { recorded = f }
 
-/** The one way to change the watchlist, a scanner or a layout: saved here and queued for the other devices together, or not at all. */
+/** The one way to change the watchlist, a scanner, a layout or a holding: saved here and queued for the other devices together, or not at all. */
 export async function record(...changes: Change[]) {
-  await db.transaction('rw', db.shortlist, db.scanners, db.layouts, db.outbox, async () => {
+  await db.transaction('rw', [db.shortlist, db.scanners, db.layouts, db.entries, db.outbox], async () => {
     for (const change of changes) {
       await apply(change)
       await db.outbox.add({ change })
@@ -92,8 +99,8 @@ export async function record(...changes: Change[]) {
 export const pendingChanges = async () => (await db.outbox.orderBy('seq').toArray()) as { seq: number; change: Change }[]
 
 /** Replace the shared tables with the server's, then put back what was changed here since. `sent` is what the server now has. */
-export async function applyShared(r: Pick<SyncResponse, 'watchlist' | 'scanners' | 'layouts'>, sent: number[]) {
-  await db.transaction('rw', db.shortlist, db.scanners, db.layouts, db.outbox, async () => {
+export async function applyShared(r: Pick<SyncResponse, 'watchlist' | 'scanners' | 'layouts' | 'entries'>, sent: number[]) {
+  await db.transaction('rw', [db.shortlist, db.scanners, db.layouts, db.entries, db.settings, db.outbox], async () => {
     await db.outbox.bulkDelete(sent)
     await db.shortlist.clear()
     await db.shortlist.bulkPut(r.watchlist)
@@ -101,7 +108,24 @@ export async function applyShared(r: Pick<SyncResponse, 'watchlist' | 'scanners'
     await db.scanners.bulkPut(r.scanners as unknown as ScannerConfig[])
     await db.layouts.clear()
     await db.layouts.bulkPut(r.layouts)
+    await db.entries.clear()
+    await db.entries.bulkPut(r.entries ?? [])
+    await db.settings.put({ key: 'holdingsOpen', value: !!r.entries })
     for (const { change } of await pendingChanges()) await apply(change)
+  })
+}
+
+/** Whether the server said holdings may be kept, or null when it has not been asked. */
+export async function holdingsOpen(): Promise<boolean | null> {
+  const v = (await db.settings.get('holdingsOpen'))?.value
+  return typeof v === 'boolean' ? v : null
+}
+/** Take the holdings off this device, unless some have not reached the server yet. */
+export async function clearEntries() {
+  await db.transaction('rw', db.entries, db.settings, db.outbox, async () => {
+    if ((await db.outbox.toArray()).some(q => q.change.table === 'entries')) return
+    await db.entries.clear()
+    await db.settings.delete('holdingsOpen')
   })
 }
 

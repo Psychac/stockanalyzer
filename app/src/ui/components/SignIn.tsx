@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { signIn, signOut, useAuth } from '../../market/auth'
+import { signIn, useAuth } from '../../market/auth'
+import { signOutHere } from '../../stores/app'
 
-/** The deployment's one password. Shown wherever a feature needs the backend; signing in once unlocks all of them. */
+/** The deployment's one password, and the 6-digit code when it asks for one. Shown wherever a feature needs the backend; signing in once unlocks all of them. */
 export function SignIn({ why }: { why: string }) {
   const auth = useAuth()
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -14,9 +16,10 @@ export function SignIn({ why }: { why: string }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
-    setError(await signIn(password))
+    setError(await signIn(password, code))
     setBusy(false)
-    setPassword('')
+    setCode('')
+    if (!auth.code) setPassword('')
   }
 
   return (
@@ -25,13 +28,19 @@ export function SignIn({ why }: { why: string }) {
         <span className="label">Password</span>
         <input className="field mt-1" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
       </label>
+      {auth.code && (
+        <label className="block">
+          <span className="label">6-digit code from your authenticator app</span>
+          <input className="field mt-1" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" maxLength={7} value={code} onChange={e => setCode(e.target.value)} />
+        </label>
+      )}
       <p className="text-[13px] text-mute">{why} Signing in sets a cookie that scripts cannot read; the password itself is not stored.</p>
-      <button className="btn btn-primary" type="submit" disabled={busy || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      <button className="btn btn-primary" type="submit" disabled={busy || !password || (auth.code && !code)}>{busy ? 'Signing in…' : 'Sign in'}</button>
       {error && <p className="text-[13px] text-down">{error}</p>}
     </form>
   )
 }
 
 export function SignOutButton() {
-  return <button className="btn" onClick={() => void signOut()}>Sign out</button>
+  return <button className="btn" onClick={() => void signOutHere()}>Sign out</button>
 }

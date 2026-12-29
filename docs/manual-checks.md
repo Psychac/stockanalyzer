@@ -58,6 +58,17 @@ With ICICI Breeze connected, on a trading day:
 - [ ] After 15:40, the last price of a big stock such as Reliance is the exchange's official close. *(Its close now comes from an auction that ends at 15:35. Whether Breeze sends that price could not be tried here.)*
 - [ ] On NSE's site, find the market timings page and check: closing auction 15:15 to 15:35 for stocks with futures and options, since 3 Aug 2026. Note any difference: ______
 
+# Phase 4: your holdings
+
+- [ ] **Turn on the 6-digit code first**: the steps are in `app/README.md`, under "The 6-digit code". Until then, Portfolio only says so. Do it at home, and never write the key in this file.
+- [ ] Sign in on phone and laptop with the password and a code. A wrong code is refused.
+- [ ] Portfolio, **Add a stock you own**: enter one from Groww. Value and gain match the Groww app, allowing for the day of the price.
+- [ ] It is on the other device after a sync. Sign out there: Portfolio no longer shows it. Sign in again: it is back.
+- [ ] Enter a sale and remove it again: shares and average are as before.
+- [ ] **Import from ICICI Direct.** Set it up as in `app/README.md`, under "Importing holdings from ICICI Direct". Never write the key in this file. It was built from ICICI's documents and never tried with a real login.
+- [ ] Before saving, compare the sheet with the ICICI app: every stock, its number of shares and its average price. Note whether it asked for average prices, and any stock it did not recognise (no quantities here).
+- [ ] Save, then import again: it says nothing has changed.
+
 # Manual checks
 
 Work from the top; tick a box when what you see matches. If something does not, note what you saw next to it.

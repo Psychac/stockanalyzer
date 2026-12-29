@@ -1,3 +1,4 @@
+import { fetchHoldings, parseHoldings } from './holdings'
 import { describe, expect, it, vi } from 'vitest'
 import { istDate, sessionOpen } from '../../domain/time'
 import type { Instrument } from '../../domain/types'
@@ -214,5 +215,30 @@ describe('Breeze live ticks', () => {
     stream.stop()
     expect(socket.disconnect).toHaveBeenCalled()
     expect(stream.state).toBe('idle')
+  })
+})
+
+describe('Breeze holdings', () => {
+  // The field names of the official client's documentation. The values are made up.
+  const demat = { Status: 200, Error: null, Success: [
+    { stock_code: 'RELIND', stock_ISIN: 'INE002A01018', quantity: '10', demat_total_bulk_quantity: '10', demat_avail_quantity: '0', blocked_quantity: '0', demat_allocated_quantity: '10' },
+    { stock_code: 'ITC', stock_ISIN: 'INE154A01025', quantity: '5' }, { stock_code: 'SOLD', stock_ISIN: 'X', quantity: '0' },
+  ] }
+  const portfolio = { Status: 200, Error: null, Success: [{ stock_code: 'RELIND', quantity: '4', average_price: '1000.50' }, { stock_code: 'RELIND', quantity: '6', average_price: '1100' }, { stock_code: 'ITC', quantity: '5', average_price: '0' }] }
+  it('takes the shares from the demat account and the average from the portfolio, or leaves it open', () => {
+    expect(parseHoldings(demat, portfolio)).toEqual([
+      { code: 'RELIND', isin: 'INE002A01018', quantity: 10, averagePaise: expect.closeTo(106_020) }, // (4 x 1000.50 + 6 x 1100) / 10
+      { code: 'ITC', isin: 'INE154A01025', quantity: 5, averagePaise: null },
+    ])
+    expect(parseHoldings(demat, { Success: null, Error: 'No Data Found' }).map(r => r.averagePaise)).toEqual([null, null])
+  })
+  it('refuses the whole answer when a row cannot be read, as leaving it out would look like a sale', () => {
+    for (const row of [{ stock_code: 'ITC' }, { stock_code: 'ITC', quantity: '' }, { stock_code: 'ITC', quantity: '1.5' }, { quantity: '5' }]) expect(() => parseHoldings({ Success: [row] }, null)).toThrow('cannot be read')
+  })
+  it('never takes a failure for an empty account', async () => {
+    const answer = (body: unknown, status = 200) => async () => new Response(JSON.stringify(body), { status })
+    await expect(fetchHoldings(session, answer({ demat: { Success: null, Error: 'Invalid checksum' } }))).rejects.toThrow(/BREEZE_SECRET_KEY/)
+    await expect(fetchHoldings(session, answer({ relayError: 'setup', message: 'BREEZE_SECRET_KEY is not set in the Vercel project.' }, 403))).rejects.toThrow('BREEZE_SECRET_KEY is not set in the Vercel project.')
+    expect(await fetchHoldings(session, answer({ demat: { Success: [] }, portfolio: { Success: [] } }))).toEqual([])
   })
 })

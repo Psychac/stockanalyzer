@@ -88,6 +88,7 @@ const HELPER_MISSING = 'The Breeze relay is not available here. Run the app with
 export function relayRefusal(body: { relayError?: string; message?: string } | null, status: number): ProviderError | null {
   if ((status !== 403 && status !== 400) || !body?.relayError) return null
   if (body.relayError === 'auth') return new ProviderError(`The Breeze relay needs you signed in. ${body.message ?? ''}`.trim(), 'auth')
+  if (body.relayError === 'setup') return new ProviderError(body.message ?? 'This is not set up on the server.', 'api')
   return new ProviderError(`The Breeze relay refused the request: ${body.message ?? 'not allowed'}`, 'api')
 }
 

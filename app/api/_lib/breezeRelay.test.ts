@@ -3,7 +3,8 @@ import type https from 'node:https'
 import { PassThrough } from 'node:stream'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createRelay, type RelayOptions } from './breezeRelay'
+import { createHash } from 'node:crypto'
+import { createRelay, holdingsSetup, type RelayOptions } from './breezeRelay'
 
 /** A stand-in for ICICI: records what the relay sent and replies with a canned response. */
 function fakeUpstream(reply: { status?: number; body?: string; headers?: Record<string, string>; fail?: boolean } = {}) {
@@ -41,6 +42,7 @@ async function start(opts: RelayOptions = {}, upstream = fakeUpstream()) {
     if (path === '/api/breeze/ping') return void relay.ping(req, res)
     if (path === '/api/breeze/session') return void relay.session(req, res)
     if (path === '/api/breeze/history') return void relay.history(req, res)
+    if (path === '/api/breeze/holdings') return void relay.holdings(req, res)
     if (path === '/api/breeze/callback') return void relay.callback(req, res)
     res.statusCode = 404
     res.end()
@@ -264,5 +266,43 @@ describe('relay: login return (ICICI POSTs the browser back)', () => {
       expect(r.status).toBe(303)
       expect(r.headers.location, q).toBe('/')
     }
+  })
+})
+
+describe('relay: holdings', () => {
+  const now = () => Date.parse('2026-12-29T05:00:00.789Z')
+  const setup = { holdings: { secret: 'S3CRET' }, now }
+  it('signs two fixed requests that only read, and keeps the secret to itself', async () => {
+    const up = fakeUpstream({ body: '{"Success":[],"Status":200,"Error":null}' })
+    const { call } = await start(setup, up)
+    const r = await call('GET', '/api/breeze/holdings?path=/order&exchange_code=NFO', { ...sessionHeaders, 'content-length': '16' }, '{"action":"buy"}')
+    expect(r.status).toBe(200)
+    expect(r.json).toEqual({ demat: { Success: [], Status: 200, Error: null }, portfolio: { Success: [], Status: 200, Error: null } })
+    expect(up.calls.map(c => [c.options.method, c.options.hostname, c.options.path, c.body])).toEqual([
+      ['GET', 'api.icicidirect.com', '/breezeapi/api/v1/dematholdings', '{}'],
+      ['GET', 'api.icicidirect.com', '/breezeapi/api/v1/portfolioholdings', '{"exchange_code":"NSE","from_date":"2000-01-01T06:00:00.000Z","to_date":"2026-12-29T05:00:00.000Z"}'],
+    ])
+    expect(up.calls[0].options.headers).toMatchObject({
+      'X-Timestamp': '2026-12-29T05:00:00.000Z', 'X-AppKey': 'KEY123', 'X-SessionToken': sessionHeaders['x-sessiontoken'],
+      'X-Checksum': `token ${createHash('sha256').update('2026-12-29T05:00:00.000Z{}S3CRET').digest('hex')}`,
+    })
+    expect(JSON.stringify([r.text, r.headers, up.calls])).not.toContain('S3CRET')
+  })
+  it('asks ICICI nothing without a sign-in, a Breeze login or a secret', async () => {
+    const up = fakeUpstream()
+    expect((await (await start({ ...setup, authorize: () => false }, up)).call('GET', '/api/breeze/holdings', sessionHeaders)).status).toBe(403)
+    expect((await (await start(setup, up)).call('GET', '/api/breeze/holdings')).status).toBe(400)
+    expect((await (await start(setup, up)).call('POST', '/api/breeze/holdings', sessionHeaders)).status).toBe(405)
+    expect((await (await start({}, up)).call('GET', '/api/breeze/holdings', sessionHeaders)).json).toMatchObject({ relayError: 'setup' })
+    expect(up.calls).toEqual([])
+  })
+  it('has the secret only where signing in takes a code', () => {
+    expect(holdingsSetup({ BREEZE_SECRET_KEY: 'S' })).toMatchObject({ why: expect.stringContaining('TOTP_SECRET') })
+    expect(holdingsSetup({ TOTP_SECRET: 'T' })).toMatchObject({ why: expect.stringContaining('BREEZE_SECRET_KEY') })
+    expect(holdingsSetup({ TOTP_SECRET: 'T', BREEZE_SECRET_KEY: 'S' })).toEqual({ secret: 'S' })
+  })
+  it('survives an answer that is not JSON', async () => {
+    const { call } = await start(setup, fakeUpstream({ status: 503, body: '<html>busy</html>' }))
+    expect((await call('GET', '/api/breeze/holdings', sessionHeaders)).json.demat).toEqual({ Success: null, Error: 'ICICI gave an answer that cannot be read.' })
   })
 })

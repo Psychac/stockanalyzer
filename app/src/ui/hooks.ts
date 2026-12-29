@@ -8,7 +8,8 @@ import { makeContext } from '../domain/scanner'
 import { bestPlan, entryOpen, stockNote } from '../domain/words'
 import { useSettings } from '../stores/config'
 import { useLive } from '../stores/live'
-import { useMarket } from '../stores/market'
+import { marketSet, useMarket } from '../stores/market'
+import { isSynthetic } from '../providers/registry'
 import { setFor } from '../stores/stocks'
 import { useWatchlist } from '../stores/watchlist'
 
@@ -32,6 +33,12 @@ export function useLiveSince(): number | null {
   usePhase()
   const feed = useLive(s => s.feed)
   return feed.mode === 'live' && isMarketOpen(Date.now()) ? feed.updatedAt : null
+}
+
+/** Real prices only: a demo price never values what you really own. */
+export function heldSet(id: string): CandleSet | undefined {
+  const set = setFor(id)
+  return set && !isSynthetic(set.source) ? set : marketSet(id)
 }
 
 /** The group shown in the watchlist. Outside the screen, so it survives opening a stock and coming back. */

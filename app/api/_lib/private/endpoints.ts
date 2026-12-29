@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Client } from '@libsql/client'
 import { z } from 'zod'
 import { DEFAULT_YAML } from '../../../src/config/defaults.js'
-import { hasSession } from '../auth.js'
+import { hasSession, holdingsAllowed } from '../auth.js'
 import { readJson, sameOrigin, send } from '../http.js'
 import { getVersion, listVersions, saveConfig } from './config.js'
 import { privateDb } from './db.js'
@@ -13,9 +13,11 @@ export interface PrivateOptions {
   /** Only a signed-in browser may read or write private data. The cron secret does not open it. */
   allowed?: (req: IncomingMessage) => boolean
   open?: () => Promise<Client> | null
+  /** May this copy keep holdings? */
+  holdings?: boolean
 }
 interface Reply { status: number; body: unknown }
-type Method = (db: Client, input: { body: unknown; query: URLSearchParams }) => Promise<Reply>
+type Method = (db: Client, input: { body: unknown; query: URLSearchParams; holdings: boolean }) => Promise<Reply>
 
 const MAX_BODY = 4_000_000
 
@@ -26,7 +28,7 @@ function reason(e: unknown): string {
 }
 
 function endpoint(methods: Partial<Record<'GET' | 'POST', Method>>) {
-  return ({ allowed = hasSession, open = privateDb }: PrivateOptions = {}) => async (req: IncomingMessage, res: ServerResponse) => {
+  return ({ allowed = hasSession, open = privateDb, holdings = holdingsAllowed() }: PrivateOptions = {}) => async (req: IncomingMessage, res: ServerResponse) => {
     if (!allowed(req)) return send(res, 401, { error: 'Sign in first.' })
     if (!sameOrigin(req)) return send(res, 403, { error: 'Cross-origin requests are not allowed.' })
     const method = methods[req.method as 'GET' | 'POST']
@@ -36,7 +38,7 @@ function endpoint(methods: Partial<Record<'GET' | 'POST', Method>>) {
     try {
       const db = await open()
       if (!db) return send(res, 503, { error: 'No private database is set up on this deployment (TURSO_DATABASE_URL is missing).' })
-      const r = await method(db, { body, query: new URL(req.url ?? '', 'http://x').searchParams })
+      const r = await method(db, { body, query: new URL(req.url ?? '', 'http://x').searchParams, holdings })
       send(res, r.status, r.body)
     } catch (e) {
       // The message can name tables, never values: queries are parameterised.
@@ -47,9 +49,9 @@ function endpoint(methods: Partial<Record<'GET' | 'POST', Method>>) {
 }
 
 export const syncEndpoint = endpoint({
-  POST: async (db, { body }) => {
+  POST: async (db, { body, holdings }) => {
     const r = syncRequest.safeParse(body)
-    return r.success ? { status: 200, body: await sync(db, r.data.changes) } : { status: 400, body: { error: r.error.issues[0].message } }
+    return r.success ? { status: 200, body: await sync(db, r.data.changes, holdings) } : { status: 400, body: { error: r.error.issues[0].message } }
   },
 })
 

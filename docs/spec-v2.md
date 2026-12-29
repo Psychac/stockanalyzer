@@ -310,6 +310,8 @@ The Breeze relay (session call and daily history through a function; ICICI’s P
 
 ## Phase 4 — Holdings
 
+*Exception to the build order, 29 Dec 2026: hand-entered holdings, the Portfolio tab and the 6-digit code may be built before the earlier phases are closed. Built so far: those three, and importing ICICI holdings through Breeze (not yet tried with a real login). Importing files, pool tags and prices for stocks outside the market files are still to do.*
+
 Phase 4 brings every holding into one portfolio: ICICI Direct through Breeze, Groww by hand or from an export. Hand-entered holdings count exactly like synced ones.
 
 ### Modules and extension points
@@ -319,7 +321,7 @@ Phase 4 brings every holding into one portfolio: ICICI Direct through Breeze, Gr
 
 ### Behaviour
 
-- **ICICI sync:** on demand after the daily Breeze login; a function pulls holdings and replaces that account’s snapshot. CSV export is the fallback.
+- **ICICI sync:** on demand after the daily Breeze login; a function pulls holdings, the app shows what would change, and after you confirm it replaces that account’s entries. Entries made by hand stay while the number of shares agrees. CSV export is the fallback.
 - **Groww:** add a buy or sell (quantity, price, date), which updates average cost and creates a lot; or set a whole position list with a paste grid. Importing a Groww export replaces the account’s rows after you confirm.
 - Every row is matched to an instrument by ISIN; unmatched rows are listed for fixing.
 - Each holding gets a pool tag (long\_term by default). ETF kind (gold, silver, other) comes from the instrument.
@@ -333,10 +335,9 @@ Phase 4 brings every holding into one portfolio: ICICI Direct through Breeze, Gr
 
 | Table | Columns |
 | --- | --- |
-| accounts | id, broker, label, source (sync, import, manual), updated\_at |
-| holdings | account\_id, instrument\_id, quantity, avg\_cost\_paise, pool |
-| lots | account\_id, instrument\_id, buy\_date, quantity, price\_paise, source |
-| transactions | account\_id, instrument\_id, date, side, quantity, price\_paise, charges\_paise |
+| entries | id, account, instrument\_id, isin, name, side (buy, sell, held), date (null when not known), quantity, amount\_paise, charges\_paise, added\_at, source |
+
+Quantities, average costs, lots and each account’s last change are worked out from the entries on the device, never stored. A sync or an import puts `held` entries in place of those that no longer add up.
 
 ### Screens
 

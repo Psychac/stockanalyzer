@@ -22,6 +22,8 @@ import { PrivateError } from '../market/private'
 import { loadConfig, setSettings, useConfig } from './config'
 import { deleteLayout, layoutsFor, loadLayouts, ownLayout, sameSetup, saveLayout, useLayouts } from './layouts'
 import { defaultItems } from '../domain/chartItems'
+import { planImport } from '../domain/importing'
+import { addEntry, applyImport, forgetHoldings, loadHoldings, removeEntry, useHoldings } from './holdings'
 import { syncNow, useSync } from './sync'
 import { addItem, loadWatchlist, removeItem, updateItem, useWatchlist } from './watchlist'
 
@@ -55,7 +57,7 @@ beforeEach(async () => {
   online()
 })
 afterEach(async () => {
-  await Promise.all([db.shortlist.clear(), db.scanners.clear(), db.layouts.clear(), db.outbox.clear(), db.settings.clear()])
+  await Promise.all([db.shortlist.clear(), db.scanners.clear(), db.layouts.clear(), db.entries.clear(), db.outbox.clear(), db.settings.clear()])
   await loadWatchlist()
   await loadLayouts()
   await loadConfig()
@@ -211,5 +213,64 @@ describe('sharing the config', () => {
     online()
     await syncNow()
     expect(useConfig.getState().values.sizing.riskPct).toBe(3)
+  })
+})
+
+describe('holdings', () => {
+  const buy = { account: 'Groww', instrumentId: 'NSE:TCS', name: 'TCS', side: 'buy' as const, date: '2026-01-05', quantity: 10, amountPaise: 3_000_000, chargesPaise: 0 }
+  const open = () => { h.post = async (c: unknown[]) => wire(await sync(server, wire(c), true)) }
+  const sent = async () => { await syncNow(); await loadHoldings() }
+  const kept = async () => (await sync(server, [], true)).entries!
+  beforeEach(loadHoldings)
+  afterEach(async () => { await db.entries.clear(); await db.settings.clear(); await loadHoldings() })
+
+  it('are not known to be allowed until the server says so', async () => {
+    expect(useHoldings.getState().open).toBeNull()
+    await sent()
+    expect(useHoldings.getState().open).toBe(false)
+    open()
+    await sent()
+    expect(useHoldings.getState().open).toBe(true)
+  })
+  it('are saved here at once and then in the private database, and removed from both', async () => {
+    open()
+    expect(await addEntry(buy)).toBeNull()
+    expect(await addEntry({ ...buy, account: ' groww ', side: 'sell', date: '2026-02-05', quantity: 4 })).toBeNull()
+    expect(useHoldings.getState().positions).toMatchObject([{ account: 'Groww', quantity: 6, costPaise: 1_800_000 }])
+    await sent()
+    expect((await kept()).map(e => [e.side, e.account])).toEqual([['buy', 'Groww'], ['sell', 'Groww']])
+    await removeEntry(useHoldings.getState().entries.find(e => e.side === 'sell')!.id)
+    await sent()
+    expect(await kept()).toHaveLength(1)
+    expect(useHoldings.getState().positions).toMatchObject([{ quantity: 10 }])
+  })
+  it('refuse a sale of more than there is, and save nothing', async () => {
+    expect(await addEntry({ ...buy, side: 'sell' })).toMatch(/10 more than you held in Groww/)
+    expect(await pendingChanges()).toEqual([])
+  })
+  it('imported on two devices are counted once, and replace what was entered by hand', async () => {
+    open()
+    const load = async (quantity: number) => applyImport('Groww', 'breeze', planImport([{ code: 'T', isin: 'INE1', instrumentId: 'NSE:TCS', name: 'TCS', quantity, averagePaise: 100 }], useHoldings.getState().positions, 'breeze'))
+    await addEntry(buy)
+    await load(12)
+    await sent()
+    expect(await kept()).toMatchObject([{ side: 'held', date: null, quantity: 12, amountPaise: 1200, source: 'breeze' }])
+    // The other device has not seen that yet.
+    await db.entries.clear()
+    await loadHoldings()
+    await load(15)
+    await sent()
+    expect(useHoldings.getState().positions).toMatchObject([{ quantity: 15, costPaise: 1500 }])
+    expect(await kept()).toHaveLength(1)
+  })
+  it('leave the device when signing out, except what the server does not have yet', async () => {
+    open()
+    await addEntry(buy)
+    await forgetHoldings()
+    expect(useHoldings.getState().entries).toHaveLength(1)
+    await sent()
+    await forgetHoldings()
+    expect(useHoldings.getState()).toMatchObject({ entries: [], positions: [], open: null })
+    expect(await kept()).toHaveLength(1)
   })
 })

@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings",
-    "test": "vitest run"
+    "test": "vitest run",
+    "code-secret": "node scripts/make-code-secret.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

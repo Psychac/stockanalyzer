@@ -9,11 +9,13 @@ import { clearMarketData, loadCachedMarket, loadIndices, loadMarketData, loadSea
 import { followHash, go, useNav } from './nav'
 import { errText } from './problems'
 import { loadConfig, setSettings, useConfig } from './config'
+import { signOut } from '../market/auth'
+import { followedExchanges, forgetHoldings, loadHoldings } from './holdings'
 import { loadLayouts } from './layouts'
 import { loadScanners, loadUserScanners } from './scanners'
 import { startSync } from './sync'
 import { openAddress, useStocks } from './stocks'
-import { addItem, loadWatchlist, removeItem, useWatchlist, watchedExchanges } from './watchlist'
+import { addItem, loadWatchlist, removeItem, useWatchlist } from './watchlist'
 
 /** Actions that span several stores. Each store on its own knows nothing of these. */
 
@@ -33,7 +35,7 @@ export async function init() {
   void loadSearchIndex()
   // Watchlist stocks from the market-wide data need that data to show prices; read it from this device, no download. So does a
   // stock the app opens on, which should not wait for the network either.
-  const watched = watchedExchanges()
+  const watched = followedExchanges()
   const own = asked && !currentEntry()?.synthetic && !useConfig.getState().values.market.indices.some(i => i.id === asked) ? (['NSE', 'BSE'] as const).find(ex => asked.startsWith(`${ex}:`)) : undefined
   const alsoOpen = own && !watched.includes(own) ? own : undefined
   if (alsoOpen || watched.length) void loadCachedMarket(alsoOpen ? [alsoOpen, ...watched] : watched)
@@ -67,18 +69,19 @@ async function selectAfterLogin(source: DataSource) {
 }
 
 async function reloadUserData() {
-  await Promise.all([loadConfig(), loadWatchlist(), loadScanners(), loadLayouts(), loadConnection()])
+  await Promise.all([loadConfig(), loadWatchlist(), loadScanners(), loadLayouts(), loadHoldings(), loadConnection()])
 }
 
 /** Show what a sync brought: stocks added on another device get prices here, removed ones go. */
 async function showShared() {
   const before = useWatchlist.getState().shortlist.map(s => s.instrumentId)
-  await Promise.all([loadWatchlist(), loadUserScanners(), loadLayouts()])
+  const had = followedExchanges()
+  await Promise.all([loadWatchlist(), loadUserScanners(), loadLayouts(), loadHoldings()])
   const after = useWatchlist.getState().shortlist.map(s => s.instrumentId)
   const added = after.filter(id => !before.includes(id))
   for (const id of before) if (!after.includes(id)) detachLive(id)
   for (const id of added) void attachLive(id)
-  if (added.length && useConnection.getState().source === 'market') void loadMarketData(watchedExchanges())
+  if ((added.length || followedExchanges().some(ex => !had.includes(ex))) && useConnection.getState().source === 'market') void loadMarketData(followedExchanges())
 }
 
 /** Import a backup file. Anything wrong with it, or with saving the settings, and nothing is changed. */
@@ -122,6 +125,12 @@ export async function star(instrumentId: string, from: string) {
 export async function unstar(instrumentId: string) {
   await removeItem(instrumentId)
   detachLive(instrumentId)
+}
+
+/** Holdings leave this device with the sign-in. */
+export async function signOutHere() {
+  await signOut()
+  await forgetHoldings()
 }
 
 export async function removeMarketData() {

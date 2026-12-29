@@ -4,6 +4,16 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-29 | Hand-entered holdings, the Portfolio tab and the 6-digit code may start before the earlier phases are closed | Chosen by the owner. They do not touch the nightly job | Wait |
+| 2026-12-29 | One table of entries (bought, sold, already held) instead of the plan's accounts, holdings, lots and transactions. The rest is worked out from it | Nothing can disagree: two devices can add entries offline, and removing a wrong one puts everything right | The four tables |
+| 2026-12-29 | An entry stores the total amount in whole paise, not the price of a share | An average such as 123.4567 would lose rupees on a large holding when rounded to paise | Price a share in paise |
+| 2026-12-29 | Shares are sold oldest first | That is how gains are taxed in India, and it gives the lots Phase 5 needs | Average cost |
+| 2026-12-29 | The 6-digit code comes from an authenticator app (TOTP). Its key is the environment variable `TOTP_SECRET`, and it is part of what signs the cookie | No extra service or table, and turning it on ends every older session. Without it the server refuses holdings | Codes by e-mail; passkeys |
+| 2026-12-29 | Holdings are not in the backup file, and leave the device when signing out | A backup is a plain file that is easily left in a downloads folder | Include them |
+| 2026-12-29 | ICICI holdings come through Breeze, signed on the server with the Breeze secret key kept as `BREEZE_SECRET_KEY` in Vercel | Chosen by the owner. ICICI only gives holdings to signed requests. The key could also sign orders, so the server uses it for two fixed read requests only, never sends it out, and refuses without the 6-digit code | Type the key on each device; import a file |
+| 2026-12-29 | An import is shown first and saved only after you confirm. Entries made by hand stay while the number of shares agrees | ICICI gives no buy dates, and entries made by hand have them | Always replace the whole account |
+| 2026-12-29 | A holding ICICI gives no average price for asks for one | Its documents do not show whether NSE shares always have one. A cost of 0 would show a false gain | Count it as 0 |
+| 2026-12-29 | An importer is an optional part of a price source's registry entry, not a registry of its own | One broker can be read so far, and it needs that source's login | The `importers` registry now |
 | 2026-12-29 | Phase 3's market state, stale warning and stopping in the background may start before Phases 1 and 2 are closed | Chosen by the owner. They touch neither the nightly job nor the broker login | Wait |
 | 2026-12-29 | The market is "closing" from 15:15 to 15:40, and a daily bar is final at 15:40 instead of 15:35 | Since 3 Aug 2026 stocks with futures and options get their close from an auction that ends at 15:35. The times come from broker and news pages that agree; the exchange's circular is still to be checked | Keep 15:30 and 15:35 |
 | 2026-12-29 | Silence means stale only from 09:15 to 15:15. A dropped connection means stale at any time while live prices run | In the closing auction a stock may not trade for minutes | One rule all day |

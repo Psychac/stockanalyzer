@@ -26,12 +26,33 @@ export const layoutRecord = z.object({
 })
 export type LayoutRecord = z.infer<typeof layoutRecord>
 
+/**
+ * One thing you did in a broker account: bought, sold, or `held` for shares you had already, whose date may not be known. What you
+ * hold is worked out from these (src/domain/holdings.ts). Money is in whole paise, and the amount is for all the shares together.
+ */
+export const entryRecord = z.object({
+  id: z.string().min(1).max(100),
+  account: z.string().trim().min(1).max(40),
+  instrumentId: watchItem.shape.instrumentId,
+  isin: z.string().max(12).optional(),
+  name: z.string().min(1).max(200),
+  side: z.enum(['buy', 'sell', 'held']),
+  date: z.iso.date().nullable(),
+  quantity: z.number().int().positive(),
+  amountPaise: z.number().int().nonnegative(),
+  chargesPaise: z.number().int().nonnegative().default(0),
+  addedAt: z.number().int().nonnegative(),
+  /** What put it there. `manual`: entered by hand. */
+  source: z.string().min(1).max(30),
+})
+export type Entry = z.infer<typeof entryRecord>
+
 /** `add` never replaces what is there, so adding the same stock on two devices keeps both notes. `put` replaces. */
 const op = <N extends string, T extends z.ZodType>(table: N, value: T) => [
   z.object({ table: z.literal(table), op: z.enum(['add', 'put']), value }),
   z.object({ table: z.literal(table), op: z.literal('delete'), id: z.string().min(1).max(100) }),
 ] as const
-export const change = z.union([...op('watchlist', watchItem), ...op('scanners', scannerRecord), ...op('layouts', layoutRecord)])
+export const change = z.union([...op('watchlist', watchItem), ...op('scanners', scannerRecord), ...op('layouts', layoutRecord), ...op('entries', entryRecord)])
 export type Change = z.infer<typeof change>
 
 /** The most changes in one request; the app sends the rest in the next one. */
@@ -42,6 +63,8 @@ export interface SyncResponse<Config = unknown> {
   watchlist: WatchItem[]
   scanners: ScannerRecord[]
   layouts: LayoutRecord[]
+  /** Null where holdings are not kept: a deployment whose sign-in has no 6-digit code. */
+  entries: Entry[] | null
   /** Positions in the request of changes that were refused, and why. The rest were applied. */
   rejected: { index: number; why: string }[]
   /** `version` is null when nothing has been saved yet, or `problem` says why the built-in values are in use. */

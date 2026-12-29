@@ -96,6 +96,17 @@ describe('sync', () => {
     expect(r.rejected.map(x => x.index)).toEqual([0, 1])
     expect(r.layouts).toEqual([])
   })
+  it('keeps holdings only where that is allowed, and gives them back unchanged', async () => {
+    const value = { id: 'e', account: 'Groww', instrumentId: 'NSE:TCS', isin: 'INE467B01029', name: 'TCS', side: 'buy', date: '2026-01-05', quantity: 10, amountPaise: 3_456_789, chargesPaise: 120, addedAt: 1, source: 'manual' }
+    const buy = { table: 'entries', op: 'add', value }
+    const refused = await sync(db, [buy, watch('add')])
+    expect(refused).toMatchObject({ entries: null, rejected: [{ index: 0, why: expect.stringContaining('6-digit code') }], watchlist: [{ instrumentId: 'NSE:TCS' }] })
+    const { isin: _isin, ...older } = { ...value, id: 'f', side: 'held', date: null, addedAt: 2 }
+    expect((await sync(db, [buy, { table: 'entries', op: 'add', value: older }], true)).entries).toEqual([value, older])
+    expect((await sync(db, [{ table: 'entries', op: 'put', value: { ...value, quantity: 11 } }, { table: 'entries', op: 'delete', id: 'f' }], true)).entries).toEqual([{ ...value, quantity: 11 }])
+    expect((await sync(db, [{ ...buy, value: { ...value, amountPaise: 1.5 } }, { ...buy, value: { ...value, date: '2026-02-30' } }], true)).rejected).toHaveLength(2)
+    expect((await sync(db, [])).entries).toBeNull()
+  })
   it('refuses a bad change by position and applies the rest', async () => {
     const r = await sync(db, [watch('add', { instrumentId: 'nonsense' }), watch('add'), { table: 'config_versions', op: 'delete', id: '1' }, scanner('put', { blob: 'x'.repeat(100_001) })])
     expect(r.rejected.map(x => x.index)).toEqual([0, 2, 3])

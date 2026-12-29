@@ -9,6 +9,8 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS watchlist (instrument_id TEXT PRIMARY KEY, added_at INTEGER NOT NULL, note TEXT NOT NULL, status TEXT NOT NULL, source TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS scanners (id TEXT PRIMARY KEY, name TEXT NOT NULL, version INTEGER NOT NULL, definition TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS layouts (id TEXT PRIMARY KEY, name TEXT NOT NULL, definition TEXT NOT NULL)',
+  // What was bought and sold. Quantities, averages and lots are worked out from it, never stored.
+  'CREATE TABLE IF NOT EXISTS entries (id TEXT PRIMARY KEY, account TEXT NOT NULL, instrument_id TEXT NOT NULL, isin TEXT, name TEXT NOT NULL, side TEXT NOT NULL, date TEXT, quantity INTEGER NOT NULL, amount_paise INTEGER NOT NULL, charges_paise INTEGER NOT NULL, added_at INTEGER NOT NULL, source TEXT NOT NULL)',
   // `touched_at` is the last sign of life, so a run whose function was killed can be told from one still working.
   'CREATE TABLE IF NOT EXISTS job_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL, params TEXT NOT NULL, "trigger" TEXT NOT NULL, status TEXT NOT NULL, progress TEXT NOT NULL, started_at TEXT NOT NULL, touched_at TEXT NOT NULL, finished_at TEXT, error TEXT)',
   // One row per source: when it last gave something and the newest day it gave, and the last problem until it works again.

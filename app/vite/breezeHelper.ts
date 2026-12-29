@@ -18,6 +18,7 @@ const handler: Connect.NextHandleFunction = async (req, res, next) => {
     case '/api/breeze/ping': return relay.ping(req, res)
     case '/api/breeze/session': return relay.session(req, res)
     case '/api/breeze/history': return relay.history(req, res)
+    case '/api/breeze/holdings': return relay.holdings(req, res)
     case '/api/breeze/callback': return relay.callback(req, res)
     default:
       res.statusCode = 404

@@ -8,11 +8,11 @@ import { SearchBox } from './components/SearchBox'
 import { useWatchRows, useWide } from './hooks'
 import { MarketsPage } from './pages/Markets'
 import { MorePage } from './pages/More'
+import { PortfolioPage } from './pages/Portfolio'
 import { StockPage } from './pages/Stock'
 import { SwingPage } from './pages/Swing'
 
-/** Portfolio joins in Phase 4. */
-const NAV: { route: Route & IconName; label: string }[] = [{ route: 'markets', label: 'Markets' }, { route: 'swing', label: 'Swing' }, { route: 'more', label: 'More' }]
+const NAV: { route: Route & IconName; label: string }[] = [{ route: 'markets', label: 'Markets' }, { route: 'portfolio', label: 'Portfolio' }, { route: 'swing', label: 'Swing' }, { route: 'more', label: 'More' }]
 
 /** Coming back lands where you left off; anywhere new starts at the top. */
 function useScroll(page: string, depth: number) {
@@ -40,7 +40,7 @@ export function App() {
 
   const stock = route === 'stock' && sub
   const tab = route === 'stock' ? 'markets' : route
-  const page = route === 'swing' ? <SwingPage /> : route === 'more' ? <MorePage sub={sub} /> : wide ? <SideBySide id={sub} /> : stock ? <StockPage id={stock} /> : <MarketsPage />
+  const page = route === 'portfolio' ? <PortfolioPage /> : route === 'swing' ? <SwingPage /> : route === 'more' ? <MorePage sub={sub} /> : wide ? <SideBySide id={sub} /> : stock ? <StockPage id={stock} /> : <MarketsPage />
 
   if (wide) {
     return (

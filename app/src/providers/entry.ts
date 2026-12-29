@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import type { BrokerRow, Stock } from '../domain/importing'
 import type { Instrument } from '../domain/types'
 import type { MarketDataProvider } from './types'
 
@@ -35,6 +36,8 @@ export interface ProviderEntry<S extends Session | null = Session | null> {
   instruments?(symbols: string[]): Promise<Instrument[]>
   /** Every stock it can open on demand. Search adds those the shared market list leaves out. */
   catalog?(): Promise<Instrument[]>
+  /** Read what you hold at this broker. `account` is the name it goes under in Portfolio. */
+  holdings?: { account: string; fetch(session: NonNullable<S>): Promise<BrokerRow[]>; /** The stock for the broker's own code, when its ISIN is not known. */ byCode(codes: string[]): Promise<Map<string, Stock>> }
   /** A note for the price source page, for a provider that needs no form. */
   about?: { title: string; text: string }
   /** Login form and help for the price source page. Loaded when it is first shown. */

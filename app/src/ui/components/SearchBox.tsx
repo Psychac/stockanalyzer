@@ -27,7 +27,7 @@ const KIND_LABEL: Record<Hit['kind'], string> = { live: 'Live', market: 'End-of-
  * costs no price download. Opening a stock then loads that exchange's data once (about 6 MB, cached) unless it is already loaded,
  * or, for a stock only the connected live source lists, fetches just that stock.
  */
-export function SearchBox({ autoFocus, onDone }: { autoFocus?: boolean; onDone?: () => void }) {
+export function SearchBox({ autoFocus, onDone, onPick }: { autoFocus?: boolean; onDone?: () => void; /** Hands over the stock instead of opening it. */ onPick?: (stock: { id: string; name: string }) => void }) {
   const entry = useCurrentEntry()
   const session = useLogin(entry?.id ?? '').session
   const catalog = entry && (!entry.login || session) ? entry.catalog : undefined
@@ -74,6 +74,7 @@ export function SearchBox({ autoFocus, onDone }: { autoFocus?: boolean; onDone?:
     onDone?.()
     setOpen(false)
     setQ('')
+    if (onPick) return onPick({ id: h.id, name: h.name })
     if (h.kind === 'live') openChart(h.id)
     else if (h.kind === 'provider') void openFromProvider(h.id)
     else void openMarketStock(h.id)
@@ -101,14 +102,14 @@ export function SearchBox({ autoFocus, onDone }: { autoFocus?: boolean; onDone?:
         {onDone && <button className="icon-btn -mr-2.5" aria-label="Close search" onClick={onDone}><Icon name="close" /></button>}
       </div>
       {open && q.trim() && (
-        <div className={onDone ? 'mt-2 pb-28' : 'absolute inset-x-0 top-full z-40 mt-1.5 max-h-[70vh] overflow-y-auto rounded-[18px] bg-panel p-1.5 shadow-xl'}>
-          {demo && <p className="px-3 py-2 text-[13px] text-warn">Demo is on: its stocks have made-up prices. The others are real.</p>}
+        <div className={onPick ? 'mt-2' : onDone ? 'mt-2 pb-28' : 'absolute inset-x-0 top-full z-40 mt-1.5 max-h-[70vh] overflow-y-auto rounded-[18px] bg-panel p-1.5 shadow-xl'}>
+          {demo && !onPick && <p className="px-3 py-2 text-[13px] text-warn">Demo is on: its stocks have made-up prices. The others are real.</p>}
           <ul role="listbox" aria-label="Stocks">
             {hits.map((h, i) => (
               <li key={h.id} role="option" aria-selected={i === cursor}>
                 <button className={`flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${i === cursor ? 'bg-soft' : ''}`} onMouseEnter={() => setCursor(i)} onClick={() => pick(h)}>
                   <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{company(h.name)}</span><span className="block truncate text-[13px] text-mute">{h.symbol}{h.sector ? `, ${h.sector}` : ''}{marks('', h.board)}</span></span>
-                  <span className="shrink-0 text-right text-[13px] text-mute">{h.ex}<span className="block">{demo && h.kind === 'live' ? 'Demo' : KIND_LABEL[h.kind]}</span></span>
+                  <span className="shrink-0 text-right text-[13px] text-mute">{h.ex}<span className="block">{onPick ? '' : demo && h.kind === 'live' ? 'Demo' : KIND_LABEL[h.kind]}</span></span>
                 </button>
               </li>
             ))}

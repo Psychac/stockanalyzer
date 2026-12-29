@@ -1,10 +1,12 @@
 import type { Client, InStatement } from '@libsql/client'
 import type { Config } from '../../../src/config/schema.js'
 import { activeConfig } from './config.js'
-import { change, type Change, type LayoutRecord, type ScannerRecord, type SyncResponse, type WatchItem } from './records.js'
+import { change, type Change, type Entry, type LayoutRecord, type ScannerRecord, type SyncResponse, type WatchItem } from './records.js'
 
 const MAX_DEFINITION = 100_000
-const ID = { watchlist: 'instrument_id', scanners: 'id', layouts: 'id' }
+const ID = { watchlist: 'instrument_id', scanners: 'id', layouts: 'id', entries: 'id' }
+const COLUMNS = ['id', 'account', 'instrument_id', 'isin', 'name', 'side', 'date', 'quantity', 'amount_paise', 'charges_paise', 'added_at', 'source']
+const NO_CODE = 'Holdings are only kept once signing in needs a 6-digit code (TOTP_SECRET).'
 
 function statement(c: Change): InStatement {
   if (c.op === 'delete') return { sql: `DELETE FROM ${c.table} WHERE ${ID[c.table]} = ?`, args: [c.id] }
@@ -25,6 +27,13 @@ function statement(c: Change): InStatement {
       args: [c.value.id, c.value.name, JSON.stringify(c.value)],
     }
   }
+  if (c.table === 'entries') {
+    const e = c.value
+    return {
+      sql: `INSERT INTO entries (${COLUMNS.join(', ')}) VALUES (${COLUMNS.map(() => '?').join(', ')}) ON CONFLICT (id) DO ${c.op === 'put' ? `UPDATE SET ${COLUMNS.slice(1).map(x => `${x} = excluded.${x}`).join(', ')}` : 'NOTHING'}`,
+      args: [e.id, e.account, e.instrumentId, e.isin ?? null, e.name, e.side, e.date, e.quantity, e.amountPaise, e.chargesPaise, e.addedAt, e.source],
+    }
+  }
   const s = c.value
   return {
     sql: 'INSERT INTO scanners (id, name, version, definition) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO '
@@ -33,21 +42,26 @@ function statement(c: Change): InStatement {
   }
 }
 
-/** Apply a device's changes in the order it made them, then return everything, so one round trip brings a device up to date. */
-export async function sync(db: Client, raw: unknown[]): Promise<SyncResponse<Config>> {
+/** Apply a device's changes in the order it made them, then return everything, so one round trip brings a device up to date. `holdings`: may they be kept here? */
+export async function sync(db: Client, raw: unknown[], holdings = false): Promise<SyncResponse<Config>> {
   const rejected: SyncResponse['rejected'] = []
   const work: InStatement[] = []
   raw.forEach((r, index) => {
     const p = change.safeParse(r)
     if (!p.success) return void rejected.push({ index, why: p.error.issues[0].message })
+    if (p.data.table === 'entries' && !holdings) return void rejected.push({ index, why: NO_CODE })
     if (p.data.table === 'scanners' && p.data.op !== 'delete' && JSON.stringify(p.data.value).length > MAX_DEFINITION) return void rejected.push({ index, why: 'The scanner is too large.' })
     work.push(statement(p.data))
   })
-  const [watch, scanners, layouts] = (await db.batch([...work, 'SELECT * FROM watchlist ORDER BY added_at DESC', 'SELECT definition FROM scanners ORDER BY name', 'SELECT definition FROM layouts ORDER BY name'], 'write')).slice(-3)
+  const [watch, scanners, layouts, entries] = (await db.batch([...work, 'SELECT * FROM watchlist ORDER BY added_at DESC', 'SELECT definition FROM scanners ORDER BY name', 'SELECT definition FROM layouts ORDER BY name', holdings ? 'SELECT * FROM entries ORDER BY added_at' : 'SELECT 1 WHERE 0'], 'write')).slice(-4)
   return {
     watchlist: watch.rows.map(r => ({ instrumentId: String(r.instrument_id), addedAt: Number(r.added_at), note: String(r.note), status: String(r.status) as WatchItem['status'], source: String(r.source) })),
     scanners: scanners.rows.map(r => JSON.parse(String(r.definition)) as ScannerRecord),
     layouts: layouts.rows.map(r => JSON.parse(String(r.definition)) as LayoutRecord),
+    entries: holdings ? entries.rows.map(r => ({
+      id: String(r.id), account: String(r.account), instrumentId: String(r.instrument_id), ...(r.isin ? { isin: String(r.isin) } : {}), name: String(r.name), side: String(r.side) as Entry['side'],
+      date: r.date === null ? null : String(r.date), quantity: Number(r.quantity), amountPaise: Number(r.amount_paise), chargesPaise: Number(r.charges_paise), addedAt: Number(r.added_at), source: String(r.source),
+    })) : null,
     rejected,
     config: await activeConfig(db),
   }

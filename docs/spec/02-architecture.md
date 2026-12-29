@@ -46,7 +46,7 @@ Ids are stored on devices (saved scanners, chart choices, logins, the candle cac
 
 ## 2.5 Sharing between devices
 
-The private database (Turso) holds the watchlist, your scanners, your chart layouts and the config versions. IndexedDB is the offline copy.
+The private database (Turso) holds the watchlist, your scanners, your chart layouts, what you bought and sold, and the config versions. IndexedDB is the offline copy.
 
 1. A change to the watchlist, a scanner or a layout is saved on the device and added to its `outbox` in one transaction, so the app never waits for the network.
 2. A sync (`src/stores/sync.ts`) posts up to 100 queued changes and gets back everything. The device replaces its copy with that, then puts any changes made meanwhile back on top. It runs at start, after each change, on sign-in, when the app is looked at or comes online, and every minute while visible.
@@ -79,7 +79,7 @@ Schema versions are additive: v1 user data, v2 candle cache and credentials, v3 
 - No provider secret in the bundle or the repository (it is public). `VITE_BREEZE_APP_KEY` is optional, identifies the app only, and is visible to anyone who opens the site.
 - Credentials live in their own table and are excluded from export.
 - Watchlist, scanners and config go to the private database, only through functions that need the sign-in cookie; the cron secret does not open them. Broker credentials never leave the device.
-- The Breeze relay is stateless, forwards two fixed ICICI endpoints, accepts only whitelisted parameters and same-origin callers, never logs bodies, and, when deployed, answers only a browser signed in with the deployment's password (`APP_PASSWORD`, see the backend spec). It has no rate limiting of its own.
+- The Breeze relay is stateless, forwards four fixed ICICI endpoints that only read, accepts only whitelisted parameters and same-origin callers, never logs bodies, and, when deployed, answers only a browser signed in with the deployment's password (`APP_PASSWORD`, see the backend spec). It has no rate limiting of its own. The two holdings requests are signed with `BREEZE_SECRET_KEY`, which stays on the server, is used for nothing else, and needs `TOTP_SECRET` to be set.
 - The FYERS app is created with **Market Data permission only**; the app never has trading rights.
 - Display of third-party chart library attribution is included in the UI.
 

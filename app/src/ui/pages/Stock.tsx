@@ -19,6 +19,7 @@ import { updateItem, useWatchlist } from '../../stores/watchlist'
 import { isSynthetic } from '../../providers/registry'
 import { Disclaimer, Facts, Icon, NoData, Pass, Segmented, Skeleton, StarButton, exchangeOf } from '../components/bits'
 import { BarLegend } from '../components/BarLegend'
+import { HoldingCard } from '../components/HoldingCard'
 import { useChartSetup } from '../components/chartSetup'
 import { SaveBar } from '../components/form'
 import { IndicatorChips, IndicatorSheet } from '../components/Indicators'
@@ -168,6 +169,7 @@ function StockView({ set }: { set: CandleSet }) {
       </Head>
       {/* Lines only when there is something to act on: drawn for a stock with no setup, they would read as a suggestion. */}
       <Chart set={set} plan={words ? plan : null} />
+      {!demo && <HoldingCard id={id} name={set.instrument.name} last={last.c} />}
 
       <div className="mt-3"><Segmented label="Strategy" value={plan.strategyId} onPick={setPicked} options={plans.map(p => ({ key: p.strategyId, label: p.kind, hint: entryOpen(p, now) ? 'open' : p.state === 'setup_forming' ? 'forming' : p.state === 'missed_entry' ? 'missed' : 'no setup' }))} /></div>
 

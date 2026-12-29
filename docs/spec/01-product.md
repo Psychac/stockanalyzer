@@ -4,12 +4,13 @@ Personal, mobile-first PWA for Indian equities (NSE and BSE). **It only suggests
 
 ## 1.1 Navigation
 
-Three destinations: a bar at the bottom on a phone, at the top on a wide screen (from 64rem). Portfolio joins them in Phase 4.
+Four destinations: a bar at the bottom on a phone, at the top on a wide screen (from 64rem).
 
 | Address | Page |
 |---|---|
 | `#/markets` | Markets: the day, your stocks, the whole market |
 | `#/stock/NSE:RELIANCE` | The one stock page, for any stock or index, wherever it was opened from |
+| `#/portfolio` | Portfolio: what you hold, by account |
 | `#/swing` | Swing: scanners and their results |
 | `#/more`, `#/more/<section>` | More: `devices`, `data`, `source`, `sizing`, `config`, `appearance`, `backup` |
 
@@ -25,6 +26,15 @@ Three destinations: a bar at the bottom on a phone, at the top on a wide screen 
 - **Needs you**: only there when an entry is open now on a stock you follow. Up to three, with the entry and stop.
 - **Your stocks**: the watchlist, filtered by group (Watching, Researching, Ready to plan, Rejected). Each row has a plain note (open, forming, expired, below its 50-day average), a 30-day line, price and day change. Open entries come first.
 - **The whole market**, per exchange: how many stocks rose, highs and lows, and the biggest moves among liquid stocks. From the backend's daily summary; worked out from the synthetic stocks in demo mode.
+
+## Portfolio
+
+- What all holdings are worth, the gain or loss against what was paid (without charges), and the day of the prices. Then each account with its stocks: shares, average price, value and gain. Tapping one opens its stock page.
+- **Add a stock you own**: bought, sold or already held; shares, price, date (may be left out for shares already held), charges if known, and the account. Selling more than was held on that day is refused. After a bonus or split the extra shares are added by hand at a price of 0.
+- **Import from ICICI Direct** (after the day's Breeze login): shows what is new, changed, gone and the same, and saves only after you confirm. Entries made by hand are kept while the number of shares agrees; otherwise one undated entry takes their place, and the sheet says so. Stocks it does not recognise can be chosen by hand, and a missing average price is asked for.
+- The stock page shows what you hold of it, its entries, and a button to add one.
+- Always real prices, also in demo mode. A stock without a price in the market data is listed, and left out of the total.
+- Only on a deployment with the 6-digit code; otherwise the tab says what to do. Holdings leave the device when signing out.
 
 ## 1.3 Stock page
 
@@ -60,7 +70,7 @@ Searches every liquid NSE and BSE stock from a small list (tens of KB, no price 
 - **Risk and sizing**: capital (default ₹5,00,000), risk per trade (1%), most in one stock (25%), charges (0.3%), targets (2 and 3 times the risk). Saved with a button, as a config version.
 - **Scanners and market** (address `config`): forms for what the built-in scanners start from, the turnover at which a stock is added or dropped, and the indices with their order. Below them every saved version, saying what changed, with Restore. Needs the private database. Which jobs run each night is a switch under Data and jobs.
 - **Appearance**: follow the phone, light or dark. Kept per device.
-- **Backup and restore**: scanners, watchlist, chart layouts and sizing as JSON. **Credentials are never exported.** Also erases everything on the device; what is shared comes back at the next sync.
+- **Backup and restore**: scanners, watchlist, chart layouts and sizing as JSON. **Credentials and holdings are never exported.** Also erases everything on the device; what is shared comes back at the next sync.
 
 Background loads that failed are listed at the top of More.
 

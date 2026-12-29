@@ -10,9 +10,11 @@ export interface AuthState {
   /** The deployment has an APP_PASSWORD, so signing in is possible. False on a static host or a local run. */
   configured: boolean
   signedIn: boolean
+  /** Signing in also needs the 6-digit code. */
+  code: boolean
 }
 
-let state: AuthState = { known: false, configured: false, signedIn: false }
+let state: AuthState = { known: false, configured: false, signedIn: false, code: false }
 const listeners = new Set<() => void>()
 const set = (next: Partial<AuthState>) => { state = { ...state, ...next }; listeners.forEach(l => l()) }
 
@@ -26,17 +28,17 @@ export function forgetLegacySecrets() {
 export async function refreshAuth(fetchFn: FetchFn = fetch): Promise<void> {
   try {
     const r = await fetchFn('/api/auth', { cache: 'no-store' })
-    const body = (await r.json().catch(() => null)) as { configured?: boolean; signedIn?: boolean } | null
-    set({ known: true, configured: r.ok && body?.configured === true, signedIn: r.ok && body?.signedIn === true })
+    const body = (await r.json().catch(() => null)) as { configured?: boolean; signedIn?: boolean; code?: boolean } | null
+    set({ known: true, configured: r.ok && body?.configured === true, signedIn: r.ok && body?.signedIn === true, code: body?.code === true })
   } catch {
     set({ known: true, configured: false, signedIn: false })
   }
 }
 
 /** Resolves to an error message, or null when signed in. */
-export async function signIn(password: string, fetchFn: FetchFn = fetch): Promise<string | null> {
+export async function signIn(password: string, code = '', fetchFn: FetchFn = fetch): Promise<string | null> {
   try {
-    const r = await fetchFn('/api/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) })
+    const r = await fetchFn('/api/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password, code }) })
     const body = (await r.json().catch(() => ({}))) as { error?: string }
     if (r.ok) { set({ known: true, configured: true, signedIn: true }); return null }
     return body.error ?? `Sign-in failed (HTTP ${r.status}).`

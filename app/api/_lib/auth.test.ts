@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { codeAt, secretBytes } from './code'
 import { COOKIE, SESSION_DAYS, createAuthHandler, createLoginGuard, hasCronSecret, hasSession, mintSession, validSession } from './auth'
 
 const NOW = 1_800_000_000_000
@@ -72,7 +73,7 @@ describe('auth endpoint', () => {
     expect(set).toMatch(/Secure/)
     const cookie = set.split(';')[0]
     expect(hasSession(req({ cookie }), env)).toBe(true)
-    expect((await call(h, 'GET', undefined, { cookie })).json).toEqual({ configured: true, signedIn: true })
+    expect((await call(h, 'GET', undefined, { cookie })).json).toEqual({ configured: true, signedIn: true, code: false })
   })
   it('refuses a wrong password and a cross-origin sign-in, and reports when no password is configured', async () => {
     const h = createAuthHandler(env, 0)
@@ -81,12 +82,31 @@ describe('auth endpoint', () => {
     expect(wrong.headers['set-cookie']).toBeUndefined()
     expect((await call(h, 'POST', { password: 'correct horse' }, { origin: 'https://evil.test' })).status).toBe(403)
     expect((await call(createAuthHandler({}, 0), 'POST', { password: 'x' })).status).toBe(503)
-    expect((await call(createAuthHandler({}, 0), 'GET')).json).toEqual({ configured: false, signedIn: false })
+    expect((await call(createAuthHandler({}, 0), 'GET')).json).toEqual({ configured: false, signedIn: false, code: false })
   })
   it('locks out after repeated wrong passwords, even for the right one', async () => {
     const h = createAuthHandler(env, 0)
     for (let i = 0; i < 8; i++) await call(h, 'POST', { password: 'nope' })
     expect((await call(h, 'POST', { password: 'correct horse' })).status).toBe(429)
+  })
+  it('also needs a code once there is a secret for it, which works once and ends older sessions', async () => {
+    const two = { ...env, TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ' }
+    const h = createAuthHandler(two, 0)
+    const code = codeAt(secretBytes(two.TOTP_SECRET)!, Date.now())
+    const password = 'correct horse'
+    expect((await call(h, 'GET')).json).toMatchObject({ code: true })
+    expect((await call(h, 'POST', { password })).status).toBe(401)
+    expect((await call(h, 'POST', { password, code: 'abcdef' })).status).toBe(401)
+    expect((await call(h, 'POST', { password: 'nope', code })).status).toBe(401)
+    const ok = await call(h, 'POST', { password, code: `${code.slice(0, 3)} ${code.slice(3)}` })
+    expect(ok.status).toBe(200)
+    const cookie = ok.headers['set-cookie'].split(';')[0]
+    expect(hasSession(req({ cookie }), two)).toBe(true)
+    expect(hasSession(req({ cookie: `${COOKIE}=${mintSession(password, Date.now())}` }), two)).toBe(false) // made with the password alone
+    expect((await call(h, 'POST', { password, code })).status).toBe(401)
+  })
+  it('lets nobody in when the secret is not a proper one', async () => {
+    expect((await call(createAuthHandler({ ...env, TOTP_SECRET: 'oops' }, 0), 'POST', { password: 'correct horse' })).status).toBe(503)
   })
   it('signs out by expiring the cookie', async () => {
     const r = await call(createAuthHandler(env, 0), 'DELETE')

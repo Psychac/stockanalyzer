@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 
 /** `sub` is the stock on the stock page (NSE:RELIANCE) and the section under More. */
-export type Route = 'markets' | 'stock' | 'swing' | 'more'
+export type Route = 'markets' | 'portfolio' | 'stock' | 'swing' | 'more'
 export interface Place { route: Route; sub: string | null }
-const ROUTES: Route[] = ['markets', 'stock', 'swing', 'more']
+const ROUTES: Route[] = ['markets', 'portfolio', 'stock', 'swing', 'more']
 
 /** Addresses from before the app was reorganised, which may be bookmarked or in an installed copy. */
 const MOVED: Record<string, Place> = {

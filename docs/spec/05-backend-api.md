@@ -1,6 +1,6 @@
 # 5. Backend API
 
-Vercel serverless functions under `app/api/`. Public market data is in Vercel Blob; private data (config versions, watchlist, scanners, chart layouts) is in a Turso database that only functions reach. Access to private data, the maintenance endpoints and the Breeze relay is gated by one password (`APP_PASSWORD`); there are no accounts, and broker credentials are never stored.
+Vercel serverless functions under `app/api/`. Public market data is in Vercel Blob; private data (config versions, watchlist, scanners, chart layouts, holdings) is in a Turso database that only functions reach. Access to private data, the maintenance endpoints and the Breeze relay is gated by one password (`APP_PASSWORD`); there are no accounts, and broker logins are never stored. The Breeze secret key is an environment variable.
 
 ## 5.1 Endpoints
 
@@ -11,11 +11,12 @@ Vercel serverless functions under `app/api/`. Public market data is in Vercel Bl
 | `GET /api/jobs` | Signed-in cookie | The jobs with their Run now options, the latest 30 runs, and for each source when it last worked, its newest day and its last problem. |
 | `POST /api/jobs` | Signed-in cookie | Body `{job, params, resume}`. Runs it for up to 240 s and answers `{state, summary, warnings, run}`; while `state` is `more`, call again with `resume: true`. 400 bad parameters, 404 no such job, 409 already running, 429 not needed yet, 502 the job failed. |
 | `GET /api/jobs?nightly=1` | `Authorization: Bearer $CRON_SECRET` only | The cron. Runs the jobs listed in the config (`jobs.nightly`), one after another. 502 if one failed. |
-| `POST /api/sync` | Signed-in cookie | Body `{changes}` (at most 100). Applies them in order and returns the whole watchlist, all scanners and chart layouts, the refused changes by position, and the config in use. |
+| `POST /api/sync` | Signed-in cookie | Body `{changes}` (at most 100). Applies them in order and returns the whole watchlist, all scanners and chart layouts, the entries of your holdings (null without `TOTP_SECRET`), the refused changes by position, and the config in use. |
 | `GET /api/config`, `?id=` | Signed-in cookie | The latest version and the history, or one version. |
 | `POST /api/config` | Signed-in cookie | Body `{base, note, change}`, where `change` is `{yaml}`, `{section, values}` or `{restore: id}`. Saves a new version; 400 if invalid, 409 if `base` is no longer the latest. |
 | `POST /api/breeze/session` | Optional `X-Relay-Code` | Relays ICICI's session exchange (`/breezeapi/api/v1/customerdetails`). |
 | `GET /api/breeze/history` | Optional `X-Relay-Code` | Relays ICICI history v2 (`/api/v2/historicalcharts`). |
+| `GET /api/breeze/holdings` | Signed-in cookie, `TOTP_SECRET` and `BREEZE_SECRET_KEY` | Signs and sends ICICI's `dematholdings` and `portfolioholdings`, and returns both answers as `{demat, portfolio}`. Takes no parameters. 403 with `relayError: setup` says what is missing. |
 | `GET /api/breeze/ping` | Optional `X-Relay-Code` | Reachability check used by the Run test. |
 | `POST` (or GET) `/api/breeze/callback` | None | ICICI redirect target: extracts `apisession` and redirects the browser into the app with a GET. |
 
@@ -27,7 +28,7 @@ The private endpoints answer 503 when no database is set up and 502 when it cann
 
 **Ingest parameters**: `refreshMeta` re-fetches company metadata and rewrites snapshots even with no new day; `rebuild` builds the history again beside the published one and swaps it in when complete (two or three calls of about four minutes). `from` (a day up to today) does the same for that day and every later one, keeping the days before it; if a file cannot be had it is dropped, and the published data stays. By hand, an update is refused for 30 minutes after a fully successful one, `from` for 10 minutes, the other two for an hour.
 
-**Breeze relay constraints**: two fixed ICICI hosts and paths; history parameters whitelisted (`interval`, `stock_code`, `exch_code`, `from_date`, `to_date`, `product_type`, `expiry_date`, `right`, `strike_price`) with a value pattern; credentials limited to printable ASCII up to 512 chars; request body at most 4 KB, response at most 5 MB; 9 s upstream timeout (under Vercel's 10 s); same-origin callers only (plus loopback Host check on dev servers); `no-store`; nothing stored or logged. The same module (`api/_lib/breezeRelay.ts`) runs as Vercel functions and inside the Vite dev and preview servers.
+**Breeze relay constraints**: fixed ICICI hosts and paths; history parameters whitelisted (`interval`, `stock_code`, `exch_code`, `from_date`, `to_date`, `product_type`, `expiry_date`, `right`, `strike_price`) with a value pattern; credentials limited to printable ASCII up to 512 chars; request body at most 4 KB, response at most 5 MB; 9 s upstream timeout (under Vercel's 10 s); same-origin callers only (plus loopback Host check on dev servers); `no-store`; nothing stored or logged. The same module (`api/_lib/breezeRelay.ts`) runs as Vercel functions and inside the Vite dev and preview servers.
 
 ## 5.2 Ingest behaviour
 
@@ -73,7 +74,9 @@ Manifest fields: `version`, `dataVersion`, `latestDate`, `latest{NSE,BSE}` (the 
 | Variable | Where | Purpose |
 |---|---|---|
 | `BLOB_READ_WRITE_TOKEN` | Server | Added by connecting a public Blob store to the project |
-| `APP_PASSWORD` | Server | The deployment's one password. `/api/auth` (GET status, POST `{password}` sign in, DELETE sign out) sets a signed, HttpOnly, SameSite=Strict cookie valid 30 days; changing the password signs every device out. Required for the Breeze relay and running jobs from the app on Vercel. Wrong attempts are slowed and locked out per server instance |
+| `APP_PASSWORD` | Server | The deployment's one password. `/api/auth` (GET status, POST `{password, code}` sign in, DELETE sign out) sets a signed, HttpOnly, SameSite=Strict cookie valid 30 days; changing the password signs every device out. Required for the Breeze relay and running jobs from the app on Vercel. Wrong attempts are slowed and locked out per server instance |
+| `TOTP_SECRET` | Server | The key of the 6-digit sign-in code (base32, from `npm run code-secret`). With it, signing in needs the code too, and holdings may be stored. |
+| `BREEZE_SECRET_KEY` | Server | The secret key of the Breeze app, only for reading holdings. It could sign orders too, so treat it like a password. Ignored without `TOTP_SECRET`. |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Server | The private database. Tables are created on first use. Without them the app works but shares nothing between devices, and the ingest runs on the built-in config |
 | `CRON_SECRET` | Server | Bearer secret for the scheduled cron and scripts calling `/api/jobs?nightly=1` |
 | `VITE_BREEZE_APP_KEY` | Build | Optional prefill of the Breeze app key. Baked into the bundle, so never a secret. |

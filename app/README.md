@@ -42,7 +42,7 @@ The same code runs two ways, at the same `/api/breeze/*` paths:
 A plain static host has no relay, and the app says so instead of failing silently. 
 
 Enter your app key, log in with ICICI, then press **Run test** to check each stage (relay, session, a real history call, symbol
-map, live feed). No secret key is needed or stored. History is daily bars; live prices use ICICI's streaming socket straight
+map, live feed). No secret key is needed for prices. History is daily bars; live prices use ICICI's streaming socket straight
 from the browser and only flow while the market is open.
 
 ### Breeze redirect URL
@@ -136,6 +136,27 @@ Why FYERS is the portable choice, what is verified and what is not: [`../docs/pr
 | `src/db` | Dexie schema, settings, candle cache, export/import. Credentials sit in a separate table that export never reads. |
 | `src/stores/` | App state: one small Zustand store per area, with its actions |
 | `src/ui` | Pages and components |
+
+### The 6-digit code
+
+Holdings are only kept on a deployment whose sign-in also asks for the code of an authenticator app. To turn it on:
+
+1. Run `npm run code-secret` in `app/` on your own computer. It prints a key. The key is a secret: never put it in a file here or in a chat.
+2. In your authenticator app, add an account by hand with that key.
+3. Add the key to the Vercel project as `TOTP_SECRET`, and deploy again. Every device has to sign in again.
+
+If you lose the authenticator, put a new key in Vercel. `npm run dev` has no sign-in and keeps holdings in `app/.data`: use made-up ones there.
+
+### Importing holdings from ICICI Direct
+
+ICICI only gives your holdings to requests signed with the secret key of your Breeze app. That key could also sign orders, so it
+lives on the server only, where this app uses it for two requests that read holdings. It is ignored without the 6-digit code.
+
+1. Turn on the 6-digit code (above).
+2. In the Vercel project, under Settings, Environment Variables, add `BREEZE_SECRET_KEY` with the secret key from ICICI's API page. Mark it as sensitive. Deploy again.
+3. In the app, log in to Breeze (More, Price source), then Portfolio, **Import from ICICI Direct**.
+
+Never put the key in a file here, in the app or in a chat. If it may have leaked, make a new one at ICICI and replace it. It does not work in `npm run dev`.
 
 ## Not built yet
 

@@ -58,7 +58,7 @@ Corners: cards 18, chips and round buttons fully round, change chips 7. Card pad
 6. A change is a small chip; the bigger the move, the stronger its colour, up to 3%. The sign is always shown, so colour is never the only clue.
 7. Titles say what happened ("6 stocks are pulling back in an uptrend"), not the name of the screen.
 8. Touch targets are at least 44 px and text contrast at least 4.5 to 1.
-9. Navigation is Markets, Swing, More. Portfolio joins in Phase 4. On a desktop the list and the stock sit side by side.
+9. Navigation is Markets, Portfolio, Swing, More. On a desktop the list and the stock sit side by side.
 
 ## Carry on designing
 

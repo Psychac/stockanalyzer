@@ -1,0 +1,79 @@
+import { create } from 'zustand'
+import type { Exchange } from '../../api/_lib/data/history'
+import type { Entry } from '../../api/_lib/private/records'
+import { istDate } from '../domain/time'
+import { entryProblem, positionsOf, type Position } from '../domain/holdings'
+import type { BrokerRow, ImportChange, Stock } from '../domain/importing'
+import { uid } from '../domain/scanner'
+import { clearEntries, db, holdingsOpen, record } from '../db/db'
+import type { ProviderEntry } from '../providers/entry'
+import { loginOf } from './connection'
+import { isinFor, loadSearchIndex, useMarket } from './market'
+import { watchedExchanges } from './watchlist'
+
+/** What you hold, on this device and in the private database. `open`: may it be kept? Null until a server has said so. */
+export const useHoldings = create<{ entries: Entry[]; positions: Position[]; open: boolean | null }>(() => ({ entries: [], positions: [], open: null }))
+const get = useHoldings.getState
+
+export async function loadHoldings() {
+  const [entries, open] = await Promise.all([db.entries.toArray(), holdingsOpen()])
+  if (open !== get().open) useHoldings.setState({ open })
+  if (JSON.stringify(entries) !== JSON.stringify(get().entries)) useHoldings.setState({ entries, positions: positionsOf(entries) })
+}
+
+/** The exchanges whose prices the app needs: those of the stocks you follow or hold. */
+export const followedExchanges = (): Exchange[] =>
+  [...new Set([...watchedExchanges(), ...get().positions.filter(p => p.quantity > 0).map(p => p.instrumentId.slice(0, 3) as Exchange)])]
+
+/** An account by its name: "groww" and "Groww" are one. */
+export const accountNamed = (name: string) => get().entries.find(x => x.account.toLowerCase() === name.trim().toLowerCase())?.account ?? name.trim()
+
+export type NewEntry = Pick<Entry, 'account' | 'instrumentId' | 'name' | 'side' | 'date' | 'quantity' | 'amountPaise' | 'chargesPaise'>
+/** Gives what is wrong with it, or null when it was saved. */
+export async function addEntry(e: NewEntry): Promise<string | null> {
+  const account = accountNamed(e.account)
+  const isin = isinFor(e.instrumentId)
+  const now = Date.now()
+  const value: Entry = { ...e, account, ...(isin ? { isin } : {}), id: uid(), addedAt: now, source: 'manual' }
+  const problem = entryProblem(get().entries, value, istDate(now))
+  if (problem) return problem
+  await record({ table: 'entries', op: 'add', value })
+  await loadHoldings()
+  return null
+}
+export async function removeEntry(id: string) {
+  await record({ table: 'entries', op: 'delete', id })
+  await loadHoldings()
+}
+
+/** What a broker says you hold, with the stock each row is, or null when it is not recognised. Changes nothing. */
+export async function fetchFrom(from: ProviderEntry): Promise<(BrokerRow & { stock: Stock | null })[]> {
+  const session = loginOf(from.id).session
+  if (!from.holdings || !session) throw new Error(`Log in to ${from.label} first.`)
+  const [rows] = await Promise.all([from.holdings.fetch(session), loadSearchIndex()])
+  const byIsin = new Map<string, Stock>()
+  // Most certain last, as the last one wins: BSE, then NSE, then what you chose yourself in an earlier import.
+  const listed = (useMarket.getState().searchIndex ?? []).filter(i => i[3])
+  for (const ex of ['BSE:', 'NSE:']) for (const i of listed) if (i[0].startsWith(ex)) byIsin.set(i[3], { instrumentId: i[0], name: i[2] || i[1] })
+  for (const e of get().entries) if (e.source === from.id && e.isin) byIsin.set(e.isin, { instrumentId: e.instrumentId, name: e.name })
+  const found = (r: BrokerRow) => (r.isin ? byIsin.get(r.isin) : undefined)
+  const byCode = await from.holdings.byCode(rows.filter(r => !found(r)).map(r => r.code))
+  return rows.map(r => ({ ...r, stock: found(r) ?? byCode.get(r.code) ?? null }))
+}
+
+/** Save what the preview showed, all of it or nothing. One id for each stock, so importing on two devices does not count the shares twice. */
+export async function applyImport(accountName: string, source: string, changes: ImportChange[]) {
+  const account = accountNamed(accountName)
+  const addedAt = Date.now()
+  await record(...changes.flatMap(c => [
+    ...c.old.map(e => ({ table: 'entries' as const, op: 'delete' as const, id: e.id })),
+    ...(c.quantity > 0 ? [{ table: 'entries' as const, op: 'put' as const, value: { id: `${source}:${c.instrumentId}`, account, instrumentId: c.instrumentId, ...(c.isin ? { isin: c.isin } : {}), name: c.name, side: 'held' as const, date: null, quantity: c.quantity, amountPaise: c.amountPaise!, chargesPaise: 0, addedAt, source } }] : []),
+  ]))
+  await loadHoldings()
+}
+
+/** After signing out, holdings do not stay behind on this device. Those the server does not have yet do, or they would be lost. */
+export async function forgetHoldings() {
+  await clearEntries()
+  await loadHoldings()
+}

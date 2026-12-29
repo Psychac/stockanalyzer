@@ -45,7 +45,7 @@ export default function BreezePanel() {
           <p className="mt-1">
             {helper === 'missing'
               ? 'Breeze blocks browsers (no CORS, and its login call is a GET with a body), so it needs a small relay on the same server as this app: npm run dev locally, or the api/ folder deployed on Vercel. A plain static host cannot use Breeze.'
-              : 'Calls to ICICI are passed through the relay on this app’s own server. It stores nothing and only forwards your own login and history requests.'}
+              : 'Calls to ICICI are passed through the relay on this app’s own server. It stores nothing and only forwards your own login, and requests for past prices and your holdings.'}
           </p>
         </div>
         {relay?.needsLogin && !auth.signedIn && (
@@ -102,7 +102,7 @@ export default function BreezePanel() {
         <div className="inset">
           <div className="label mb-1">Redirect URL for your Breeze app</div>
           <code className="block break-all rounded-lg bg-soft p-2 text-[13px] text-ink">{breezeRedirectUri()}</code>
-          <p className="mt-2">Set this exact address as the redirect URL in the Breeze API portal. ICICI sends you back with a POST, which only this address accepts, so do not use the site root. No secret key is needed: this app only reads data, and never signs requests or places orders.</p>
+          <p className="mt-2">Set this exact address as the redirect URL in the Breeze API portal. ICICI sends you back with a POST, which only this address accepts, so do not use the site root. No secret key is needed for prices. Importing your holdings needs it, on the server only (BREEZE_SECRET_KEY in Vercel): never enter it here. This app only reads and never places orders.</p>
         </div>
 
         <div className="inset">

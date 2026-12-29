@@ -15,7 +15,8 @@ import { useConfig } from './config'
 import { activeSession, canConnect, createProvider, currentEntry, dropSession, useConnection } from './connection'
 import { loadMarketData, marketSet, useMarket } from './market'
 import { clearProblem, errText, reportProblem } from './problems'
-import { isWatched, useWatchlist, watchedExchanges } from './watchlist'
+import { isWatched, useWatchlist } from './watchlist'
+import { followedExchanges } from './holdings'
 
 const DEMO_BARS = 400
 /** One year of dailies: a single history request at every provider so far. */
@@ -362,10 +363,10 @@ export async function loadMarket() {
 
   const entry = currentEntry()
   if (!entry) {
-    // No broker: everything comes from the shared end-of-day files. Nothing is pre-loaded; the watchlist's exchanges are read
-    // from this device (or downloaded once) so its stocks have prices.
+    // No broker: everything comes from the shared end-of-day files. Nothing is pre-loaded; the watchlist's exchanges and those of your holdings
+    // are read from this device (or downloaded once) so their stocks have prices.
     set({ instruments: [], sets: new Map(), benchmark: null, marketStatus: 'ready', feed: { ...NO_FEED, mode: 'eod' } })
-    const exs = watchedExchanges()
+    const exs = followedExchanges()
     if (exs.length) void loadMarketData(exs)
     return
   }

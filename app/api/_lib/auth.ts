@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { codesNow, secretBytes } from './code.js'
 import { readJson, sameOrigin, send } from './http.js'
 
 /**
@@ -7,12 +8,20 @@ import { readJson, sameOrigin, send } from './http.js'
  * in the page or in browser storage. There are no accounts and nothing is stored on the server: the cookie is an expiry time
  * plus an HMAC keyed from the password, so changing the password signs every device out.
  *
+ * With TOTP_SECRET set, signing in also needs the 6-digit code of an authenticator app. That secret is part of the key too, so a
+ * cookie from before it was set no longer counts. Holdings are only kept on a deployment that has it.
+ *
  * The scheduled cron and scripts keep using `Authorization: Bearer $CRON_SECRET` for the nightly run.
  */
 export const COOKIE = 'sa_session'
 export const SESSION_DAYS = 30
 
 type Env = Record<string, string | undefined>
+
+/** What cookies are signed with: the password, and the code's secret when there is one. Undefined when nobody can sign in. */
+const signingSecret = (env: Env) => (env.APP_PASSWORD && env.TOTP_SECRET ? `${env.APP_PASSWORD}\n${env.TOTP_SECRET}` : env.APP_PASSWORD)
+/** Whether this deployment may keep holdings. */
+export const holdingsAllowed = (env: Env = process.env) => !!env.TOTP_SECRET
 
 const key = (password: string) => createHmac('sha256', 'stock-analyzer-session-v1').update(password).digest()
 const sign = (exp: number, password: string) => createHmac('sha256', key(password)).update(String(exp)).digest('base64url')
@@ -47,7 +56,7 @@ export function cookieOf(req: IncomingMessage, name: string): string | undefined
   return undefined
 }
 
-export const hasSession = (req: IncomingMessage, env: Env = process.env, now = Date.now()) => validSession(cookieOf(req, COOKIE), env.APP_PASSWORD, now)
+export const hasSession = (req: IncomingMessage, env: Env = process.env, now = Date.now()) => validSession(cookieOf(req, COOKIE), signingSecret(env), now)
 
 /** The scheduled cron and scripts, for the nightly run only. An unset secret never matches. */
 export function hasCronSecret(req: IncomingMessage, env: Env = process.env): boolean {
@@ -70,32 +79,39 @@ export function createLoginGuard(max = 8, windowMs = 10 * 60_000) {
   }
 }
 
-/** GET: who am I. POST: sign in with `{ password }`. DELETE: sign out. */
+/** GET: who am I, and is a code needed. POST: sign in with `{ password, code }`. DELETE: sign out. */
 export function createAuthHandler(env: Env = process.env, delayMs = 800) {
   const guard = createLoginGuard()
   const secure = !!env.VERCEL
+  /** The last code that was used here. Each works once. */
+  let used = ''
   return async (req: IncomingMessage, res: ServerResponse) => {
     const now = Date.now()
     const password = env.APP_PASSWORD
-    if (req.method === 'GET') return send(res, 200, { configured: !!password, signedIn: hasSession(req, env, now) })
+    if (req.method === 'GET') return send(res, 200, { configured: !!password, signedIn: hasSession(req, env, now), code: !!env.TOTP_SECRET })
     if (req.method === 'DELETE') {
       res.setHeader('set-cookie', cookie('', 0, secure))
       return send(res, 200, { signedIn: false })
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'Use GET, POST or DELETE.' })
     if (!password) return send(res, 503, { error: 'APP_PASSWORD is not set on this deployment.' })
+    const secret = env.TOTP_SECRET ? secretBytes(env.TOTP_SECRET) : null
+    if (env.TOTP_SECRET && !secret) return send(res, 503, { error: 'TOTP_SECRET on this deployment is not a valid key. Make one with npm run code-secret.' })
     // A sign-in must come from this app's own page, never another site.
     if (!sameOrigin(req)) return send(res, 403, { error: 'Cross-origin sign-in is not allowed.' })
     if (guard.blocked(now)) return send(res, 429, { error: 'Too many failed attempts. Try again in a few minutes.' })
-    let given: unknown
-    try { given = ((await readJson(req, 2048)) as { password?: unknown }).password } catch { return send(res, 400, { error: 'Invalid request body.' }) }
-    if (typeof given !== 'string' || !passwordMatches(given, password)) {
+    let given: { password?: unknown; code?: unknown } | null
+    try { given = (await readJson(req, 2048)) as typeof given } catch { return send(res, 400, { error: 'Invalid request body.' }) }
+    const typed = typeof given?.code === 'string' ? given.code.replace(/\s/g, '') : ''
+    const codeOk = !secret || (typed !== used && codesNow(secret, now).some(c => same(typed, c)))
+    if (typeof given?.password !== 'string' || !passwordMatches(given.password, password) || !codeOk) {
       guard.fail(now)
       if (delayMs) await new Promise(r => setTimeout(r, delayMs))
-      return send(res, 401, { error: 'Wrong password.' })
+      return send(res, 401, { error: secret ? 'Wrong password or code. Each code works once.' : 'Wrong password.' })
     }
+    used = typed
     guard.reset()
-    res.setHeader('set-cookie', cookie(mintSession(password, now), SESSION_DAYS * 86_400, secure))
+    res.setHeader('set-cookie', cookie(mintSession(signingSecret(env)!, now), SESSION_DAYS * 86_400, secure))
     send(res, 200, { signedIn: true })
   }
 }

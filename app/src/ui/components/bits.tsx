@@ -16,6 +16,7 @@ const ICONS = {
   close: <path d="M6 6l12 12M18 6 6 18" />,
   star: <path d="m12 3 2.700 5.800 6.300.7-4.700 4.300 1.300 6.200L12 16.900 6.400 20l1.300-6.200L3 9.500l6.300-.7z" />,
   markets: <path d="M4 19V9M10 19V5M16 19v-7M21 19H3" />,
+  portfolio: <><path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16" /></>,
   swing: <path d="m3 16 5-6 4 4 8-9M15 5h5v5" />,
   more: <path d="M4 7h16M4 12h16M4 17h16" />,
   pass: <path d="m5 12 5 5 9-10" />,
