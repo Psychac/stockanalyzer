@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Entry } from '../../api/_lib/private/records'
-import { entryProblem, positionsOf, worthOf } from './holdings'
+import { dateProblem, entryProblem, positionsOf, worthOf } from './holdings'
 
 let n = 0
 /** Rupees in, paise stored. */
@@ -55,5 +55,14 @@ describe('checking a new entry', () => {
     expect(entryProblem([], entry('buy', 1, 1, '2026-12-30'), '2026-12-29')).toMatch(/future/)
     expect(entryProblem([], entry('buy', 1, 1, null), '2026-12-29')).toMatch(/date/)
     expect(entryProblem([], entry('held', 1, 1, null), '2026-12-29')).toBeNull()
+  })
+})
+
+describe('dating an entry', () => {
+  it('is refused when shares were sold before it, or it is in the future', () => {
+    const e = entry('held', 10, 100, null), all = [e, entry('sell', 4, 120, '2026-03-01')]
+    expect(dateProblem(all, e.id, '2026-02-01', '2026-12-29')).toBeNull()
+    expect(dateProblem(all, e.id, '2026-04-01', '2026-12-29')).toMatch(/sold before/)
+    expect(dateProblem(all, e.id, '2026-12-30', '2026-12-29')).toMatch(/future/)
   })
 })

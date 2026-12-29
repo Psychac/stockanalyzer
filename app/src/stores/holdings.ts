@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { Exchange } from '../../api/_lib/data/history'
 import type { Entry } from '../../api/_lib/private/records'
 import { istDate } from '../domain/time'
-import { entryProblem, positionsOf, type Position } from '../domain/holdings'
+import { dateProblem, entryProblem, positionsOf, type Position } from '../domain/holdings'
 import type { BrokerRow, ImportChange, Stock } from '../domain/importing'
 import { uid } from '../domain/scanner'
 import { clearEntries, db, holdingsOpen, record } from '../db/db'
@@ -38,6 +38,16 @@ export async function addEntry(e: NewEntry): Promise<string | null> {
   const problem = entryProblem(get().entries, value, istDate(now))
   if (problem) return problem
   await record({ table: 'entries', op: 'add', value })
+  await loadHoldings()
+  return null
+}
+/** Say when shares were bought. Gives what is wrong with the date, or null when it was saved. */
+export async function dateEntry(id: string, date: string): Promise<string | null> {
+  const e = get().entries.find(x => x.id === id)
+  if (!e) return 'This entry is no longer there.'
+  const problem = dateProblem(get().entries, id, date, istDate(Date.now()))
+  if (problem) return problem
+  await record({ table: 'entries', op: 'put', value: { ...e, date } })
   await loadHoldings()
   return null
 }

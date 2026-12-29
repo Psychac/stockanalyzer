@@ -4,7 +4,7 @@ import type { Entry } from '../../api/_lib/private/records'
  * What you hold, worked out from what was bought and sold. Nothing derived is stored, so two devices can never disagree, and
  * removing a wrong entry puts everything right. All money is in whole paise.
  */
-export interface Lot { date: string | null; quantity: number; costPaise: number }
+export interface Lot { /** The entry it came from. */ id: string; date: string | null; quantity: number; costPaise: number }
 export interface Position {
   account: string
   instrumentId: string
@@ -54,7 +54,7 @@ export function positionsOf(entries: Entry[]): Position[] {
     let short = 0
     for (const e of sorted) {
       if (e.side === 'sell') short += sell(lots, e.quantity)
-      else lots.push({ date: e.date, quantity: e.quantity, costPaise: e.amountPaise })
+      else lots.push({ id: e.id, date: e.date, quantity: e.quantity, costPaise: e.amountPaise })
     }
     const { account, instrumentId, name } = sorted[sorted.length - 1]
     return {
@@ -65,6 +65,13 @@ export function positionsOf(entries: Entry[]): Position[] {
   }).sort((a, b) => a.account.localeCompare(b.account) || a.name.localeCompare(b.name))
 }
 
+/** What a share of this stock cost on average over all accounts, in rupees. Null when none is held, or all were free. */
+export function averageOf(positions: Position[], instrumentId: string): number | null {
+  const own = positions.filter(p => p.instrumentId === instrumentId)
+  const cost = own.reduce((n, p) => n + p.costPaise, 0)
+  return cost > 0 ? cost / 100 / own.reduce((n, p) => n + p.quantity, 0) : null
+}
+
 export interface Worth { valuePaise: number; gainPaise: number; /** Null when it cost nothing. */ gainPct: number | null }
 /** What a position is worth at a price in rupees. */
 export function worthOf(p: Pick<Position, 'quantity' | 'costPaise'>, price: number): Worth {
@@ -73,6 +80,13 @@ export function worthOf(p: Pick<Position, 'quantity' | 'costPaise'>, price: numb
 }
 export const worth = (valuePaise: number, costPaise: number): Worth =>
   ({ valuePaise, gainPaise: valuePaise - costPaise, gainPct: costPaise > 0 ? (valuePaise / costPaise - 1) * 100 : null })
+
+/** Why an undated entry cannot get this date, or null. Shares cannot arrive after they were sold. */
+export function dateProblem(entries: Entry[], id: string, date: string, today: string): string | null {
+  if (date > today) return 'The date is in the future.'
+  const missing = (list: Entry[]) => positionsOf(list).reduce((n, p) => n + p.short, 0)
+  return missing(entries.map(e => (e.id === id ? { ...e, date } : e))) > missing(entries) ? 'Some of these shares were sold before that day.' : null
+}
 
 /** Why this entry cannot be added, or null. */
 export function entryProblem(entries: Entry[], e: Entry, today: string): string | null {

@@ -42,6 +42,10 @@ market:
 live:
   staleSec: 30 # without a new price for this many seconds, prices are marked as stale
 
+# Tax on what you sell
+tax:
+  longTermMonths: 12 # shares held for more than this many months count as long-term
+
 # What the built-in scanners start from, where one does not set its own
 scanners:
   minPrice: 50 # rupees

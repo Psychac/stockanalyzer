@@ -68,6 +68,13 @@ With ICICI Breeze connected, on a trading day:
 - [ ] **Import from ICICI Direct.** Set it up as in `app/README.md`, under "Importing holdings from ICICI Direct". Never write the key in this file. It was built from ICICI's documents and never tried with a real login.
 - [ ] Before saving, compare the sheet with the ICICI app: every stock, its number of shares and its average price. Note whether it asked for average prices, and any stock it did not recognise (no quantities here).
 - [ ] Save, then import again: it says nothing has changed.
+- [ ] Give an imported stock its purchase date on its stock page, then import again: still nothing has changed, and the date is kept.
+
+# Phase 5: portfolio view
+
+- [ ] After the close, with the evening's prices in: total value and the day's change match Groww and ICICI together. A broker may count shares bought or sold that day in its own way.
+- [ ] The sectors make sense. Note any stock under "Sector not known" that matters to you (its name only if you do not mind it being public).
+- [ ] A stock bought about a year ago: the day it becomes long-term is the day after 12 full months.
 
 # Manual checks
 

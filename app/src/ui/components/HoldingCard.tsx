@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { Entry } from '../../../api/_lib/private/records'
-import { worthOf, type Position } from '../../domain/holdings'
-import { removeEntry, useHoldings } from '../../stores/holdings'
+import { worthOf, type Lot, type Position } from '../../domain/holdings'
+import { ageOf } from '../../domain/portfolio'
+import { istDate } from '../../domain/time'
+import { useConfig } from '../../stores/config'
+import { dateEntry, removeEntry, useHoldings } from '../../stores/holdings'
 import { errText } from '../../stores/problems'
 import { dateMs, dateOnly, pct, price, rupees, tone } from '../format'
 import { Facts } from './bits'
@@ -25,6 +28,39 @@ export function HoldingCard({ id, name, last }: { id: string; name: string; last
   )
 }
 
+/** Asks when shares were bought, which imports leave out. */
+function AskDate({ lot }: { lot: Lot }) {
+  const uid = useId()
+  const [date, setDate] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <form className="mt-3 rounded-xl bg-hint p-3 text-sm" onSubmit={e => { e.preventDefault(); dateEntry(lot.id, date).then(setError, x => setError(errText(x))) }}>
+      <label htmlFor={uid}>When did you buy {lot.quantity === 1 ? 'the share' : `the ${lot.quantity.toLocaleString('en-IN')} shares`} without a date? If on several days, add each purchase below and remove this entry.</label>
+      <div className="mt-2 flex gap-2"><input id={uid} className="field min-w-0 flex-1" type="date" required max={istDate(Date.now())} value={date} onChange={e => { setDate(e.target.value); setError(null) }} /><button className="btn">Save</button></div>
+      {error && <p role="status" className="mt-1 text-down">Not saved: {error}</p>}
+    </form>
+  )
+}
+
+function Lots({ lots }: { lots: Lot[] }) {
+  const months = useConfig(s => s.values.tax.longTermMonths)
+  const dated = lots.filter(l => l.date)
+  if (!dated.length) return null
+  const today = istDate(Date.now())
+  const long = dated.reduce((n, l) => n + (ageOf(l, today, months)!.daysLeft ? 0 : l.quantity), 0)
+  return (
+    <details className="mt-1.5">
+      <summary className="btn-text list-none">{long ? `${long.toLocaleString('en-IN')} held over ${months} months` : `None held over ${months} months yet`}</summary>
+      <ul className="divide-y divide-line">
+        {dated.map(l => {
+          const age = ageOf(l, today, months)!
+          return <li key={l.id} className="py-2 text-sm">{l.quantity.toLocaleString('en-IN')} bought {dateOnly(dateMs(l.date!))} at ₹{price(l.costPaise / 100 / l.quantity)}<span className="block text-[13px] text-mute">{age.daysLeft ? `Long-term from ${dateOnly(dateMs(age.from))}, in ${age.daysLeft} day${age.daysLeft === 1 ? '' : 's'}` : `Long-term since ${dateOnly(dateMs(age.from))}`}</span></li>
+        })}
+      </ul>
+    </details>
+  )
+}
+
 function Held({ p, last }: { p: Position; last: number }) {
   const [error, setError] = useState<string | null>(null)
   const w = worthOf(p, last)
@@ -36,6 +72,8 @@ function Held({ p, last }: { p: Position; last: number }) {
       <div className="flex items-baseline justify-between gap-3"><h2 className="card-title">{p.quantity ? `You hold ${p.quantity.toLocaleString('en-IN')}` : 'Sold'}</h2><span className="shrink-0 text-[13px] text-mute">{p.account}</span></div>
       {p.short > 0 && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{missingWords(p.short)}</p>}
       {p.quantity > 0 && <Facts items={[['Average price', `₹${price(p.costPaise / 100 / p.quantity)}`], ['Paid', rupees(p.costPaise / 100)], ['Worth now', rupees(w.valuePaise / 100)], [w.gainPaise < 0 ? 'Loss' : 'Gain', `${rupees(Math.abs(w.gainPaise) / 100)}${w.gainPct === null ? '' : `, ${pct(w.gainPct)}`}`, tone(w.gainPaise)]]} />}
+      {p.lots.filter(l => !l.date).map(l => <AskDate key={l.id} lot={l} />)}
+      <Lots lots={p.lots} />
       <details className="mt-1.5">
         <summary className="btn-text list-none">Entries</summary>
         <ul className="divide-y divide-line">

@@ -1,44 +1,62 @@
 import { useEffect, useMemo, useState } from 'react'
-import { worth, worthOf, type Position } from '../../domain/holdings'
+import { worth } from '../../domain/holdings'
+import { holdingPeriods, stakes, totals, valueOf, weights, type Held, type Stake, type Weight } from '../../domain/portfolio'
 import { istDate } from '../../domain/time'
+import { UNCLASSIFIED } from '../../domain/types'
 import { company } from '../../domain/words'
+import type { ProviderEntry } from '../../providers/entry'
+import { PROVIDERS } from '../../providers/registry'
+import { useConfig } from '../../stores/config'
 import { useCurrentEntry } from '../../stores/connection'
 import { followedExchanges, useHoldings } from '../../stores/holdings'
 import { useLive } from '../../stores/live'
-import { loadMarketData, useMarket } from '../../stores/market'
+import { loadMarketData, marketSet, useMarket } from '../../stores/market'
 import { go } from '../../stores/nav'
 import { openMarketStock } from '../../stores/stocks'
 import { useSync } from '../../stores/sync'
-import { Change, Disclaimer, Empty } from '../components/bits'
+import { Change, Disclaimer, Empty, Segmented } from '../components/bits'
 import { EntrySheet } from '../components/EntrySheet'
-import { ImportSheet } from '../components/ImportSheet'
-import { PROVIDERS } from '../../providers/registry'
-import type { ProviderEntry } from '../../providers/entry'
 import { missingWords } from '../components/HoldingCard'
-import { dateOnly, dayLong, pct, price, rupees, tone } from '../format'
-import { heldSet } from '../hooks'
+import { ImportSheet } from '../components/ImportSheet'
+import { dateMs, dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
+import { heldSet, useLiveSince } from '../hooks'
 
-interface Row { p: Position; last: { price: number; at: number } | null }
+/** Weights shown before asking for the rest. */
+const FEW = 4
+type By = 'sector' | 'account'
+type Filter = Partial<Record<By, string>>
+const partOf: Record<By, (h: Held) => string> = { sector: h => h.sector, account: h => h.position.account }
+const shares = (n: number) => `${n.toLocaleString('en-IN')} share${n === 1 ? '' : 's'}`
 
 export function PortfolioPage() {
   const { positions, open } = useHoldings()
   const [adding, setAdding] = useState(false)
   const [from, setFrom] = useState<ProviderEntry | null>(null)
+  const [filter, setFilter] = useState<Filter>({})
   const demo = !!useCurrentEntry()?.synthetic
+  const since = useLiveSince()
   const loading = useMarket(s => s.market.status === 'loading')
   // What heldSet reads.
   const sets = useLive(s => s.sets)
   const extras = useLive(s => s.extras)
   const counts = useMarket(s => s.market.counts)
-  const rows = useMemo(() => positions.filter(p => p.quantity > 0 || p.short > 0).map((p): Row => {
-    const c = heldSet(p.instrumentId)?.candles.at(-1)
-    return { p, last: c ? { price: c.c, at: c.t } : null }
+  const { held, live } = useMemo(() => {
+    let live = 0
+    const held = positions.filter(p => p.quantity > 0 || p.short > 0).map((position): Held => {
+      const set = heldSet(position.instrumentId)
+      const c = set?.candles.at(-1)
+      if (c && !c.closed && set!.source !== 'market' && position.quantity > 0) live++
+      // Brokers name sectors in their own way, or not at all, so the market data's come first.
+      const sector = marketSet(position.instrumentId)?.instrument.sector ?? set?.instrument.sector
+      return { position, sector: sector && sector !== UNCLASSIFIED && sector !== 'Other' ? sector : 'Sector not known', last: c ? { price: c.c, prev: set!.candles.at(-2)?.c ?? null, date: istDate(c.t) } : null }
+    })
+    return { held, live }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [positions, sets, extras, counts])
+  }, [positions, sets, extras, counts])
   const wanted = followedExchanges().filter(ex => counts[ex] === undefined).join()
   useEffect(() => { if (wanted) void loadMarketData(wanted.split(',') as ('NSE' | 'BSE')[]) }, [wanted])
 
-  if (!open && !rows.length) return <Locked known={open === false} />
+  if (!open && !held.length) return <Locked known={open === false} />
   const add = (
     <div className="mt-4 flex flex-wrap justify-center gap-2 wide:justify-start">
       <button className="btn btn-primary" onClick={() => setAdding(true)}>Add a stock you own</button>
@@ -46,36 +64,45 @@ export function PortfolioPage() {
     </div>
   )
   const sheet = adding ? <EntrySheet onClose={() => setAdding(false)} /> : from && <ImportSheet from={from} onClose={() => setFrom(null)} />
-  if (!rows.length) return <><Empty title="Add your first holding">Enter what you own by hand or import it, and see here what it is worth. Only you can see it.{add}</Empty>{sheet}</>
+  if (!held.length) return <><Empty title="Add your first holding">Enter what you own by hand or import it, and see here what it is worth. Only you can see it.{add}</Empty>{sheet}</>
 
-  const priced = rows.filter((r): r is Row & { last: NonNullable<Row['last']> } => !!r.last && r.p.quantity > 0)
-  const sum = (f: (r: typeof priced[number]) => number) => priced.reduce((n, r) => n + f(r), 0)
-  const total = worth(sum(r => worthOf(r.p, r.last.price).valuePaise), sum(r => r.p.costPaise))
-  const newest = Math.max(...priced.map(r => r.last.at))
-  const without = rows.filter(r => r.p.quantity > 0).length - priced.length
-  const accounts = [...new Set(rows.map(r => r.p.account))]
+  const t = totals(held)
+  const all = worth(t.valuePaise, t.costPaise)
+  const priced = held.filter(h => valueOf(h) !== null).length
+  const newest = t.day ? dateMs(t.day) : null
+  const today = t.day === istDate(Date.now())
+  const when = newest && (since && live ? (live === priced ? `Live, ${timeOnly(since)}` : `${live} of ${priced} live at ${timeOnly(since)}, the others at their last close`) : `Prices of ${dayLong(newest)}`)
+
+  // A filter whose last stock is gone no longer counts.
+  const matches = (h: Held) => (Object.keys(filter) as By[]).every(k => !filter[k] || partOf[k](h) === filter[k])
+  const picked = held.some(matches) ? filter : {}
+  const chosen = [picked.sector, picked.account].filter(Boolean)
+  const shown = chosen.length ? held.filter(matches) : held
+  const list = stakes(shown)
   return (
     <>
       <section aria-label="Total" className="px-1">
         <h1 className="text-sm text-mute">Your holdings</h1>
-        {priced.length > 0 ? (
+        {t.day ? (
           <>
-            <p className="text-[40px] font-semibold leading-tight tracking-[-0.02em]">{rupees(total.valuePaise / 100)}</p>
-            <p className={`font-semibold ${tone(total.gainPaise)}`}>{total.gainPaise < 0 ? 'Down' : 'Up'} {rupees(Math.abs(total.gainPaise) / 100)}{total.gainPct !== null && `, ${pct(total.gainPct)}`}</p>
-            <p className="text-[13px] text-mute">Prices of {dayLong(newest)}. You paid {rupees(sum(r => r.p.costPaise) / 100)}, without charges.{demo && ' Real prices, also while the rest of the app shows demo ones.'}</p>
+            <p className="text-[40px] font-semibold leading-tight tracking-[-0.02em]">{rupees(t.valuePaise / 100)}</p>
+            <p className={`font-semibold ${tone(t.dayPaise)}`}>{today ? 'Today' : `On ${dayLong(newest!)}`} {t.dayPaise > 0 ? '+' : t.dayPaise < 0 ? '−' : ''}{rupees(Math.abs(t.dayPaise) / 100)}{t.dayPct !== null && `, ${pct(t.dayPct)}`}</p>
+            <p>In all {all.gainPaise < 0 ? 'down' : 'up'} <span className={`font-semibold ${tone(all.gainPaise)}`}>{rupees(Math.abs(all.gainPaise) / 100)}{all.gainPct !== null && `, ${pct(all.gainPct)}`}</span></p>
+            <p className="text-[13px] text-mute">{when}. You paid {rupees(t.costPaise / 100)}, without charges.{demo && ' Real prices, also while the rest of the app shows demo ones.'}</p>
           </>
         ) : <p className="mt-1 text-mute">{loading ? 'Loading prices…' : 'No prices for these stocks yet.'}</p>}
-        {without > 0 && !loading && priced.length > 0 && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{without === 1 ? 'One stock has' : `${without} stocks have`} no price in the market data, so the total leaves {without === 1 ? 'it' : 'them'} out.</p>}
+        {t.without > 0 && !loading && t.day && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{t.without === 1 ? 'One holding has' : `${t.without} holdings have`} no price in the market data, so the total leaves {t.without === 1 ? 'it' : 'them'} out.</p>}
       </section>
-      {accounts.map(a => {
-        const own = rows.filter(r => r.p.account === a)
-        return (
-          <section key={a} className="card mt-3">
-            <div className="flex items-baseline justify-between gap-3"><h2 className="card-title truncate">{a}</h2><span className="shrink-0 text-[13px] text-mute">Changed {dateOnly(Math.max(...own.map(r => r.p.updatedAt)))}</span></div>
-            <ul>{own.map(r => <li key={r.p.instrumentId}><HoldingRow {...r} newest={newest} loading={loading} /></li>)}</ul>
-          </section>
-        )
-      })}
+      {t.day && <Weights held={held} filter={picked} onFilter={setFilter} />}
+      <section className="card mt-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="card-title min-w-0">{chosen.length ? chosen.join(', ') : `${list.length} stock${list.length === 1 ? '' : 's'}`}</h2>
+          {chosen.length > 0 && <button className="btn-text shrink-0" onClick={() => setFilter({})}>Show all</button>}
+        </div>
+        {chosen.length > 0 && <p className="note">{list.length} stock{list.length === 1 ? '' : 's'}, {rupees(list.reduce((n, s) => n + (s.valuePaise ?? 0), 0) / 100)}</p>}
+        <ul>{list.map(s => <li key={s.instrumentId}><StakeRow s={s} total={t.valuePaise} newest={t.day} loading={loading} /></li>)}</ul>
+      </section>
+      <Periods />
       {add}
       {sheet}
       <Disclaimer />
@@ -83,17 +110,70 @@ export function PortfolioPage() {
   )
 }
 
-function HoldingRow({ p, last, newest, loading }: Row & { newest: number; loading: boolean }) {
-  const w = last && worthOf(p, last.price)
+/** How the money is divided. Tapping a part shows only its stocks. */
+function Weights({ held, filter, onFilter }: { held: Held[]; filter: Filter; onFilter: (f: Filter) => void }) {
+  const [by, setBy] = useState<By>('sector')
+  const [every, setEvery] = useState(false)
+  const parts = weights(held, partOf[by])
+  const changed = (w: Weight) => dateOnly(Math.max(...held.filter(h => h.position.account === w.name).map(h => h.position.updatedAt)))
   return (
-    <button className="row" onClick={() => void openMarketStock(p.instrumentId)}>
+    <section className="card mt-3" aria-label="How it is divided">
+      <Segmented label="Divide by" value={by} onPick={setBy} options={[{ key: 'sector', label: 'Sectors' }, { key: 'account', label: 'Accounts' }]} />
+      <ul className="mt-2">
+        {parts.slice(0, every ? undefined : FEW).map(w => (
+          <li key={w.name}>
+            <button className="block min-h-12 w-full py-2 text-left" aria-pressed={filter[by] === w.name} onClick={() => onFilter({ ...filter, [by]: filter[by] === w.name ? undefined : w.name })}>
+              <span className="flex items-baseline justify-between gap-3"><span className={`min-w-0 truncate ${filter[by] === w.name ? 'font-semibold' : ''}`}>{w.name}</span><span className="shrink-0"><span className="text-[13px] text-mute">{rupees(w.valuePaise / 100)}</span> <span className="font-semibold">{w.pct.toFixed(1)}%</span></span></span>
+              <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-soft"><span className={`block h-full rounded-full ${!filter[by] || filter[by] === w.name ? 'bg-ink' : 'bg-mute'}`} style={{ width: `${w.pct}%` }} /></span>
+              {by === 'account' && <span className="note mt-1 block">Last changed {changed(w)}</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {parts.length > FEW && <button className="btn-text" onClick={() => setEvery(!every)}>{every ? 'Show fewer' : `Show all ${parts.length}`}</button>}
+    </section>
+  )
+}
+
+function StakeRow({ s, total, newest, loading }: { s: Stake; total: number; newest: string | null; loading: boolean }) {
+  const w = s.valuePaise !== null && worth(s.valuePaise, s.costPaise)
+  const old = s.last && newest && s.last.date < newest
+  return (
+    <button className="row" onClick={() => void openMarketStock(s.instrumentId)}>
       <span className="min-w-0 flex-1 py-2">
-        <span className="line-clamp-2 text-base font-semibold leading-snug">{company(p.name)}</span>
-        <span className="note block">{p.short > 0 ? missingWords(p.short) : `${p.quantity.toLocaleString('en-IN')} at ${price(p.costPaise / 100 / p.quantity)}`}{last && istDate(last.at) !== istDate(newest) && `, price of ${dayLong(last.at)}`}</span>
+        <span className="line-clamp-2 text-base font-semibold leading-snug">{company(s.name)}</span>
+        <span className="note block">{s.short > 0 ? missingWords(s.short) : `${s.quantity.toLocaleString('en-IN')} at ${price(s.costPaise / 100 / s.quantity)}`}{w && total > 0 && `, ${((s.valuePaise! / total) * 100).toFixed(1)}% of all`}{old && `, price of ${dayLong(dateMs(s.last!.date))}`}</span>
       </span>
-      {w && p.quantity > 0 ? <span className="shrink-0 text-right"><span className="block text-base font-semibold">{rupees(w.valuePaise / 100)}</span>{w.gainPct !== null && <Change value={w.gainPct} />}</span>
-        : p.quantity > 0 && <span className="shrink-0 text-[13px] text-mute">{loading ? 'Loading…' : 'No price'}</span>}
+      {w ? <span className="shrink-0 text-right"><span className="block text-base font-semibold">{rupees(w.valuePaise / 100)}</span>{w.gainPct !== null && <Change value={w.gainPct} />}</span>
+        : s.quantity > 0 && <span className="shrink-0 text-[13px] text-mute">{loading ? 'Loading…' : 'No price'}</span>}
     </button>
+  )
+}
+
+/** Which shares are held long enough to count as long-term for tax, and which come next. */
+function Periods() {
+  const positions = useHoldings(s => s.positions)
+  const months = useConfig(s => s.values.tax.longTermMonths)
+  const { long, short, unknown, next } = holdingPeriods(positions, istDate(Date.now()), months)
+  if (!long && !short && !unknown.length) return null
+  return (
+    <section className="card mt-3">
+      <h2 className="card-title">Held over {months} months</h2>
+      {(long > 0 || short > 0) && <p className="mt-1.5 text-mute">{long ? shares(long) : 'None yet'}{short > 0 && `, ${short.toLocaleString('en-IN')} not yet`}. After {months} months, a sale counts as long-term for tax.</p>}
+      {next.length > 0 && (
+        <ul className="mt-1">
+          {next.slice(0, FEW).map(u => (
+            <li key={`${u.instrumentId}${u.from}`}><button className="block min-h-11 w-full py-1.5 text-left text-sm" onClick={() => void openMarketStock(u.instrumentId)}>{shares(u.quantity)} of {company(u.name)}<span className="block text-[13px] text-mute">{u.daysLeft === 1 ? 'Tomorrow' : `In ${u.daysLeft} days`}, {dateOnly(dateMs(u.from))}</span></button></li>
+          ))}
+        </ul>
+      )}
+      {unknown.length > 0 && (
+        <div className="mt-2 rounded-xl bg-hint p-3 text-sm">
+          <p>Shares without a purchase date are not counted. Open the stock to add it:</p>
+          <p className="flex flex-wrap gap-x-4">{unknown.map(u => <button key={u.instrumentId} className="btn-text max-w-full" onClick={() => void openMarketStock(u.instrumentId)}><span className="truncate">{company(u.name)}</span></button>)}</p>
+        </div>
+      )}
+    </section>
   )
 }
 

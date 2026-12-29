@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import type { Lot, Position } from './holdings'
+import { ageOf, dayChange, holdingPeriods, longTermFrom, stakes, totals, weights, type Held, type Last } from './portfolio'
+
+let n = 0
+/** Lots as [date, shares, price in rupees]. */
+const held = (id: string, lots: [string | null, number, number][], last: Last | null, over: { account?: string; sector?: string } = {}): Held => {
+  const own: Lot[] = lots.map(([date, quantity, price]) => ({ id: `l${++n}`, date, quantity, costPaise: quantity * price * 100 }))
+  const position: Position = { account: over.account ?? 'Groww', instrumentId: `NSE:${id}`, name: id, lots: own, short: 0, entries: [], updatedAt: 0, quantity: own.reduce((q, l) => q + l.quantity, 0), costPaise: own.reduce((q, l) => q + l.costPaise, 0) }
+  return { position, last, sector: over.sector ?? 'IT' }
+}
+const DAY = '2026-12-29'
+const at = (price: number, prev: number | null, date = DAY): Last => ({ price, prev, date })
+
+describe('the change of the day', () => {
+  it('counts from the close before', () => expect(dayChange(held('A', [['2026-01-05', 10, 50]], at(102, 100)), DAY)).toBe(2_000))
+  it('counts shares bought that day from what they cost', () => {
+    // 10 x (102 - 100) and 5 x (102 - 101)
+    expect(dayChange(held('A', [['2026-01-05', 10, 50], [DAY, 5, 101]], at(102, 100)), DAY)).toBe(2_500)
+  })
+  it('leaves out shares bought after the day of the price', () => expect(dayChange(held('A', [['2026-12-30', 5, 90]], at(102, 100)), DAY)).toBe(0))
+  it('counts undated shares as held before, and a stock that did not trade as unchanged', () => {
+    expect(dayChange(held('A', [[null, 10, 50]], at(99, 100)), DAY)).toBe(-1_000)
+    expect(dayChange(held('A', [[null, 10, 50]], at(99, 100, '2026-12-28')), DAY)).toBe(0)
+  })
+  it('is not known without a price or a close before it', () => {
+    expect(dayChange(held('A', [[null, 1, 1]], null), DAY)).toBeNull()
+    expect(dayChange(held('A', [[null, 1, 1]], at(1, null)), DAY)).toBeNull()
+  })
+})
+
+describe('totals', () => {
+  it('adds up what has a price, and says how many do not', () => {
+    const t = totals([held('A', [[null, 10, 50]], at(102, 100)), held('B', [[null, 5, 200]], at(196, 200)), held('C', [[null, 5, 200]], null)])
+    // 1020 + 980 = 2000 now. 20 up and 20 down that day. Paid 500 + 1000.
+    expect(t).toEqual({ valuePaise: 200_000, costPaise: 150_000, dayPaise: 0, dayPct: 0, day: DAY, without: 1 })
+    expect(totals([held('A', [[null, 10, 50]], at(102, 100))])).toMatchObject({ dayPaise: 2_000, dayPct: expect.closeTo(2) })
+  })
+  it('is empty with nothing held', () => expect(totals([])).toEqual({ valuePaise: 0, costPaise: 0, dayPaise: 0, dayPct: null, day: null, without: 0 }))
+})
+
+describe('weights and stakes', () => {
+  const all = [held('A', [[null, 1, 100]], at(100, 100)), held('A', [[null, 2, 50]], at(100, 100), { account: 'Direct' }), held('B', [[null, 1, 100]], at(100, 100), { sector: 'Banks' }), held('C', [[null, 9, 1]], null, { sector: 'Banks' })]
+  it('divide the value, the largest first', () => {
+    expect(weights(all, h => h.sector)).toEqual([{ name: 'IT', valuePaise: 30_000, pct: 75 }, { name: 'Banks', valuePaise: 10_000, pct: 25 }])
+    expect(weights(all, h => h.position.account).map(w => [w.name, w.pct])).toEqual([['Direct', 50], ['Groww', 50]])
+    expect(weights([all[3]], h => h.sector)).toEqual([])
+  })
+  it('join the accounts of a stock, by value, those without a price last', () => {
+    expect(stakes(all)).toMatchObject([{ name: 'A', accounts: ['Groww', 'Direct'], quantity: 3, costPaise: 20_000, valuePaise: 30_000 }, { name: 'B', valuePaise: 10_000 }, { name: 'C', valuePaise: null }])
+  })
+})
+
+describe('holding period', () => {
+  it('is long-term the day after the months are full', () => {
+    expect(longTermFrom('2026-01-05', 12)).toBe('2027-01-06')
+    expect(longTermFrom('2025-12-31', 12)).toBe('2027-01-01')
+    expect(longTermFrom('2024-02-29', 12)).toBe('2025-03-01')
+    expect(longTermFrom('2026-08-31', 6)).toBe('2027-03-01')
+  })
+  it('counts the days left', () => {
+    expect(ageOf({ date: '2025-12-30' }, DAY, 12)).toEqual({ from: '2026-12-31', daysLeft: 2 })
+    expect(ageOf({ date: '2025-12-28' }, DAY, 12)).toEqual({ from: '2026-12-29', daysLeft: 0 })
+    expect(ageOf({ date: null }, DAY, 12)).toBeNull()
+  })
+  it('sums up all shares, joining the same stock and day across accounts', () => {
+    const p = [held('A', [['2024-01-05', 4, 1], ['2026-01-05', 2, 1]], null), held('A', [['2026-01-05', 3, 1]], null, { account: 'Direct' }), held('B', [[null, 7, 1], ['2025-12-30', 1, 1]], null)].map(h => h.position)
+    expect(holdingPeriods(p, DAY, 12)).toEqual({
+      long: 4, short: 6, unknown: [{ instrumentId: 'NSE:B', name: 'B' }],
+      next: [{ instrumentId: 'NSE:B', name: 'B', quantity: 1, from: '2026-12-31', daysLeft: 2 }, { instrumentId: 'NSE:A', name: 'A', quantity: 5, from: '2027-01-06', daysLeft: 8 }],
+    })
+  })
+})

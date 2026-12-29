@@ -10,7 +10,7 @@ Four destinations: a bar at the bottom on a phone, at the top on a wide screen (
 |---|---|
 | `#/markets` | Markets: the day, your stocks, the whole market |
 | `#/stock/NSE:RELIANCE` | The one stock page, for any stock or index, wherever it was opened from |
-| `#/portfolio` | Portfolio: what you hold, by account |
+| `#/portfolio` | Portfolio: what you hold, and how it is divided |
 | `#/swing` | Swing: scanners and their results |
 | `#/more`, `#/more/<section>` | More: `devices`, `data`, `source`, `sizing`, `config`, `appearance`, `backup` |
 
@@ -29,10 +29,13 @@ Four destinations: a bar at the bottom on a phone, at the top on a wide screen (
 
 ## Portfolio
 
-- What all holdings are worth, the gain or loss against what was paid (without charges), and the day of the prices. Then each account with its stocks: shares, average price, value and gain. Tapping one opens its stock page.
+- What all holdings are worth, the change of the last trading day, the gain or loss against what was paid (without charges), and the day of the prices or how many are live. The day's change covers shares still held; those bought that day count from what they cost.
+- How the value is divided over sectors or accounts, as bars. Tapping one shows only its stocks; a sector and an account can be combined.
+- The stocks, by value: shares, average price, part of the whole, value and gain. One held in several accounts is one line. Tapping it opens its stock page.
+- **Held over 12 months**: how many shares are long-term for tax, which come next and when, and which have no purchase date. The number of months is in the config (`tax.longTermMonths`).
 - **Add a stock you own**: bought, sold or already held; shares, price, date (may be left out for shares already held), charges if known, and the account. Selling more than was held on that day is refused. After a bonus or split the extra shares are added by hand at a price of 0.
 - **Import from ICICI Direct** (after the day's Breeze login): shows what is new, changed, gone and the same, and saves only after you confirm. Entries made by hand are kept while the number of shares agrees; otherwise one undated entry takes their place, and the sheet says so. Stocks it does not recognise can be chosen by hand, and a missing average price is asked for.
-- The stock page shows what you hold of it, its entries, and a button to add one.
+- The stock page shows your average cost as a line on the chart (it can be turned off), and what you hold of it, each purchase with the day it becomes long-term, a field for a missing purchase date, its entries, and a button to add one.
 - Always real prices, also in demo mode. A stock without a price in the market data is listed, and left out of the total.
 - Only on a deployment with the 6-digit code; otherwise the tab says what to do. Holdings leave the device when signing out.
 

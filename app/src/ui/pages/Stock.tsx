@@ -8,7 +8,9 @@ import { sizePosition } from '../../domain/trade'
 import type { CandleSet } from '../../domain/types'
 import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords } from '../../domain/words'
 import { indexStats, isGauge } from '../../indices'
+import { averageOf } from '../../domain/holdings'
 import { useSettings } from '../../stores/config'
+import { useHoldings } from '../../stores/holdings'
 import { layoutsFor, sameSetup, useLayouts } from '../../stores/layouts'
 import { useLive } from '../../stores/live'
 import { listingFor, marketSet, useMarket } from '../../stores/market'
@@ -84,7 +86,7 @@ function Head({ name, value, change, when, children }: { name: string; value: st
   )
 }
 
-function Chart({ set, plan }: { set: CandleSet; plan: Judged | null }) {
+function Chart({ set, plan, cost }: { set: CandleSet; plan: Judged | null; /** What your shares cost on average, in rupees. */ cost: number | null }) {
   const id = set.instrument.id
   const { setup, change, keepToItself } = useChartSetup(id)
   const { items, tf } = setup
@@ -93,6 +95,7 @@ function Chart({ set, plan }: { set: CandleSet; plan: Judged | null }) {
   const [at, setAt] = useState<number | null>(null)
   const [show, setShow] = useState<{ tf: string; from: number } | null>(null)
   const [showPlan, setShowPlan] = useState(true)
+  const [showCost, setShowCost] = useState(true)
   const td = useTimeframeData(set, tf)
   const wide = useWide()
   // The chart is built again when this list changes, so it must stay the same one while prices tick.
@@ -113,7 +116,7 @@ function Chart({ set, plan }: { set: CandleSet; plan: Judged | null }) {
         ) : !td.view ? (
           <div className="px-4 wide:px-0" style={{ height }}><Skeleton className="h-full" /></div>
         ) : (
-          <LazyPanel loading={<div style={{ height }} />}><PriceChart set={td.view} items={drawn} plan={showPlan && tf === '1D' ? plan : null} height={height} show={show?.tf === tf ? show : null} onPoint={setAt} /></LazyPanel>
+          <LazyPanel loading={<div style={{ height }} />}><PriceChart set={td.view} items={drawn} plan={showPlan && tf === '1D' ? plan : null} cost={showCost ? cost : null} height={height} show={show?.tf === tf ? show : null} onPoint={setAt} /></LazyPanel>
         )}
       </div>
       <div className="mt-1 flex min-h-11" role="group" aria-label="Show">
@@ -125,6 +128,7 @@ function Chart({ set, plan }: { set: CandleSet; plan: Judged | null }) {
           <IndicatorChips items={items} set={view} at={at} onOpen={setOpen} />
           <button className="pill max-w-full" aria-haspopup="dialog" onClick={() => setOpen('layouts')}><span className="truncate">{layout ? `Layout: ${layout.name}` : 'Layouts'}</span></button>
           {plan && <button className="pill" aria-pressed={showPlan} onClick={() => setShowPlan(!showPlan)}><span>Trade plan lines</span></button>}
+          {cost !== null && <button className="pill" aria-pressed={showCost} onClick={() => setShowCost(!showCost)}><span>Your average {price(cost)}</span></button>}
         </div>
         <p className="note px-1">
           {td.view ? `${TF_NAME[tf]} candles, ${td.view.candles.length} bars` : TF_NAME[tf]}{isIntraday(tf) ? '. Upstox public data, which may be delayed; refreshes every 45 seconds while the market is open' : tf === '1D' ? '' : ', built from daily candles'}.
@@ -142,6 +146,7 @@ function StockView({ set }: { set: CandleSet }) {
   const feed = useLive(s => s.feed)
   const since = useLiveSince()
   const id = set.instrument.id
+  const positions = useHoldings(s => s.positions)
   const watched = useWatchlist(s => s.shortlist.some(x => x.instrumentId === id))
   const plans = useMemo(() => judge(set, [settings.rr1, settings.rr2]), [set, settings.rr1, settings.rr2])
   const [picked, setPicked] = useState<string | null>(null)
@@ -154,6 +159,7 @@ function StockView({ set }: { set: CandleSet }) {
   const c = set.candles
   const last = c[c.length - 1]
   const demo = isSynthetic(set.source)
+  const cost = demo ? null : averageOf(positions, id)
   const today = !last.closed && set.source !== 'market'
   const when = today && since ? <><span className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-up" />Live, {timeOnly(since)}</> : today && feed.mode === 'stale' && feed.updatedAt ? <span className="text-warn">Stale, last price at {timeOnly(feed.updatedAt)}</span> : `${last.closed ? 'Close' : 'Last price'} of ${dayLong(last.t)}${demo ? ', demo price' : ''}`
   const words = planWords(plan, sizing, settings.riskPct, last.c, now)
@@ -168,7 +174,7 @@ function StockView({ set }: { set: CandleSet }) {
         {plan.provisional && plan.state !== 'watching' && <p className="mt-1 text-sm text-warn">Not final until today&rsquo;s close.</p>}
       </Head>
       {/* Lines only when there is something to act on: drawn for a stock with no setup, they would read as a suggestion. */}
-      <Chart set={set} plan={words ? plan : null} />
+      <Chart set={set} plan={words ? plan : null} cost={cost} />
       {!demo && <HoldingCard id={id} name={set.instrument.name} last={last.c} />}
 
       <div className="mt-3"><Segmented label="Strategy" value={plan.strategyId} onPick={setPicked} options={plans.map(p => ({ key: p.strategyId, label: p.kind, hint: entryOpen(p, now) ? 'open' : p.state === 'setup_forming' ? 'forming' : p.state === 'missed_entry' ? 'missed' : 'no setup' }))} /></div>
@@ -300,7 +306,7 @@ function IndexView({ set }: { set: CandleSet }) {
     <>
       <Bar id={set.instrument.id} star={false} />
       <Head name={set.instrument.symbol} value={price(level?.ltp ?? last.c)} change={change} when={level?.live ? `${since ? 'Live' : 'Last level'}, ${timeOnly(level.at)}` : `Close of ${dayLong(last.t)}`} />
-      <Chart set={set} plan={null} />
+      <Chart set={set} plan={null} cost={null} />
       {stats && (
         <div className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-3">
           <section className="card mt-3">

@@ -5,7 +5,7 @@ export const NAMES = {
   capital: 'Capital for trading', riskPct: 'Risk per trade', maxPositionPct: 'Most in one stock', roundTripCostPct: 'Charges, buy and sell', rr1: 'First target, times risk', rr2: 'Second target, times risk',
   minPrice: 'Lowest share price', minAvgTradedValueCr: 'Least traded a day', includeSme: 'Include SME stocks', skipT2t: 'Leave out trade-for-trade stocks', skipLocked: 'Leave out stocks at a price limit',
   trend: 'Trend alignment', relStrength: 'Relative strength', volume: 'Volume confirmation', momentum: 'Momentum',
-  admitTurnover: 'Add a stock at', keepTurnover: 'Drop a stock below', recentSessions: 'Recent sessions', waitDays: 'Wait for a missing file', indices: 'Indices', nightly: 'Nightly jobs', staleSec: 'Prices are stale after',
+  admitTurnover: 'Add a stock at', keepTurnover: 'Drop a stock below', recentSessions: 'Recent sessions', waitDays: 'Wait for a missing file', indices: 'Indices', nightly: 'Nightly jobs', staleSec: 'Prices are stale after', longTermMonths: 'Long-term after, months',
 } as const
 export type SettingName = keyof typeof NAMES
 export const RANKING = ['trend', 'relStrength', 'volume', 'momentum'] as const satisfies readonly (keyof Config['scanners']['ranking'])[]

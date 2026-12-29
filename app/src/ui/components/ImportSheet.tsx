@@ -88,7 +88,7 @@ export function ImportSheet({ from, onClose }: { from: ProviderEntry; onClose: (
                       {asks ? (
                         <label className="mt-1 block"><span className="label">Average price, ₹. {from.short} did not give it</span><input className="field mt-1" type="number" inputMode="decimal" min={0} max={1e6} step="any" required value={typed[c.instrumentId] ?? ''} onChange={e => setTyped({ ...typed, [c.instrumentId]: e.target.value })} /></label>
                       ) : kind !== 'gone' && kind !== 'same' && <p className="note">₹{price(c.amountPaise! / 100 / c.quantity)} on average, {rupees(c.amountPaise! / 100)} in all</p>}
-                      {kind === 'changed' && c.old.some(e => e.source !== from.id) && <p className="text-[13px] text-warn">Replaces {c.old.length === 1 ? 'the entry' : `the ${c.old.length} entries`} you made by hand, with {c.old.length === 1 ? 'its date' : 'their dates'}.</p>}
+                      {kind === 'changed' && c.old.some(e => e.source !== from.id || e.date) && <p className="text-[13px] text-warn">Replaces {c.old.length === 1 ? 'your entry' : `your ${c.old.length} entries`}, with {c.old.length === 1 ? 'its date' : 'their dates'}.</p>}
                     </li>
                   )
                 })}

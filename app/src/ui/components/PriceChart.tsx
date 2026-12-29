@@ -62,7 +62,7 @@ function fill(b: Built, set: CandleSet) {
 }
 
 /** Chart is built once per stock/option change. Live prices then touch only the latest bar, so it never flickers or loses zoom. */
-export default function PriceChart({ set, items, plan, height, show, onPoint }: { set: CandleSet; /** Only those that can be drawn on these candles. */ items: ChartItem[]; plan: TradePlan | null; height: number; /** Move to the bars from this one on. A new object moves again. */ show?: { from: number } | null; /** The bar being pointed at, by position. */ onPoint?: (at: number | null) => void }) {
+export default function PriceChart({ set, items, plan, cost, height, show, onPoint }: { set: CandleSet; /** Only those that can be drawn on these candles. */ items: ChartItem[]; plan: TradePlan | null; /** A line at what your shares cost. */ cost?: number | null; height: number; /** Move to the bars from this one on. A new object moves again. */ show?: { from: number } | null; /** The bar being pointed at, by position. */ onPoint?: (at: number | null) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const built = useRef<Built | null>(null)
   /** What was in view when the chart was last taken down, so a new indicator does not undo the zoom. */
@@ -174,6 +174,17 @@ export default function PriceChart({ set, items, plan, height, show, onPoint }: 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planKey, set.instrument.id, set.timeframe, items, dark])
+
+  // What your shares cost on average.
+  useEffect(() => {
+    const b = built.current
+    if (!b || !cost) return
+    const line = b.candles.createPriceLine({ price: cost, color: b.colors.text, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'Your average' })
+    return () => {
+      if (built.current !== b) return
+      try { b.candles.removePriceLine(line) } catch { /* removed meanwhile */ }
+    }
+  }, [cost, set.instrument.id, set.timeframe, items, dark])
 
   return <div ref={ref} style={{ height }} className="w-full select-none [-webkit-touch-callout:none]" />
 }
