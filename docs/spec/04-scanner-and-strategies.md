@@ -90,7 +90,7 @@ Two strategies, both `1D`, version 1, minimum 210 bars (otherwise state `data_in
 | Missed entry | Uptrend and broke out but more than 1 ATR above the level | n/a |
 | Weighted checks | Uptrend 2, breakout 3, volume 2, not extended 1 | Uptrend 3, prior push 1, pulled back 2, bullish bar 2, RSI 1 |
 
-Plan score is the share of weighted checks met (0 to 100). Targets are `entry + risk x multiple` for the configured reward/risk multiples (default 2 and 3); `rewardRisk` reports the first. `validUntil` advances the entry bar by `validBars` trading days, skipping weekends but **not exchange holidays**. A plan is `provisional` while the last candle is still forming. Each plan lists its checks with details, so every state is explainable.
+Plan score is the share of weighted checks met (0 to 100). Targets are `entry + risk x multiple` for the configured reward/risk multiples (default 2 and 3); `rewardRisk` reports the first. `validUntil` advances the entry bar by `validBars` trading days, skipping weekends and exchange holidays. A plan is `provisional` while the last candle is still forming. Each plan lists its checks with details, so every state is explainable.
 
 ## 4.8 Position sizing
 

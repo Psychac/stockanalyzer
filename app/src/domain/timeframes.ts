@@ -1,3 +1,4 @@
+import { nextTradingDay } from './calendar'
 import type { Candle, Timeframe } from './types'
 import { IST_OFFSET_MS, istDate, sessionOpen } from './time'
 
@@ -22,13 +23,13 @@ const DAY = 86_400_000
 const dowOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() // 0 = Sunday
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 
-/** Monday of the week containing `date` (weeks run Monday to Friday for trading). */
+/** Monday of the week containing `date` (a rare Sunday session belongs to the week before it). */
 export const weekStart = (date: string) => addDays(date, -((dowOf(date) + 6) % 7))
 const monthStart = (date: string) => `${date.slice(0, 7)}-01`
 
 /**
  * Roll daily bars up into weekly or monthly bars. Each bar opens at the first session of its period, so it lines up with
- * the daily chart. The last bar is marked forming until its period is over (a week ends with Friday's session, a month at
+ * the daily chart. The last bar is marked forming until its period is over (a week ends with its last session, a month at
  * month end), because a half-finished weekly bar must not be read as a completed one.
  */
 export function aggregate(daily: Candle[], tf: '1W' | '1M', now: number): Candle[] {
@@ -39,7 +40,7 @@ export function aggregate(daily: Candle[], tf: '1W' | '1M', now: number): Candle
   let cur: Candle | null = null
   const finish = () => {
     if (!cur) return
-    const complete = tf === '1W' ? dowOf(lastDate) === 5 || istDate(now) > addDays(weekStart(firstDate), 6) : istDate(now) >= nextMonth(monthStart(firstDate))
+    const complete = tf === '1W' ? nextTradingDay(lastDate) > addDays(weekStart(firstDate), 6) || istDate(now) > addDays(weekStart(firstDate), 6) : istDate(now) >= nextMonth(monthStart(firstDate))
     out.push({ ...cur, closed: cur.closed && complete })
   }
   for (const c of daily) {

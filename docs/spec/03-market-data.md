@@ -36,7 +36,7 @@ Errors are `ProviderError` with kind `auth | rate | network | api`; `auth` and `
 
 ## 3.2 Feed status and the data badge
 
-`Feed.mode` is one of `demo | eod | live | cached | stale | none`, shown as a badge (`DEMO DATA`, `EOD`, `LIVE`, `CACHED`, `STALE`, `NO DATA`). A banner appears for `cached`, `stale` and `none` states or whenever a message needs attention. The sidebar shows "Prices as of <date> close" or "Session in progress". Market hours are 09:15 to 15:30 IST on weekdays; **exchange holidays are not modelled**. A daily bar is treated as final a short settling delay after the bell.
+`Feed.mode` is one of `demo | eod | live | cached | stale | none`, shown as a badge (`DEMO DATA`, `EOD`, `LIVE`, `CACHED`, `STALE`, `NO DATA`). A banner appears for `cached`, `stale` and `none` states or whenever a message needs attention. The sidebar shows "Prices as of <date> close" or "Session in progress". Market hours are 09:15 to 15:30 IST on trading days. `src/domain/calendar.ts` lists the holidays and special sessions of 2026 and 2027; a year without a list is treated as plain weekdays. A daily bar is treated as final a short settling delay after the bell.
 
 ## 3.3 Watchlist live prices
 

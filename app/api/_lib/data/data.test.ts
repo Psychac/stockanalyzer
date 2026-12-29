@@ -5,7 +5,7 @@ import { DATA_VERSION, advance, type Deps } from './ingest.js'
 import { bseUrl } from '../sources/bse.js'
 import { nseUrl } from '../sources/nse.js'
 import { DEFAULT_CONFIG } from '../../../src/config/schema.js'
-import { ingestJob } from '../jobs/ingest.js'
+import { describe as describeRun, ingestJob } from '../jobs/ingest.js'
 import { memoryStore } from './store.js'
 import { buildPulse } from './pulse.js'
 
@@ -128,6 +128,7 @@ describe('history', () => {
 })
 
 /** Fake exchanges: a map of date -> {nse, bse} availability, with a settable "now". */
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
 function world(opts: { today: string; metaFails?: boolean; htmlHolidays?: string[]; holidays?: string[]; nseOnly?: string[]; stale?: string[]; fail?: string[]; hour?: string; indexLast?: string; indexFails?: string[] }) {
   const calls: string[] = []
   const nowMs = Date.parse(`${opts.today}T${opts.hour ?? '14:30'}:00Z`)
@@ -149,7 +150,7 @@ function world(opts: { today: string; metaFails?: boolean; htmlHolidays?: string
     const filed = opts.stale?.includes(d) ? '2020-01-02' : d
     const day = Number(d.slice(8))
     if (isNse) {
-      const nd = `${String(Number(filed.slice(8))).padStart(2, '0')}-Oct-${filed.slice(0, 4)}`
+      const nd = `${String(Number(filed.slice(8))).padStart(2, '0')}-${MONTHS[Number(filed.slice(5, 7)) - 1]}-${filed.slice(0, 4)}`
       return { status: 200, text: NSE_CSV(nd, [`AAA, EQ, DATE, ${100 + day}, ${100 + day}, ${105 + day}, ${99 + day}, ${100 + day}, ${100 + day}, 1, 1000000, 1, 1, 1, 1`]) }
     }
     return { status: 200, text: [BSE_HEAD, bseRow(filed, '500001', 'BBB', 'B LTD', 50 + day, 55 + day, 49 + day, 50 + day, 50 + day, 4_000_000)].join('\n') }
@@ -335,6 +336,30 @@ describe('ingest', () => {
   it('uses the documented file URLs', () => {
     expect(nseUrl('2026-10-27')).toBe('https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_27102026.csv')
     expect(bseUrl('2026-10-27')).toBe('https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_20261027_F_0000.CSV')
+  })
+})
+
+describe('holidays and special sessions', () => {
+  it('asks for nothing on a holiday, and says why', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-12-24' }) }, { startDate: '2026-12-24' })
+    const asked: string[] = []
+    const r = await advance({ store, ...world({ today: '2026-12-25' }) }, { onDay: d => asked.push(d) })
+    expect(r).toMatchObject({ applied: [], stopped: null, holiday: 'Christmas' })
+    expect(asked).toEqual([])
+    expect(describeRun(r)).toMatchObject({ state: 'done', summary: 'The market is closed today (Christmas). Data is up to 2026-12-24.', warnings: [] })
+  })
+  it('still picks up a past holiday the exchange moved', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-12-24' }) }, { startDate: '2026-12-24' })
+    expect((await advance({ store, ...world({ today: '2026-12-28' }) })).applied).toEqual(['2026-12-25', '2026-12-28'])
+    const usual = memoryStore()
+    await advance({ store: usual, ...world({ today: '2026-12-24' }) }, { startDate: '2026-12-24' })
+    expect(await advance({ store: usual, ...world({ today: '2026-12-28', holidays: ['2026-12-25'] }) })).toMatchObject({ applied: ['2026-12-28'], skipped: ['2026-12-25'] })
+  })
+  it('includes the Sunday sessions', async () => {
+    const r = await advance({ store: memoryStore(), ...world({ today: '2026-02-02' }) }, { startDate: '2026-01-30' })
+    expect(r.applied).toEqual(['2026-01-30', '2026-02-01', '2026-02-02'])
   })
 })
 

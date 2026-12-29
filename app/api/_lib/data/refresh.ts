@@ -1,3 +1,5 @@
+import { isTradingDay } from '../../../src/domain/calendar.js'
+
 /**
  * When published data is behind the market, shared by the server (enforces it) and the app (decides whether to ask). Pure, so it
  * can be tested without Blob. Everything is by IST date and clock, never by an exchange's own close time: a special session
@@ -12,11 +14,10 @@ export const REFRESH_STATE_FILE = 'refresh-state.json'
 
 export const istDate = (now: number) => new Date(now + IST).toISOString().slice(0, 10)
 
-/** A weekday, from shortly after the close. Holidays are not known here; they just find nothing new. */
+/** A trading day, from shortly after the close. */
 export function afterClose(now: number): boolean {
   const d = new Date(now + IST)
-  const w = d.getUTCDay()
-  return w !== 0 && w !== 6 && d.getUTCHours() * 60 + d.getUTCMinutes() >= CLOSE_MINUTES
+  return isTradingDay(istDate(now)) && d.getUTCHours() * 60 + d.getUTCMinutes() >= CLOSE_MINUTES
 }
 
 export interface Published { latestDate: string | null; indices: { date: string } | null }

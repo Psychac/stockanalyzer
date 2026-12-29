@@ -8,6 +8,7 @@ describe('refresh gate', () => {
     expect(afterClose(ist('2026-10-29T15:44:00'))).toBe(false)
     expect(afterClose(ist('2026-10-29T15:45:00'))).toBe(true)
     expect(afterClose(ist('2026-10-31T18:00:00'))).toBe(false) // Saturday
+    expect(afterClose(ist('2026-12-25T18:00:00'))).toBe(false) // Christmas
   })
 
   it('asks when stocks or indices are older than today, after the close', () => {

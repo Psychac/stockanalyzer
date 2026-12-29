@@ -92,7 +92,7 @@ Each source is an adapter in the sources registry. Sources marked verify are tes
 | Surveillance (ASM, GSM) | NSE `REG1_IND<ddmmyy>.csv` in `nsearchives.nseindia.com/content/cm/`, matched to BSE by ISIN | Shown as unknown | Opened and checked on 26 Dec 2026, not yet from Vercel. In it 100 means not flagged and 0 is a real GSM stage |
 | Index levels | NSE index closing file | Upstox index candles (also gives Sensex, BSE 500, Bankex) | Upstox built; undocumented endpoint, may close |
 | Corporate actions | Previous-close ratio in the daily files | Exchange corporate-action files | Built; no real split fixture yet |
-| Trading calendar | NSE and BSE holiday lists | A bundled YAML for the year | Not built |
+| Trading calendar | NSE and BSE holiday lists | Bundled in `src/domain/calendar.ts` | 2026 and 2027 bundled and in use; the `calendar` job is not built |
 | Live prices | Breeze live feed (NSE only) | Breeze quotes through the relay; FYERS | Built; real-token ticks unverified |
 | Intraday charts | Upstox public candles | — | Built; undocumented endpoint, may close |
 | Holdings | Breeze (ICICI Direct); Groww by hand or export | ICICI export | Not built |

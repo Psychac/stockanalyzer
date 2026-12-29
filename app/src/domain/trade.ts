@@ -1,3 +1,5 @@
+import { isTradingDay } from './calendar'
+import { istDate } from './time'
 import type { CandleSet, Timeframe } from './types'
 import type { EvalContext } from './indicator'
 import { makeContext, series } from './scanner'
@@ -42,7 +44,7 @@ export interface TradePlan {
   holding: string
   /** Trading bars the entry stays valid after asOf; the setup expires after that. */
   validBars: number
-  /** Approximate expiry timestamp (weekends skipped, exchange holidays ignored). */
+  /** Approximate expiry timestamp (weekends and exchange holidays skipped). */
   validUntil: number
 }
 
@@ -73,10 +75,10 @@ export function buildTargets(entry: number, stop: number, rr: number[]) {
 }
 
 const DAY = 86_400_000
-/** Advance by n trading days, skipping weekends. */
+/** Advance by n trading days. */
 function addTradingDays(t: number, n: number) {
   let d = t
-  for (let left = n; left > 0;) { d += DAY; const wd = new Date(d + 5.5 * 3_600_000).getUTCDay(); if (wd !== 0 && wd !== 6) left-- }
+  for (let left = n; left > 0;) { d += DAY; if (isTradingDay(istDate(d))) left-- }
   return d
 }
 

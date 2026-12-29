@@ -1,3 +1,5 @@
+import { hasRegularHours } from './calendar.js'
+
 /** Indian market time. IST is a fixed +05:30 offset with no DST, so plain arithmetic is exact. */
 export const IST_OFFSET_MS = 5.5 * 3600 * 1000
 const MIN = 60_000
@@ -14,10 +16,10 @@ export function istDate(t: number): string {
   return new Date(t + IST_OFFSET_MS).toISOString().slice(0, 10)
 }
 
-/** Minutes after IST midnight and day of week (0 = Sunday). */
-function istParts(t: number) {
+/** Minutes after IST midnight. */
+function istMinutes(t: number) {
   const d = new Date(t + IST_OFFSET_MS)
-  return { min: d.getUTCHours() * 60 + d.getUTCMinutes(), dow: d.getUTCDay() }
+  return d.getUTCHours() * 60 + d.getUTCMinutes()
 }
 
 /** UTC epoch ms of the IST wall-clock moment `minutes` after midnight on `date`. */
@@ -28,12 +30,10 @@ function istMoment(date: string, minutes: number): number {
 /** Canonical start-of-bar timestamp for a daily candle: the 09:15 IST open of that date. */
 export const sessionOpen = (date: string) => istMoment(date, OPEN_MIN)
 
-const isWeekday = (dow: number) => dow !== 0 && dow !== 6
-
-/** True while the regular session is trading. Exchange holidays are not modelled. */
+/** True while the regular session is trading. Short special sessions (Muhurat trading) do not count. */
 export function isMarketOpen(now: number): boolean {
-  const { min, dow } = istParts(now)
-  return isWeekday(dow) && min >= OPEN_MIN && min < CLOSE_MIN
+  const min = istMinutes(now)
+  return hasRegularHours(istDate(now)) && min >= OPEN_MIN && min < CLOSE_MIN
 }
 
 /** Is the daily bar for `date` final at time `now`? */
@@ -41,13 +41,12 @@ export function isDailyBarClosed(date: string, now: number): boolean {
   return now >= istMoment(date, CLOSE_MIN + SETTLE_MIN)
 }
 
-/** When the most recent weekday session became final (epoch ms). */
+/** When the most recent regular session became final (epoch ms). */
 export function lastSessionClose(now: number): number {
   let date = istDate(now)
   for (let i = 0; i < 8; i++) {
-    const { dow } = istParts(istMoment(date, 12 * 60))
     const close = istMoment(date, CLOSE_MIN + SETTLE_MIN)
-    if (isWeekday(dow) && close <= now) return close
+    if (hasRegularHours(date) && close <= now) return close
     date = istDate(Date.parse(`${date}T00:00:00Z`) - DAY)
   }
   return now

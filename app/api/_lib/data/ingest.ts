@@ -5,6 +5,7 @@ import { buildPulse } from './pulse.js'
 import { afterClose } from './refresh.js'
 import { buildSearchIndex, enrichHistory, enrichRow, type Meta } from './meta.js'
 import { emptyManifest, type FileRef, type Manifest, type Store } from './store.js'
+import { holidayOn, isTradingDay, isWeekend } from '../../../src/domain/calendar.js'
 import { DEFAULT_CONFIG, type MarketConfig } from '../../../src/config/schema.js'
 import { registry } from '../registry.js'
 import type { CompanySource, IndexBars, IndexSource, Net, PriceSource, Source } from '../source.js'
@@ -57,6 +58,8 @@ export interface Result {
   stopped: string | null
   /** True when this run threw the old data away and started over (asked for, or the data version was outdated). */
   rebuilt?: boolean
+  /** The holiday that closes the market today, if there is one. */
+  holiday?: string
   /** Days applied with one exchange's file missing (an older day, so not just late). Its stocks have no bar that day. */
   oneSided?: { date: string; missing: 'NSE' | 'BSE' }[]
   /** True when a rebuild is still catching up: its progress is saved, but the published data is unchanged. */
@@ -78,7 +81,6 @@ export const RETIRE_MS = 2 * 3600_000
 const IST = 5.5 * 3600_000
 export const istDay = (ms: number) => new Date(ms + IST).toISOString().slice(0, 10)
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
-const isWeekend = (d: string) => { const w = new Date(`${d}T00:00:00Z`).getUTCDay(); return w === 0 || w === 6 }
 
 export interface IndexFile { date: string; items: IndexBars[] }
 
@@ -206,7 +208,11 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
 
   let d = m.latestDate ? addDays(m.latestDate, 1) : opts.startDate ?? addDays(today, -380)
   for (; d <= today; d = addDays(d, 1)) {
-    if (isWeekend(d)) continue
+    // Special sessions can fall on a weekend. A past holiday is still asked for: the exchanges sometimes move one, and a day
+    // left out here could not be added later.
+    if (isWeekend(d) && !isTradingDay(d)) continue
+    const holiday = d === today ? holidayOn(d) : null
+    if (holiday) { res.holiday = holiday; break }
     if (deps.now() - t0 > budget || newDays.length >= (opts.maxDays ?? 400)) { res.stopped = 'time budget reached; run again to continue'; break }
     opts.onDay?.(d)
     const files = await Promise.all(PRICES.map(async source => ({ exchange: source.exchange, day: await fetchDay(deps, source, d, config) })))

@@ -22,7 +22,7 @@ export function describe(r: Result): JobResult {
   if (isProblemStop(r)) return { state: 'failed', summary: r.stopped!, warnings }
   if (r.stopped?.includes('time budget')) return { state: 'more', summary: `${r.rebuilt ? 'Rebuilding' : 'Catching up'}, now at ${r.latestDate ?? 'the start'}.`, warnings }
   const days = r.applied.length
-  const did = r.rebuilt ? 'Rebuilt.' : days ? `Added ${days} day${days === 1 ? '' : 's'}.` : /not published yet/.test(r.stopped ?? '') ? "Today's exchange files are not out yet." : 'Nothing new.'
+  const did = r.rebuilt ? 'Rebuilt.' : days ? `Added ${days} day${days === 1 ? '' : 's'}.` : /not published yet/.test(r.stopped ?? '') ? "Today's exchange files are not out yet." : r.holiday ? `The market is closed today (${r.holiday}).` : 'Nothing new.'
   return { state: 'done', summary: `${did} ${upTo}`, warnings }
 }
 
