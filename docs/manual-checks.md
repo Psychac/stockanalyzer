@@ -56,10 +56,12 @@ Before you start, note the Risk and sizing values in the live app. A preview has
 ### Brokers (step 3 reorganised these)
 
 - **FYERS**: skipped, as there is no account to test with. Its login and live prices have not been checked with a real account.
-- [ ] **ICICI Breeze**: log in, press **Run test**. Every stage passes; in market hours prices move by themselves.
-- [ ] Switch quickly between End-of-day, Demo and Breeze: the prices always belong to the source that is selected.
+- [X] **ICICI Breeze**: log in, press **Run test**. Every stage passes; in market hours prices move by themselves.
+- [X] Switch quickly between End-of-day, Demo and Breeze: the prices always belong to the source that is selected.
 
 ### Screens (step 6)
+
+**Not blocking.** Settled on 29 Dec 2026: these are UI refinements, done alongside later phases.
 
 Checked here in a desktop browser at phone and laptop sizes, with demo and real end-of-day prices. A real phone is still needed for:
 
@@ -70,14 +72,14 @@ Checked here in a desktop browser at phone and laptop sizes, with demo and real 
 - [ ] Your groups and notes: tap a group on Markets to filter; change the group and note on the stock's page.
 - [ ] Add it to the home screen: the name is Advofin and the icon is the new "A". An app installed earlier may keep the old name and icon until it is removed and added again. **Export a backup before removing it.**
 - [ ] The plan sentence on a stock you know matches its numbers under "All the numbers".
-- [ ] Biggest moves on 24 Dec 2026 shows SBCL at -66.9%. Is that a demerger or split, not a real fall? *(Prices are adjusted using the exchange's own previous close, which misses some of these. Phase 2 checks them against the exchange's list.)*
+- [X] Biggest moves on 24 Dec 2026 shows SBCL at -66.9%. Not a real fall: it was a 2:1 bonus issue (one share became three) with 24 Dec as the ex-date. *(The exchange's previous close did not reflect it, so the app did not adjust it. Until Phase 2 checks prices against the exchange's list, SBCL's chart, averages and scans across that date are wrong.)*
 
 ### Security policy (step 7)
 
 The browser now blocks anything the app is not meant to load. Tried here on the production build with no violations; the preview is the first real deployment that has it.
 
 - [X] On a laptop, open the preview with the browser's console showing (F12). Go through Markets, a stock, a 5m chart, Swing and More: no red line mentions "Content Security Policy". *(Vercel's own comment toolbar, `vercel.live`, may be blocked on previews. That is fine: it is not part of the app.)*
-- [ ] The same while logged in to ICICI Breeze with **Run test**, in market hours. Its live connection could not be tried here with a real login.
+- [ ] **Do this at home, not on the work computer.** The same while logged in to ICICI Breeze with **Run test**, in market hours. Its live connection could not be tried here with a real login.
 
 ### Charts
 
@@ -91,4 +93,4 @@ The browser now blocks anything the app is not meant to load. Tried here on the 
 - [X] The live app shows what you had before: starred stocks, notes and your own scanners. Do this on each device you used. If an installed app still looks old, close and reopen it once.
 - [X] More → **Risk and sizing** has the values you want. If you saved any config on the preview, that version is in use now, not what this device had before: enter your own values and Save.
 - [X] **The next trading day after about 21:00 IST**: Latest runs has a "nightly" run that is Done. Vercel only runs the schedule for the live app, so this cannot be checked earlier.
-- [ ] Vercel → Settings → Cron Jobs shows one job, `/api/jobs?nightly=1`.
+- [X] Vercel → Settings → Cron Jobs shows one job, `/api/jobs?nightly=1`.
