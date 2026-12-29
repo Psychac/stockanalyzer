@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Candle, CandleSet, DataSource, Instrument } from '../domain/types'
-import { isMarketOpen, istDate, lastSessionClose } from '../domain/time'
+import { isMarketOpen, istDate, lastSessionClose, marketPhase } from '../domain/time'
 import { cacheFor } from '../db/db'
 import { indexLevel, sortLevels, type IndexLevel } from '../indices'
 import { BENCHMARK_FOR } from '../market/client'
@@ -8,7 +8,7 @@ import { applyQuote } from '../providers/candles'
 import type { ProviderEntry, Session } from '../providers/entry'
 import { ProviderError } from '../providers/errors'
 import { loadMarket as loadHistories } from '../providers/loader'
-import type { MarketDataProvider } from '../providers/types'
+import type { IndexTick, MarketDataProvider } from '../providers/types'
 import { isSynthetic } from '../providers/registry'
 import { BENCHMARK } from '../providers/universe'
 import { useConfig } from './config'
@@ -20,17 +20,17 @@ import { isWatched, useWatchlist, watchedExchanges } from './watchlist'
 const DEMO_BARS = 400
 /** One year of dailies: a single history request at every provider so far. */
 export const LIVE_BARS = 250
-/** Give the socket this long to connect and deliver a first tick before warning that prices are not arriving. */
-const STREAM_GRACE_MS = 20_000
+/** How often to look whether prices still arrive, and whether live prices should be running at all. */
+const TEND_MS = 1_000
 
 /**
  * What the user is looking at. `live` = refreshed from the provider this session; `cached` = served from this device with no
- * working connection; `stale` = a refresh failed part-way.
+ * working connection; `stale` = a refresh failed part-way, or live prices have stopped arriving.
  */
 export type FeedMode = 'demo' | 'eod' | 'live' | 'cached' | 'stale' | 'none'
 export interface Feed {
   mode: FeedMode
-  /** Last successful network refresh (history or quotes). */
+  /** When live prices last arrived, to the minute. Null until the first ones do. */
   updatedAt: number | null
   message: string | null
   progress: { done: number; total: number } | null
@@ -70,7 +70,18 @@ let provider: MarketDataProvider | null = null
 let session: Session | null = null
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let streaming: MarketDataProvider | null = null
-let streamStartedAt = 0
+/** The connected source, whether its live prices are running now or paused. Null when there is none. */
+let wanted: { t: number; p: MarketDataProvider; entry: ProviderEntry } | null = null
+let tendTimer: ReturnType<typeof setInterval> | null = null
+/** Since when live prices are running, and when a poll last brought some. */
+let startedAt = 0
+let polledAt: number | null = null
+/** Why the last poll failed, if it did. */
+let failure: string | null = null
+/** The feed is stale because live prices stopped, not because loading history failed. */
+let stopped = false
+/** The last tick of each index. Kept while paused, so an index does not fall back to yesterday. */
+const indexTicks = new Map<string, IndexTick>()
 /** What was last folded into the candles per instrument, so a repeated tick is not re-applied or re-rendered. */
 const applied = new Map<string, string>()
 
@@ -82,6 +93,7 @@ export function stopLive(): number {
   provider = null
   session = null
   applied.clear()
+  indexTicks.clear()
   return ++token
 }
 
@@ -102,10 +114,82 @@ export async function onAuthLost(t: number, rejected: Session | null, message: s
   await dropSession(rejected)
 }
 function stopTimers() {
+  pause()
+  wanted = null
+  if (tendTimer) clearInterval(tendTimer)
+  tendTimer = null
+}
+
+/* ── running and pausing ── */
+
+function pause() {
   if (pollTimer) clearInterval(pollTimer)
   pollTimer = null
   streaming?.stopStream?.()
   streaming = null
+}
+
+function run({ t, p, entry }: NonNullable<typeof wanted>) {
+  startedAt = Date.now()
+  polledAt = failure = null
+  setFeed({ updatedAt: null, ...(stopped ? { mode: 'live' as const, message: null } : {}) })
+  stopped = false
+  pollTimer = setInterval(() => void pollQuotes(t), entry.pollMs)
+  if (p.startStream) {
+    // Ticks need a moment to arrive, so a stream waits for the first interval instead of polling an empty feed.
+    p.startStream([...get().instruments, BENCHMARK, ...[...get().extras.values()].map(e => e.instrument)])
+    streaming = p
+  } else void pollQuotes(t)
+}
+
+/** Live prices run only while the market is open and the app is being looked at. Otherwise no connection is held. */
+export function tendLive() {
+  if (!wanted) return
+  const now = Date.now()
+  const visible = document.visibilityState === 'visible'
+  const open = isMarketOpen(now)
+  if (open && !canConnect(now)) {
+    const message = `Your ${wanted.entry.short} session expired. Reconnect to refresh prices.`
+    stopTimers()
+    return setFeed({ mode: 'cached', message })
+  }
+  if (!visible || !open) {
+    pause()
+    // After the close nothing is meant to arrive, so there is nothing to warn about.
+    if (stopped && !open) { stopped = false; setFeed({ mode: 'live', message: null }) }
+  } else if (!pollTimer) run(wanted)
+  else judgeFeed(now)
+  if (visible) tendTimer ??= setInterval(tendLive, TEND_MS)
+  else if (tendTimer) { clearInterval(tendTimer); tendTimer = null }
+}
+
+/** The network is back: connect at once instead of waiting for the next try. */
+export function reconnectLive() {
+  if (!pollTimer) return
+  pause()
+  tendLive()
+}
+
+/** Say whether live prices are arriving. */
+function judgeFeed(now: number) {
+  if (!wanted || !pollTimer) return
+  const stream = streaming?.streamStatus?.()
+  const at = streaming ? stream?.lastAt ?? null : polledAt
+  // A source that is polled is late only when it has missed a turn.
+  const patience = Math.max(useConfig.getState().values.live.staleSec * 1000, streaming ? 0 : 2 * wanted.entry.pollMs)
+  // In the closing auction many stocks do not trade for minutes, so silence means nothing then.
+  const silent = marketPhase(now) === 'open' && now - (at ?? startedAt) >= patience
+  const why = navigator.onLine === false ? 'this device is offline' : failure ?? (stream?.failed ? stream.message ?? 'the connection was lost' : null)
+  const f = get().feed
+  if (why || silent) {
+    stopped = true
+    const message = `${at ? 'Live prices have stopped' : 'Live prices are not arriving'}${why ? ` (${why.replace(/\.$/, '')})` : ''}. Trying again by itself.`
+    if (f.mode !== 'stale' || f.message !== message) setFeed({ mode: 'stale', updatedAt: at ?? f.updatedAt, message })
+  } else if (at) {
+    stopped = false
+    const minute = (ms: number | null) => Math.floor((ms ?? 0) / 60_000)
+    if (f.mode !== 'live' || f.message || minute(f.updatedAt) !== minute(at)) setFeed({ mode: 'live', updatedAt: at, message: null })
+  }
 }
 
 /* ── indices ── */
@@ -118,8 +202,8 @@ export const indexCandles = (id: string) => useMarket.getState().indexHistory.ge
 export const indexName = (id: string) => indexList().get(id)?.name
 
 function recomputeIndices(now = Date.now()) {
-  const ticks = new Map((streaming?.liveIndices?.() ?? []).map(t => [t.id, t]))
-  const levels = sortLevels([...indexList()].map(([id, { name }]) => indexLevel(id, name, indexCandles(id), ticks.get(id), now)).filter((l): l is IndexLevel => !!l), useConfig.getState().values.market.indices)
+  for (const t of streaming?.liveIndices?.() ?? []) indexTicks.set(t.id, t)
+  const levels = sortLevels([...indexList()].map(([id, { name }]) => indexLevel(id, name, indexCandles(id), indexTicks.get(id), now)).filter((l): l is IndexLevel => !!l), useConfig.getState().values.market.indices)
   const prev = get().indexLevels
   const same = levels.length === prev.length && levels.every((l, i) => l.id === prev[i].id && l.ltp === prev[i].ltp && l.at === prev[i].at && l.live === prev[i].live && l.prevClose === prev[i].prevClose)
   if (!same) set({ indexLevels: levels })
@@ -180,18 +264,13 @@ async function pollQuotes(t: number) {
   const p = provider
   const s = session
   const now = Date.now()
-  if (!isCurrent(t) || !p || !canConnect(now) || !isMarketOpen(now) || document.visibilityState !== 'visible') return
+  if (!isCurrent(t) || !p || !pollTimer) return
   try {
     const quotes = await p.getQuotes([...get().instruments, BENCHMARK, ...[...get().extras.values()].map(e => e.instrument)])
     if (!isCurrent(t)) return
+    failure = null
+    if (quotes.length) polledAt = now
     recomputeIndices(now)
-    if (quotes.length === 0) {
-      const stream = streaming?.streamStatus?.()
-      if (!stream?.failed && now - streamStartedAt < STREAM_GRACE_MS) return
-      const why = stream?.message ?? 'no prices have arrived yet'
-      setFeed({ mode: 'stale', message: `Live prices are not arriving (${why}). Showing end-of-day data.` })
-      return
-    }
     // Read after the await: stocks may have been starred, removed or opened while the quotes were on their way.
     const sets = new Map(get().sets)
     const extras = new Map(get().extras)
@@ -212,11 +291,10 @@ async function pollQuotes(t: number) {
       changed = true
     }
     if (changed) set({ sets, extras, benchmark })
-    const f = get().feed
-    if (f.mode !== 'live' || f.message || changed) setFeed({ mode: 'live', updatedAt: changed ? now : f.updatedAt, message: null })
+    judgeFeed(now)
   } catch (e) {
     if (e instanceof ProviderError && e.kind === 'auth') await onAuthLost(t, s, e.message)
-    else if (isCurrent(t)) setFeed({ mode: 'stale', message: `Live updates paused: ${errText(e)}` })
+    else if (isCurrent(t)) { failure = errText(e); judgeFeed(now) }
   }
 }
 
@@ -336,23 +414,17 @@ export async function loadMarket() {
       sets: new Map([...result.sets].filter(([id]) => isWatched(id))),
       benchmark: result.benchmark, marketStatus: 'ready',
       feed: {
-        // A stream reports LIVE only once a real tick arrives (the poll sets updatedAt); history alone is end-of-day.
+        // Prices count as live only once some arrive (see judgeFeed); history alone is end-of-day.
         mode: !connected ? 'cached' : result.stale ? 'stale' : 'live',
-        updatedAt: connected && !p.startStream ? now : null, progress: null,
+        updatedAt: null, progress: null,
         message: !connected ? (get().feed.message ?? 'Not connected. Showing data saved on this device.') : result.warnings[0] ?? null,
       },
     })
     if (!connected) return
-    if (p.startStream) {
-      // Ticks need a moment to arrive, so a stream waits for the first interval instead of polling an empty feed.
-      p.startStream([...get().instruments, BENCHMARK, ...[...get().extras.values()].map(e => e.instrument)])
-      streaming = p
-      streamStartedAt = Date.now()
-    } else {
-      void pollQuotes(t)
-    }
+    stopped = false
+    wanted = { t, p, entry }
+    tendLive()
     void loadOwnIndices(t, p, source, label, now)
-    pollTimer = setInterval(() => void pollQuotes(t), entry.pollMs)
     // Stocks starred while this load was running were not part of it.
     const loaded = new Set(instruments.map(i => i.id))
     for (const w of useWatchlist.getState().shortlist) if (!loaded.has(w.instrumentId)) void attachLive(w.instrumentId)

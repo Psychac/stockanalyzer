@@ -1,7 +1,8 @@
-import { useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import type { ShortlistItem, ShortlistStatus } from '../db/db'
 import type { CandleSet } from '../domain/types'
+import { isMarketOpen, marketPhase, type Phase } from '../domain/time'
 import { STRATEGIES, type Strategy, type TradePlan } from '../domain/trade'
 import { makeContext } from '../domain/scanner'
 import { bestPlan, entryOpen, stockNote } from '../domain/words'
@@ -15,6 +16,23 @@ const wide = matchMedia('(min-width: 64rem)')
 const onWide = (f: () => void) => { wide.addEventListener('change', f); return () => wide.removeEventListener('change', f) }
 /** Room for the list and the stock side by side. */
 export const useWide = () => useSyncExternalStore(onWide, () => wide.matches)
+
+/** What the market is doing, kept up to date. */
+export function usePhase(): Phase {
+  const [phase, setPhase] = useState(() => marketPhase(Date.now()))
+  useEffect(() => {
+    const t = setInterval(() => setPhase(marketPhase(Date.now())), 1_000)
+    return () => clearInterval(t)
+  }, [])
+  return phase
+}
+
+/** When live prices last arrived, while they are really live. Null when stale, paused or after the close. */
+export function useLiveSince(): number | null {
+  usePhase()
+  const feed = useLive(s => s.feed)
+  return feed.mode === 'live' && isMarketOpen(Date.now()) ? feed.updatedAt : null
+}
 
 /** The group shown in the watchlist. Outside the screen, so it survives opening a stock and coming back. */
 export const useGroup = create<{ group: ShortlistStatus | 'all' }>(() => ({ group: 'all' }))

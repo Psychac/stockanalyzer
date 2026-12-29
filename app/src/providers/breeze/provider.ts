@@ -103,7 +103,7 @@ export class BreezeProvider implements MarketDataProvider {
   watch(i: Instrument) { this.stream?.add(i) }
 
   stopStream() { this.stream?.stop(); this.stream = null }
-  streamStatus() { return { failed: this.stream?.state === 'error', message: this.stream?.message ?? null } }
+  streamStatus() { return { failed: this.stream?.state === 'error', message: this.stream?.message ?? null, lastAt: this.stream?.lastAt ?? null } }
 
   /** Whatever the live feed has delivered so far. Empty until the market is open and the socket is connected. */
   async getQuotes(_instruments: Instrument[]): Promise<Quote[]> { return this.stream?.latest() ?? [] }

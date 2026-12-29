@@ -34,7 +34,7 @@ vi.mock('../market/client', async original => ({
 
 import { setSource, star, unstar } from './app'
 import { dropSession, loginOf, patchLogin, useConnection } from './connection'
-import { benchmarkFor, loadMarket, resetLive, useLive } from './live'
+import { benchmarkFor, loadMarket, reconnectLive, resetLive, tendLive, useLive } from './live'
 import { clearMarketData, historyOf, loadMarketData, useMarket } from './market'
 import { openMarketStock, setFor, useStocks } from './stocks'
 import { runWatchlistScan, useScanners } from './scanners'
@@ -125,6 +125,118 @@ describe('switching the data source', () => {
     await first
     expect(useLive.getState().feed).toMatchObject({ mode: 'demo', message: null })
     expect(loginOf('fyers').session).toBeNull()
+  })
+})
+
+describe('live prices that stop', () => {
+  /** A socket: `tick` delivers a price now, `drop` breaks the connection. */
+  const socket = () => {
+    let status = { failed: false, message: null as string | null, lastAt: null as number | null }
+    let quotes: Quote[] = []
+    let running = false
+    const starts = vi.fn(() => { running = true; quotes = []; status = { failed: false, message: null, lastAt: null } })
+    h.provider = fakeProvider({ startStream: starts, stopStream: () => { running = false }, streamStatus: () => status, getQuotes: async () => quotes })
+    return {
+      starts, running: () => running,
+      tick: (ltp: number) => { quotes = [{ ...quote('NSE:TCS', ltp), at: Date.now() }]; status = { failed: false, message: null, lastAt: Date.now() } },
+      drop: () => { status = { ...status, failed: true, message: 'socket closed' } },
+    }
+  }
+  const feed = () => useLive.getState().feed
+  const pass = (s: number) => vi.advanceTimersByTimeAsync(s * 1000)
+  const look = (visibilityState: string) => { Object.assign(document, { visibilityState }); tendLive() }
+  const clock = (time: string) => vi.setSystemTime(Date.parse(`2026-12-23T${time}+05:30`))
+  afterEach(() => { Object.assign(document, { visibilityState: 'visible' }) })
+
+  it('are live from the first one, stale after 30 seconds of silence, and live again with the next', async () => {
+    const s = socket()
+    await setSource('fyers')
+    await pass(2)
+    expect(feed()).toMatchObject({ updatedAt: null }) // connected, nothing has arrived
+    s.tick(110)
+    await pass(1)
+    expect(feed()).toMatchObject({ mode: 'live', updatedAt: NOW + 2000 })
+    await pass(28)
+    expect(feed().mode).toBe('live')
+    await pass(1)
+    expect(feed()).toMatchObject({ mode: 'stale', updatedAt: NOW + 2000, message: 'Live prices have stopped. Trying again by itself.' })
+    s.tick(111)
+    await pass(1)
+    expect(feed()).toMatchObject({ mode: 'live', message: null })
+  })
+  it('are stale at once when the connection drops', async () => {
+    const s = socket()
+    await setSource('fyers')
+    s.tick(110)
+    await pass(1)
+    s.drop()
+    await pass(1)
+    expect(feed()).toMatchObject({ mode: 'stale', message: 'Live prices have stopped (socket closed). Trying again by itself.' })
+    reconnectLive()
+    expect(s.starts).toHaveBeenCalledTimes(2)
+    expect(feed()).toMatchObject({ mode: 'live', updatedAt: null })
+  })
+  it('hold no connection in the background, and start again on return', async () => {
+    const s = socket()
+    await setSource('fyers')
+    expect(s.running()).toBe(true)
+    look('hidden')
+    expect(s.running()).toBe(false)
+    await pass(600)
+    expect(s.starts).toHaveBeenCalledTimes(1)
+    look('visible')
+    expect(s.starts).toHaveBeenCalledTimes(2)
+    expect(feed()).toMatchObject({ mode: 'live', updatedAt: null }) // not the time from before
+  })
+  it('may be silent during the closing auction, and end with the day without a warning', async () => {
+    const s = socket()
+    patchLogin('fyers', { session: { ...session(), expiresAt: NOW + 86_400_000 } })
+    await setSource('fyers')
+    clock('15:15:00')
+    s.tick(110)
+    await pass(300)
+    expect(feed().mode).toBe('live')
+    s.drop()
+    await pass(1)
+    expect(feed().mode).toBe('stale')
+    clock('15:40:00')
+    await pass(1)
+    expect(s.running()).toBe(false)
+    expect(feed()).toMatchObject({ mode: 'live', message: null })
+  })
+  it('are not called live once the login has expired', async () => {
+    const s = socket()
+    await setSource('fyers')
+    s.tick(110)
+    await pass(1)
+    clock('12:00:00') // when the test session ends
+    await pass(1)
+    expect(s.running()).toBe(false)
+    expect(feed()).toMatchObject({ mode: 'cached', message: 'Your FYERS session expired. Reconnect to refresh prices.' })
+  })
+  it('start by themselves when the market opens', async () => {
+    const s = socket()
+    clock('09:14:30')
+    await setSource('fyers')
+    await pass(20)
+    expect(s.running()).toBe(false)
+    await pass(11)
+    expect(s.running()).toBe(true)
+  })
+  it('that are polled each minute are late only after a missed turn, and say why a poll failed', async () => {
+    const getQuotes = vi.fn(async () => [quote('NSE:TCS', 110)])
+    h.provider = fakeProvider({ getQuotes })
+    await setSource('fyers')
+    await pass(59)
+    expect(feed()).toMatchObject({ mode: 'live', updatedAt: NOW })
+    getQuotes.mockRejectedValueOnce(new ProviderError('FYERS did not answer.', 'network'))
+    await pass(1)
+    expect(feed()).toMatchObject({ mode: 'stale', message: 'Live prices have stopped (FYERS did not answer). Trying again by itself.' })
+    await pass(60)
+    expect(feed().mode).toBe('live')
+    look('hidden')
+    await pass(600)
+    expect(getQuotes).toHaveBeenCalledTimes(3)
   })
 })
 

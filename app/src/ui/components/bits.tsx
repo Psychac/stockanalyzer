@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { isMarketOpen } from '../../domain/time'
+import { isMarketOpen, nextOpen, type Phase } from '../../domain/time'
 import { setSource, star, unstar } from '../../stores/app'
 import { useCurrentEntry } from '../../stores/connection'
 import { loadMarket, useLive } from '../../stores/live'
@@ -7,6 +7,7 @@ import { useMarket } from '../../stores/market'
 import { go, useNav } from '../../stores/nav'
 import { useWatchlist } from '../../stores/watchlist'
 import { dateMs, dayLong, pct, timeOnly } from '../format'
+import { useLiveSince, usePhase } from '../hooks'
 
 const ICONS = {
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
@@ -41,23 +42,40 @@ export function PageTitle({ title, children }: { title: string; children?: React
   )
 }
 
-/** Always visible: what the prices on screen are, and from when. */
+const PHASES: Record<Phase, string> = { 'pre-open': 'Pre-open', open: 'Open', closing: 'Closing', closed: 'Closed', holiday: 'Holiday' }
+
+/** What the market is doing. Leads to the list of holidays. */
+function PhaseChip() {
+  const phase = usePhase()
+  const now = Date.now()
+  const more = phase === 'closing' ? 'Closing auction, until about 15:35' : phase === 'open' ? null : `Opens ${dayLong(nextOpen(now))}, 09:15`
+  const words = `Market: ${PHASES[phase]}${more ? `. ${more}` : ''}`
+  return (
+    <button className="flex min-h-11 shrink-0 items-center" aria-label={words} title={words} onClick={() => go('more', 'data')}>
+      <span className={`rounded-full bg-soft px-2.5 py-0.5 text-[13px] font-semibold ${phase === 'open' ? 'text-up' : 'text-mute'}`}>{PHASES[phase]}</span>
+    </button>
+  )
+}
+
+/** Always visible: whether the market is open, what the prices on screen are, and from when. */
 export function DataLine() {
   const feed = useLive(s => s.feed)
   const loading = useLive(s => s.marketStatus === 'loading')
   const benchmark = useLive(s => s.benchmark)
   const published = useMarket(s => s.publishedDate)
   const entry = useCurrentEntry()
-  const live = feed.mode === 'live' && isMarketOpen(Date.now()) && !!feed.updatedAt
+  const live = useLiveSince()
+  const waiting = feed.mode === 'live' && !live && isMarketOpen(Date.now())
   const day = benchmark && feed.mode !== 'demo' ? `${dayLong(benchmark.asOf)}, last close` : published ? `${dayLong(dateMs(published))}, after the close` : 'End-of-day prices'
   const text = loading ? 'Loading prices…' : {
     demo: 'Demo prices, not real', eod: published ? `${dayLong(dateMs(published))}, after the close` : 'End-of-day prices',
-    live: live ? `Live from ${entry?.short}, ${timeOnly(feed.updatedAt!)}` : day,
-    cached: `Saved prices, ${entry?.short ?? 'broker'} not connected`, stale: 'Some prices could not be updated', none: 'No prices loaded',
+    live: live ? `Live from ${entry?.short}, ${timeOnly(live)}` : waiting ? `Connecting to ${entry?.short}…` : day,
+    cached: `Saved prices, ${entry?.short ?? 'broker'} not connected`, stale: feed.updatedAt ? `Stale, last price at ${timeOnly(feed.updatedAt)}` : 'Some prices could not be updated', none: 'No prices loaded',
   }[feed.mode]
   const warn = !loading && ['demo', 'cached', 'stale', 'none'].includes(feed.mode)
   return (
     <span className={`flex min-w-0 items-center gap-2 text-sm ${warn ? 'text-warn' : 'text-mute'}`} title={feed.message ?? undefined}>
+      <PhaseChip />
       {live && <span className="size-2 shrink-0 animate-pulse rounded-full bg-up" />}<span className="truncate">{text}</span>
     </span>
   )

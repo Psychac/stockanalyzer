@@ -52,6 +52,9 @@ export function parseIndexTick(data: unknown, byToken: Map<string, string>, now:
   return { id, ltp, prevClose: prev && prev > 0 ? prev : null, at: ltt && ltt > 1e9 ? ltt * 1000 : now }
 }
 
+/** Tries to reconnect get further apart, up to this. */
+const RETRY_MAX_MS = 30_000
+
 export type StreamState = 'idle' | 'connecting' | 'connected' | 'error'
 
 type IoFactory = typeof io
@@ -65,6 +68,9 @@ export class BreezeStream {
   private indexTicks = new Map<string, IndexTick>()
   state: StreamState = 'idle'
   message: string | null = null
+  /** When the last tick arrived. */
+  lastAt: number | null = null
+  private retry: ReturnType<typeof setTimeout> | undefined
   ticksReceived = 0
   indexTicksReceived = 0
 
@@ -91,19 +97,24 @@ export class BreezeStream {
   start() {
     this.state = 'connecting'
     // A browser cannot set User-Agent, which the official client sends. If Breeze insists on it, this reports an error.
-    this.socket = this.ioFactory(LIVESTREAM_URL, { transports: ['websocket'], auth: { user: this.session.userId, token: this.session.streamToken }, reconnection: true })
+    this.socket = this.ioFactory(LIVESTREAM_URL, { transports: ['websocket'], auth: { user: this.session.userId, token: this.session.streamToken }, reconnection: true, reconnectionDelayMax: RETRY_MAX_MS })
     const join = () => { this.socket?.emit('join', [...this.byToken.keys(), ...this.indexByToken.keys()].map(streamToken)) }
     this.socket.on('connect', () => { this.state = 'connected'; this.message = null; join() })
     this.socket.on('connect_error', e => { this.state = 'error'; this.message = `Breeze live feed refused the connection: ${e.message}` })
-    this.socket.on('disconnect', reason => { this.state = 'error'; this.message = `Breeze live feed disconnected (${reason})` })
+    this.socket.on('disconnect', reason => {
+      this.state = 'error'
+      this.message = `Breeze live feed disconnected (${reason})`
+      // The library reconnects by itself, except when the server was the one to hang up.
+      if (reason === 'io server disconnect') this.retry = setTimeout(() => this.socket?.connect(), RETRY_MAX_MS)
+    })
     this.socket.on('stock', (data: unknown) => {
       const batch = Array.isArray(data) && Array.isArray(data[0]) ? (data as unknown[]) : [data]
       for (const d of batch) {
         const now = this.now()
         const q = parseTick(d, this.byToken, now)
-        if (q) { this.ticks.set(q.instrumentId, q); this.ticksReceived++; continue }
+        if (q) { this.ticks.set(q.instrumentId, q); this.ticksReceived++; this.lastAt = now; continue }
         const ix = parseIndexTick(d, this.indexByToken, now)
-        if (ix) { this.indexTicks.set(ix.id, ix); this.indexTicksReceived++ }
+        if (ix) { this.indexTicks.set(ix.id, ix); this.indexTicksReceived++; this.lastAt = now }
       }
     })
   }
@@ -112,6 +123,7 @@ export class BreezeStream {
   latestIndices(): IndexTick[] { return [...this.indexTicks.values()] }
 
   stop() {
+    clearTimeout(this.retry)
     this.socket?.removeAllListeners()
     this.socket?.disconnect()
     this.socket = null

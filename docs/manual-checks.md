@@ -48,6 +48,16 @@ These need the exchange sites or a broker login, which the work network blocks. 
 - [ ] **Layouts**, under a chart: save one for all stocks on the phone. It is in the list on the laptop within a minute, and tapping it there gives the same chart.
 - [ ] Save one for a single stock. That stock opens with it; the others do not.
 
+# Phase 3: is the price live?
+
+With ICICI Breeze connected, on a trading day:
+
+- [ ] The chip at the top says Pre-open from 09:00, Open from 09:15, Closing from 15:15 and Closed from 15:40. Tapping it opens the list of holidays.
+- [ ] With the market open, turn on flight mode: within 30 seconds the top line says Stale with the time of the last price. Turn it off: prices are live again without a reload.
+- [ ] Switch to another app for a minute and come back: prices are live again within a few seconds.
+- [ ] After 15:40, the last price of a big stock such as Reliance is the exchange's official close. *(Its close now comes from an auction that ends at 15:35. Whether Breeze sends that price could not be tried here.)*
+- [ ] On NSE's site, find the market timings page and check: closing auction 15:15 to 15:35 for stocks with futures and options, since 3 Aug 2026. Note any difference: ______
+
 # Manual checks
 
 Work from the top; tick a box when what you see matches. If something does not, note what you saw next to it.

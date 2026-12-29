@@ -4,7 +4,7 @@ import type { DataSource } from '../domain/types'
 import type { Login } from '../providers/entry'
 import { PROVIDERS } from '../providers/registry'
 import { acceptLogin, currentEntry, forgetLogin, loadConnection, loginOf, patchLogin, useConnection } from './connection'
-import { attachLive, detachLive, loadMarket, resetLive, useLive, waitForIndices } from './live'
+import { attachLive, detachLive, loadMarket, reconnectLive, resetLive, tendLive, useLive, waitForIndices } from './live'
 import { clearMarketData, loadCachedMarket, loadIndices, loadMarketData, loadSearchIndex, refreshMarketMeta } from './market'
 import { followHash, go, useNav } from './nav'
 import { errText } from './problems'
@@ -22,6 +22,8 @@ export async function init() {
   if (started) return // React runs effects twice in development
   started = true
   followHash()
+  document.addEventListener('visibilitychange', tendLive)
+  window.addEventListener('online', reconnectLive)
   const asked = askedStock()
   if (asked) useStocks.setState({ chartSymbol: asked, extraStatus: { id: asked, state: 'loading' } })
   await reloadUserData()

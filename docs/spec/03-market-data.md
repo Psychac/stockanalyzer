@@ -36,7 +36,7 @@ Errors are `ProviderError` with kind `auth | rate | network | api`; `auth` and `
 
 ## 3.2 Feed status and the data badge
 
-`Feed.mode` is one of `demo | eod | live | cached | stale | none`, shown as a badge (`DEMO DATA`, `EOD`, `LIVE`, `CACHED`, `STALE`, `NO DATA`). A banner appears for `cached`, `stale` and `none` states or whenever a message needs attention. The sidebar shows "Prices as of <date> close" or "Session in progress". Market hours are 09:15 to 15:30 IST on trading days. `src/domain/calendar.ts` lists the holidays and special sessions of 2026 and 2027; a year without a list is treated as plain weekdays. A daily bar is treated as final a short settling delay after the bell.
+`Feed.mode` is one of `demo | eod | live | cached | stale | none`, shown as a badge (`DEMO DATA`, `EOD`, `LIVE`, `CACHED`, `STALE`, `NO DATA`). A banner appears for `cached`, `stale` and `none` states or whenever a message needs attention. A line at the top says which prices these are and from when, and a chip on it shows the market: Pre-open (09:00), Open (09:15), Closing (15:15, the closing auction included), Closed (15:40) or Holiday. Live prices run only from 09:15 to 15:40 on trading days, and only while the app is visible. During 09:15 to 15:15, `live.staleSec` (30) seconds without a price turn the badge to `STALE` with the time of the last one; a source that is polled is given two turns. A dropped connection or no network does so at once, at any hour. It goes back to `LIVE` with the next price. `src/domain/calendar.ts` lists the holidays and special sessions of 2026 and 2027; a year without a list is treated as plain weekdays. A daily bar is treated as final at 15:40, when the closing auction is over.
 
 ## 3.3 Watchlist live prices
 

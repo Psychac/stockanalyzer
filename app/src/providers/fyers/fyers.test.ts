@@ -19,18 +19,18 @@ describe('session time', () => {
   it('knows when the cash session is open', () => {
     expect(isMarketOpen(ist('2026-10-26T10:00'))).toBe(true)
     expect(isMarketOpen(ist('2026-10-26T09:14'))).toBe(false)
-    expect(isMarketOpen(ist('2026-10-26T15:30'))).toBe(false)
+    expect(isMarketOpen(ist('2026-10-26T15:40'))).toBe(false)
     expect(isMarketOpen(ist('2026-10-24T11:00'))).toBe(false) // Saturday
   })
   it('treats a daily bar as final only after the close settles', () => {
-    expect(isDailyBarClosed('2026-10-26', ist('2026-10-26T15:34'))).toBe(false)
-    expect(isDailyBarClosed('2026-10-26', ist('2026-10-26T15:35'))).toBe(true)
+    expect(isDailyBarClosed('2026-10-26', ist('2026-10-26T15:39'))).toBe(false)
+    expect(isDailyBarClosed('2026-10-26', ist('2026-10-26T15:40'))).toBe(true)
     expect(isDailyBarClosed('2026-10-26', ist('2026-10-27T09:00'))).toBe(true)
   })
   it('finds the latest finalised session, skipping weekends', () => {
-    expect(lastSessionClose(ist('2026-10-26T10:00'))).toBe(ist('2026-10-23T15:35')) // Mon morning → Fri
-    expect(lastSessionClose(ist('2026-10-24T12:00'))).toBe(ist('2026-10-23T15:35')) // Saturday → Fri
-    expect(lastSessionClose(ist('2026-10-26T16:00'))).toBe(ist('2026-10-26T15:35'))
+    expect(lastSessionClose(ist('2026-10-26T10:00'))).toBe(ist('2026-10-23T15:40')) // Mon morning → Fri
+    expect(lastSessionClose(ist('2026-10-24T12:00'))).toBe(ist('2026-10-23T15:40')) // Saturday → Fri
+    expect(lastSessionClose(ist('2026-10-26T16:00'))).toBe(ist('2026-10-26T15:40'))
   })
   it('expires FYERS tokens at the next 06:30 IST', () => {
     expect(nextTokenExpiry(ist('2026-10-26T05:00'))).toBe(ist('2026-10-26T06:30'))
@@ -205,7 +205,7 @@ describe('FyersProvider', () => {
 })
 
 describe('cache-first loader', () => {
-  const now = ist('2026-10-27T11:00') // Tuesday; latest finalised session is Monday 15:35
+  const now = ist('2026-10-27T11:00') // Tuesday; latest finalised session is Monday 15:40
   const insts: Instrument[] = DEMO_UNIVERSE.slice(0, 3)
   const dates = ['2026-10-21', '2026-10-22', '2026-10-23', '2026-10-26']
   const history = (): Candle[] => dates.map((d, i) => bar(d, 100 + i))

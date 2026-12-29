@@ -53,7 +53,8 @@ export interface MarketDataProvider {
   stopStream?(): void
   /** Add a stock to the running stream. */
   watch?(instrument: Instrument): void
-  streamStatus?(): { failed: boolean; message: string | null }
+  /** `lastAt`: when anything last arrived, by this device's clock. */
+  streamStatus?(): { failed: boolean; message: string | null; lastAt: number | null }
 
   /** Indices it can price itself. Only used while the shared index file has none. */
   readonly indices?: readonly { id: string; name: string }[]

@@ -278,6 +278,8 @@ Charts (Lightweight Charts) with 1m to 1M timeframes, weekly and monthly rolled 
 
 ## Phase 3 — Live prices
 
+*Exception to the build order, 29 Dec 2026: the Market state and Stale rows, and stopping in the background, may be built before Phases 1 and 2 are closed. The rest may not.*
+
 Phase 3 proves the live path with a real Breeze login and makes every price say whether it is live, stale or a close.
 
 ### Already built
@@ -289,7 +291,7 @@ The Breeze relay (session call and daily history through a function; ICICI’s P
 | Area | Change |
 | --- | --- |
 | Verification | Run the built-in Run test with a real token: ticks arrive, index codes and index tick layout are right, session lifetime is recorded. Results go in `docs/decisions.md` |
-| Market state | Pre-open, open, closing, closed and holiday from the trading calendar (Phase 1), shown in the status chip; outside market hours no live connection is held |
+| Market state | Pre-open, open, closing (from 15:15, the closing auction included), closed and holiday from the trading calendar (Phase 1), shown in the status chip; outside market hours no live connection is held |
 | Stale | No tick for 30 seconds (config) on an open market, or a dropped socket, turns the badge to STALE with the last tick time; reconnects back off automatically |
 | Scope | What goes live: the open stock, the index strip, and visible watchlist and holdings rows; nothing when the app is in the background |
 | Fallback | If streaming fails, poll quotes through the relay every 30 seconds (config) within Breeze’s 100 calls a minute |

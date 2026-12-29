@@ -38,6 +38,10 @@ market:
     - { id: "BSE:BSE500", name: BSE 500, upstox: "BSE_INDEX|BSE500" }
     - { id: "NSE:INDIAVIX", name: India VIX, upstox: "NSE_INDEX|India VIX" }
 
+# Prices from a broker, while the market is open
+live:
+  staleSec: 30 # without a new price for this many seconds, prices are marked as stale
+
 # What the built-in scanners start from, where one does not set its own
 scanners:
   minPrice: 50 # rupees

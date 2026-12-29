@@ -4,6 +4,11 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-29 | Phase 3's market state, stale warning and stopping in the background may start before Phases 1 and 2 are closed | Chosen by the owner. They touch neither the nightly job nor the broker login | Wait |
+| 2026-12-29 | The market is "closing" from 15:15 to 15:40, and a daily bar is final at 15:40 instead of 15:35 | Since 3 Aug 2026 stocks with futures and options get their close from an auction that ends at 15:35. The times come from broker and news pages that agree; the exchange's circular is still to be checked | Keep 15:30 and 15:35 |
+| 2026-12-29 | Silence means stale only from 09:15 to 15:15. A dropped connection means stale at any time while live prices run | In the closing auction a stock may not trade for minutes | One rule all day |
+| 2026-12-29 | A source that is polled is stale after two missed turns, if that is longer than `live.staleSec` | FYERS is asked once a minute, so 30 seconds of silence is normal there | Poll FYERS more often |
+| 2026-12-29 | Live prices stop when the app is not visible, and connect anew on return | Saves battery and data. The first price brings the whole day's open, high, low and volume, so nothing is missed | Keep the connection for a while |
 | 2026-12-29 | The exact split adjustment is worked out in a module of its own (`src/domain/adjust.ts`) that nothing uses yet. Connecting it waits for Phase 1 | Chosen by the owner. The nightly job stays as it is while it is being checked | Wait for Phase 1 |
 | 2026-12-29 | A factor is a fraction from the event's own terms (a 2:1 bonus is 1/3). Without listed terms it comes from the previous close | The previous close is rounded, so its ratio is slightly off | Always the previous close |
 | 2026-12-29 | When the exchange's list and the previous close disagree, the one nearer to where trading opened is used, and it is reported | Either can be wrong: SBCL's previous close ignored its bonus, and a listed event can be put off. Small bonuses can still be judged wrongly, which is why each is reported | Always trust the list; always trust the previous close |

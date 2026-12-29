@@ -206,6 +206,7 @@ describe('Breeze live ticks', () => {
     expect(stream.latest()).toHaveLength(1)
     expect(stream.latest()[0].ltp).toBe(1300)
 
+    expect(stream.lastAt).toBe(0)
     handlers.connect_error(new Error('forbidden'))
     expect(stream.state).toBe('error')
     expect(stream.message).toContain('forbidden')

@@ -1,15 +1,19 @@
-import { hasRegularHours } from './calendar.js'
+import { hasRegularHours, holidayOn } from './calendar.js'
 
 /** Indian market time. IST is a fixed +05:30 offset with no DST, so plain arithmetic is exact. */
 export const IST_OFFSET_MS = 5.5 * 3600 * 1000
 const MIN = 60_000
 const DAY = 24 * 60 * MIN
 
-/** Regular NSE cash session, in minutes after IST midnight. */
+/**
+ * A regular day on NSE and BSE, in minutes after IST midnight. Since 3 Aug 2026 the stocks that have futures and options stop at
+ * 15:15 and get their close from an auction that ends at 15:35; the others trade until 15:30.
+ */
+const PRE_OPEN_MIN = 9 * 60
 const OPEN_MIN = 9 * 60 + 15
-const CLOSE_MIN = 15 * 60 + 30
-/** Wait this long after the bell before treating the daily bar as final (feed settling). */
-const SETTLE_MIN = 5
+const AUCTION_MIN = 15 * 60 + 15
+/** The auction's end and five minutes for its prices to arrive. From here on the daily bar is final. */
+const FINAL_MIN = 15 * 60 + 40
 
 /** YYYY-MM-DD in Asia/Kolkata. */
 export function istDate(t: number): string {
@@ -30,22 +34,40 @@ function istMoment(date: string, minutes: number): number {
 /** Canonical start-of-bar timestamp for a daily candle: the 09:15 IST open of that date. */
 export const sessionOpen = (date: string) => istMoment(date, OPEN_MIN)
 
-/** True while the regular session is trading. Short special sessions (Muhurat trading) do not count. */
-export function isMarketOpen(now: number): boolean {
+export type Phase = 'pre-open' | 'open' | 'closing' | 'closed' | 'holiday'
+
+/** What the market is doing. A short special session (Muhurat trading) counts as closed, as its hours differ every year. */
+export function marketPhase(now: number): Phase {
+  const date = istDate(now)
+  if (holidayOn(date)) return 'holiday'
   const min = istMinutes(now)
-  return hasRegularHours(istDate(now)) && min >= OPEN_MIN && min < CLOSE_MIN
+  if (!hasRegularHours(date) || min < PRE_OPEN_MIN || min >= FINAL_MIN) return 'closed'
+  return min < OPEN_MIN ? 'pre-open' : min < AUCTION_MIN ? 'open' : 'closing'
+}
+
+/** True while prices can still change, the closing auction included. Live prices are only asked for then. */
+export function isMarketOpen(now: number): boolean {
+  const phase = marketPhase(now)
+  return phase === 'open' || phase === 'closing'
+}
+
+/** When the next regular session opens (epoch ms). */
+export function nextOpen(now: number): number {
+  let date = istDate(now)
+  while (!hasRegularHours(date) || sessionOpen(date) <= now) date = istDate(sessionOpen(date) + DAY)
+  return sessionOpen(date)
 }
 
 /** Is the daily bar for `date` final at time `now`? */
 export function isDailyBarClosed(date: string, now: number): boolean {
-  return now >= istMoment(date, CLOSE_MIN + SETTLE_MIN)
+  return now >= istMoment(date, FINAL_MIN)
 }
 
 /** When the most recent regular session became final (epoch ms). */
 export function lastSessionClose(now: number): number {
   let date = istDate(now)
   for (let i = 0; i < 8; i++) {
-    const close = istMoment(date, CLOSE_MIN + SETTLE_MIN)
+    const close = istMoment(date, FINAL_MIN)
     if (hasRegularHours(date) && close <= now) return close
     date = istDate(Date.parse(`${date}T00:00:00Z`) - DAY)
   }

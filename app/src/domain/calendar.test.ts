@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CALENDAR_UNTIL, hasRegularHours, holidayOn, isTradingDay, nextTradingDay, upcomingDays } from './calendar'
-import { isMarketOpen, lastSessionClose, sessionOpen } from './time'
+import { isMarketOpen, lastSessionClose, marketPhase, nextOpen, sessionOpen } from './time'
 import { aggregate } from './timeframes'
 import type { Candle } from './types'
 
@@ -52,13 +52,30 @@ describe('what follows from it', () => {
     expect(isMarketOpen(ist('2026-11-08T11:00'))).toBe(false)
   })
   it('looks past a holiday for the latest finished session', () => {
-    expect(lastSessionClose(ist('2026-12-25T18:00'))).toBe(ist('2026-12-24T15:35'))
-    expect(lastSessionClose(ist('2026-02-01T18:00'))).toBe(ist('2026-02-01T15:35'))
+    expect(lastSessionClose(ist('2026-12-25T18:00'))).toBe(ist('2026-12-24T15:40'))
+    expect(lastSessionClose(ist('2026-02-01T18:00'))).toBe(ist('2026-02-01T15:40'))
   })
   it('ends a week with its last session, whichever day that is', () => {
     const closed = (dates: string[], now: string) => aggregate(dates.map(d => bar(d, 10)), '1W', ist(now)).at(-1)!.closed
     expect(closed(['2026-04-01', '2026-04-02'], '2026-04-02T18:00')).toBe(true) // Good Friday is next
     expect(closed(['2026-12-22', '2026-12-23'], '2026-12-23T18:00')).toBe(false)
     expect(closed(['2026-01-29', '2026-01-30'], '2026-01-30T18:00')).toBe(false) // Budget Sunday still to come
+  })
+})
+
+describe('what the market is doing', () => {
+  it('goes through the phases of a day, the closing auction included', () => {
+    const at = (time: string) => marketPhase(ist(`2026-12-29T${time}`))
+    expect(['08:59', '09:00', '09:14', '09:15', '15:14', '15:15', '15:39', '15:40'].map(at)).toEqual(['closed', 'pre-open', 'pre-open', 'open', 'open', 'closing', 'closing', 'closed'])
+  })
+  it('knows holidays, weekends and short sessions', () => {
+    expect(marketPhase(ist('2026-12-25T11:00'))).toBe('holiday')
+    expect(marketPhase(ist('2026-12-26T11:00'))).toBe('closed')
+    expect(marketPhase(ist('2026-11-08T11:00'))).toBe('closed') // Muhurat day, at the usual hours
+  })
+  it('knows when it opens next', () => {
+    expect(nextOpen(ist('2026-12-29T09:00'))).toBe(ist('2026-12-29T09:15'))
+    expect(nextOpen(ist('2026-12-29T09:15'))).toBe(ist('2026-12-30T09:15'))
+    expect(nextOpen(ist('2026-12-24T16:00'))).toBe(ist('2026-12-28T09:15')) // Christmas, then a weekend
   })
 })

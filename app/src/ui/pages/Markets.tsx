@@ -15,8 +15,8 @@ import { listingFor, useMarket } from '../../stores/market'
 import { go } from '../../stores/nav'
 import { openChart, openIndex, openMarketStock } from '../../stores/stocks'
 import { AreaLine, Change, Disclaimer, Empty, Icon, NoData, Segmented, Skeleton, Sparkline, exchangeOf } from '../components/bits'
-import { dayMonth, pct, price, tone } from '../format'
-import { useGroup, useWatchRows, type WatchRow } from '../hooks'
+import { dayMonth, pct, price, timeOnly, tone } from '../format'
+import { useGroup, useLiveSince, useWatchRows, type WatchRow } from '../hooks'
 
 const change = (l: Pick<IndexLevel, 'ltp' | 'prevClose'>) => (l.prevClose ? (l.ltp / l.prevClose - 1) * 100 : null)
 const openStock = (id: string) => (useLive.getState().sets.has(id) ? openChart(id) : void openMarketStock(id))
@@ -37,9 +37,11 @@ export function MarketsPage() {
   )
 }
 
-/** Yesterday, or live now. Amber when the stocks beside it are from a later session. */
+/** Yesterday, live now, or the time it was last live. Amber when the stocks beside it are from a later session. */
 function IndexDate({ level }: { level: IndexLevel }) {
   const behind = isBehind(level, useMarket(s => s.publishedDate))
+  const since = useLiveSince()
+  if (level.live && !since) return <span className="text-mute">{timeOnly(level.at)}</span>
   return <span className={level.live ? 'text-up' : behind ? 'text-warn' : 'text-mute'} title={behind ? 'Older than the stock prices. The index source has not published the latest close yet.' : undefined}>{level.live ? 'live' : dayMonth(level.at)}</span>
 }
 

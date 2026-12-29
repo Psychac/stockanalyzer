@@ -26,7 +26,7 @@ import { LayoutSheet } from '../components/LayoutSheet'
 import { LazyPanel } from '../components/LazyPanel'
 import { TF_NAME, TimeframeBar, useTimeframeData } from '../components/timeframe'
 import { dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
-import { judge, useWide, type Judged } from '../hooks'
+import { judge, useLiveSince, useWide, type Judged } from '../hooks'
 
 const PriceChart = lazy(() => import('../components/PriceChart'))
 
@@ -139,6 +139,7 @@ function Chart({ set, plan }: { set: CandleSet; plan: Judged | null }) {
 function StockView({ set }: { set: CandleSet }) {
   const settings = useSettings()
   const feed = useLive(s => s.feed)
+  const since = useLiveSince()
   const id = set.instrument.id
   const watched = useWatchlist(s => s.shortlist.some(x => x.instrumentId === id))
   const plans = useMemo(() => judge(set, [settings.rr1, settings.rr2]), [set, settings.rr1, settings.rr2])
@@ -152,8 +153,8 @@ function StockView({ set }: { set: CandleSet }) {
   const c = set.candles
   const last = c[c.length - 1]
   const demo = isSynthetic(set.source)
-  const live = feed.mode === 'live' && !!feed.updatedAt && !last.closed && set.source !== 'market'
-  const when = live ? <><span className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-up" />Live, {timeOnly(feed.updatedAt!)}</> : `${last.closed ? 'Close' : 'Last price'} of ${dayLong(last.t)}${demo ? ', demo price' : ''}`
+  const today = !last.closed && set.source !== 'market'
+  const when = today && since ? <><span className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-up" />Live, {timeOnly(since)}</> : today && feed.mode === 'stale' && feed.updatedAt ? <span className="text-warn">Stale, last price at {timeOnly(feed.updatedAt)}</span> : `${last.closed ? 'Close' : 'Last price'} of ${dayLong(last.t)}${demo ? ', demo price' : ''}`
   const words = planWords(plan, sizing, settings.riskPct, last.c, now)
   const hasLevels = plan.state !== 'data_insufficient' && plan.riskPerShare > 0
 
@@ -288,6 +289,7 @@ function Notes({ id }: { id: string }) {
 /** An index cannot be bought, so there is no plan: the picture, the levels, and how it has been trending. */
 function IndexView({ set }: { set: CandleSet }) {
   const level = useLive(s => s.indexLevels.find(l => l.id === set.instrument.id))
+  const since = useLiveSince()
   const stats = useMemo(() => indexStats(set.candles), [set])
   const last = set.candles[set.candles.length - 1]
   const change = level?.prevClose ? (level.ltp / level.prevClose - 1) * 100 : stats?.changePct ?? null
@@ -295,7 +297,7 @@ function IndexView({ set }: { set: CandleSet }) {
   return (
     <>
       <Bar id={set.instrument.id} star={false} />
-      <Head name={set.instrument.symbol} value={price(level?.ltp ?? last.c)} change={change} when={level?.live ? `Live, ${timeOnly(level.at)}` : `Close of ${dayLong(last.t)}`} />
+      <Head name={set.instrument.symbol} value={price(level?.ltp ?? last.c)} change={change} when={level?.live ? `${since ? 'Live' : 'Last level'}, ${timeOnly(level.at)}` : `Close of ${dayLong(last.t)}`} />
       <Chart set={set} plan={null} />
       {stats && (
         <div className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-3">
