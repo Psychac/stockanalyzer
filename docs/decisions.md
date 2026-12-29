@@ -4,6 +4,11 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-29 | SMA and EMA are one chart study each, with a period, and can be on the chart several times. The old switches (SMA 20, 50, 200, EMA 20) are carried over once from each device | The add menu and form can then be built from what an indicator declares | A switch for every period |
+| 2026-12-29 | The chips under the chart show the values, and follow the bar being pointed at | One place for the name, colour and value of an indicator, off the candles | A legend drawn over the chart |
+| 2026-12-29 | An indicator that cannot be drawn on a chart stays in the list as "not shown", with the reason when tapped | It comes back by itself on another stock or timeframe, and an empty pane says nothing | Draw an empty pane; remove it |
+| 2026-12-29 | MACD's three numbers can be changed in scanners too. The usual 12, 26, 9 are left out of a rule's name | The chart and scanners share the same fields | Changeable on the chart only |
+| 2026-12-29 | Supertrend uses the app's Wilder ATR and starts on the upper side | The usual rule, so it matches other charts after the first bars | A separate ATR for it |
 | 2026-12-29 | Phase 2's indicators and chart layouts may start before Phase 1 is closed, on a branch of their own. Split adjustment and the long history wait until it is | Chosen by the owner. Phase 1 still needs 10 trading days of nightly runs, and these two parts do not touch the nightly job. The other two do, and would disturb what is being checked | Wait for all of Phase 1; start all of Phase 2 |
 | 2026-12-29 | Run now for chosen dates takes a first day only and always goes on to the latest | Days have to be applied in order: each one's previous close is what adjusts the days before it. Prices adjusted for a split may come out one paisa different | A first and a last day |
 | 2026-12-29 | When fetching days again fails, it is dropped and nothing changes, while a full rebuild waits and goes on later | The published data is usable as it is, and waiting for one exchange would keep new days from the app | Wait, like a rebuild |

@@ -32,13 +32,13 @@ Evaluation is on the **latest bar**. Crossing compares the previous bar too. If 
 | Group | Fields (parameters) |
 |---|---|
 | Price and volume | close, open, high, low, volume, traded value, avg traded value (period 20; sessions without a trade count as zero), delivery % and its average (20) for NSE stocks, % change over N bars (1), gap % vs prior close, relative volume (20) |
-| Trend | SMA (50), EMA (20), VWAP (session; intraday only) |
-| Momentum | RSI (14), MACD line, MACD signal, MACD histogram |
-| Volatility | ATR (14), ATR % of close (14) |
+| Trend | SMA (50), EMA (20), VWAP (session; intraday only), Supertrend (10, 3) |
+| Momentum | RSI (14), MACD line, MACD signal, MACD histogram (12, 26, 9) |
+| Volatility | ATR (14), ATR % of close (14), Bollinger upper and lower band (20, 2 deviations) |
 | Lookback | highest high of prior N bars (20), lowest low of prior N bars (20), prior close |
 | Relative | return vs benchmark in percentage points (63) |
 
-Series are memoised per field and parameters within one evaluation. Indicators: SMA, EMA, RSI, MACD (12, 26, 9), ATR, VWAP, relative volume, prior-window highest and lowest, percent return.
+Series are memoised per field and parameters within one evaluation. Indicators: SMA, EMA, RSI, MACD (12, 26, 9), ATR, VWAP, Bollinger bands, Supertrend (10, 3), relative volume, prior-window highest and lowest, percent return.
 
 ## 4.4 Built-in presets (all `1D`, version 1)
 

@@ -7,9 +7,10 @@ import type { CandleSet, Series } from '../../domain/types'
 import { istDate } from '../../domain/time'
 import { IST_SHIFT_S, isIntraday } from '../../domain/timeframes'
 import { useTheme } from '../../stores/theme'
-import { studiesFor, type ChartOptions } from './chartOptions'
-import type { Plot, PlotColor } from '../../domain/indicator'
-import { makeContext, series } from '../../domain/scanner'
+import { itemLabel, plotSeries, studyOf, type ChartItem } from '../../domain/chartItems'
+import type { Plot } from '../../domain/indicator'
+import { makeContext } from '../../domain/scanner'
+import { PLOT_COLOR } from './plotColors'
 import type { TradePlan } from '../../domain/trade'
 
 /** The page's own colours. The chart draws on a canvas, which cannot read them from CSS, so they are looked up when it is built. */
@@ -22,13 +23,9 @@ function palette() {
   return { ...c, plot: PLOT_COLOR[dark ? 'dark' : 'light'] }
 }
 type Palette = ReturnType<typeof palette>
-const PLOT_COLOR: Record<'light' | 'dark', Record<PlotColor, string>> = {
-  light: { amber: '#a86a00', sky: '#1f6fc4', violet: '#7a4bd0', orange: '#c2551b' },
-  dark: { amber: '#e9c46a', sky: '#6cb8ff', violet: '#b69bff', orange: '#ff9f6b' },
-}
 const faded = (rgb: string, alpha: number) => rgb.replace(/^rgba?\(([^,]+),([^,]+),([^,)]+).*$/, `rgba($1,$2,$3, ${alpha})`)
 
-interface Drawn { api: ISeriesApi<'Line'> | ISeriesApi<'Histogram'>; plot: Plot }
+interface Drawn { api: ISeriesApi<'Line'> | ISeriesApi<'Histogram'>; plot: Plot; item: ChartItem }
 interface Built {
   chart: IChartApi
   id: string
@@ -48,8 +45,8 @@ const candle = (set: CandleSet, i: number) => { const c = set.candles[i]; return
 function point(set: CandleSet, plot: Plot, values: Series, i: number, C: Palette) {
   const value = values[i]
   if (value === null || value === undefined) return null
-  if (plot.type === 'line') return { time: time(set, i), value }
   const c = set.candles[i]
+  if (plot.type === 'line') return { time: time(set, i), value, ...(plot.colorBy ? { color: c.c >= value ? C.up : C.down } : {}) }
   const color = plot.colorBy === 'candle'
     ? faded(c.c >= c.o ? C.up : C.down, 0.35)
     : faded(value >= 0 ? C.up : C.down, 0.7)
@@ -58,18 +55,20 @@ function point(set: CandleSet, plot: Plot, values: Series, i: number, C: Palette
 function fill(b: Built, set: CandleSet) {
   const ctx = makeContext(set, null)
   b.candles.setData(set.candles.map((_, i) => candle(set, i)))
-  for (const { api, plot } of b.plots) {
-    const values = series(ctx, plot.field, plot.params)
+  for (const { api, plot, item } of b.plots) {
+    const values = plotSeries(ctx, item, plot)
     api.setData(set.candles.flatMap((_, i) => point(set, plot, values, i, b.colors) ?? []))
   }
 }
 
 /** Chart is built once per stock/option change. Live prices then touch only the latest bar, so it never flickers or loses zoom. */
-export default function PriceChart({ set, options, plan, height }: { set: CandleSet; options: ChartOptions; plan: TradePlan | null; height: number }) {
+export default function PriceChart({ set, items, plan, height, onPoint }: { set: CandleSet; /** Only those that can be drawn on these candles. */ items: ChartItem[]; plan: TradePlan | null; height: number; /** The bar being pointed at, by position. */ onPoint?: (at: number | null) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const built = useRef<Built | null>(null)
   const latest = useRef(set)
   latest.current = set
+  const pointed = useRef(onPoint)
+  pointed.current = onPoint
   const dark = useTheme(s => s.dark)
 
   useEffect(() => {
@@ -90,15 +89,15 @@ export default function PriceChart({ set, options, plan, height }: { set: Candle
     const b: Built = { chart, id: keyOf(data), count: data.candles.length, candles, plots: [], colors: C }
 
     let panes = 0
-    for (const study of studiesFor(data.instrument.kind === 'index')) {
-      if (!options[study.id]) continue
+    for (const item of items) {
+      const study = studyOf(item)
       const own = study.pane === 'own'
       const pane = own ? ++panes : 0
       const apis = study.plots.map(plot => {
         const api = plot.type === 'line'
-          ? chart.addSeries(LineSeries, { color: C.plot[plot.color], lineWidth: plot.width ?? 2, priceLineVisible: false, lastValueVisible: !!plot.valueLabel, crosshairMarkerVisible: own, title: plot.title ?? '' }, pane)
-          : chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false, title: plot.title ?? '', ...(study.pane === 'volume' ? { priceFormat: { type: 'volume' as const }, priceScaleId: 'vol' } : {}) }, pane)
-        b.plots.push({ api, plot })
+          ? chart.addSeries(LineSeries, { color: C.plot[plot.color ?? item.color], lineWidth: plot.width ?? 2, priceLineVisible: false, lastValueVisible: !!plot.valueLabel, crosshairMarkerVisible: own, title: plot.valueLabel ? itemLabel(item) : '' }, pane)
+          : chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false, ...(study.pane === 'volume' ? { priceFormat: { type: 'volume' as const }, priceScaleId: 'vol' } : {}) }, pane)
+        b.plots.push({ api, plot, item })
         return api
       })
       if (study.pane === 'volume') apis[0].priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } })
@@ -114,9 +113,10 @@ export default function PriceChart({ set, options, plan, height }: { set: Candle
 
     const n = data.candles.length
     chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 130), to: n + 6 })
+    chart.subscribeCrosshairMove(e => pointed.current?.(e.time !== undefined && e.logical !== undefined && e.logical < latest.current.candles.length ? e.logical : null))
     built.current = b
-    return () => { built.current = null; chart.remove() }
-  }, [set.instrument.id, set.timeframe, options, dark])
+    return () => { built.current = null; chart.remove(); pointed.current?.(null) }
+  }, [set.instrument.id, set.timeframe, items, dark])
 
   // Live data: update only the latest bar (and a new bar when the day rolls over).
   useEffect(() => {
@@ -131,8 +131,8 @@ export default function PriceChart({ set, options, plan, height }: { set: Candle
     }
     const ctx = makeContext(set, null)
     b.candles.update(candle(set, n - 1))
-    for (const { api, plot } of b.plots) {
-      const p = point(set, plot, series(ctx, plot.field, plot.params), n - 1, b.colors)
+    for (const { api, plot, item } of b.plots) {
+      const p = point(set, plot, plotSeries(ctx, item, plot), n - 1, b.colors)
       if (p) api.update(p)
     }
     b.count = n
@@ -161,7 +161,7 @@ export default function PriceChart({ set, options, plan, height }: { set: Candle
       for (const l of lines) { try { b.candles.removePriceLine(l) } catch { /* removed meanwhile */ } }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planKey, set.instrument.id, set.timeframe, options, dark])
+  }, [planKey, set.instrument.id, set.timeframe, items, dark])
 
   return <div ref={ref} style={{ height }} className="w-full" />
 }

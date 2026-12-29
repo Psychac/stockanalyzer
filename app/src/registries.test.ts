@@ -19,7 +19,7 @@ vi.mock('./domain/indicators/index', async original => {
   const dummy: Indicator = {
     id: 'dummy-indicator', order: 999,
     fields: [{ id: 'midpoint', label: 'Bar midpoint', group: 'Trend', unit: 'price', params: [], compute: c => c.candles.map(x => (x.h + x.l) / 2) }],
-    studies: [{ id: 'midpoint', label: 'Midpoint', on: true, pane: 'price', plots: [{ type: 'line', field: 'midpoint', color: 'sky' }] }],
+    studies: [{ id: 'midpoint', label: 'Midpoint', about: 'The middle of each bar.', warmup: () => 0, on: [{}], pane: 'price', plots: [{ type: 'line', field: 'midpoint' }] }],
   }
   return { default: [...(await original<{ default: Indicator[] }>()).default, dummy] }
 })
@@ -41,6 +41,7 @@ vi.mock('./db/db', () => {
   return { cacheFor: () => ({ get: nothing, put: nothing }), marketCache: { get: nothing, put: nothing }, DEFAULT_SETTINGS: {}, saveDataSource: nothing, db: {} }
 })
 
+import { defaultItems, itemLabel } from './domain/chartItems'
 import { FIELDS, INDICATORS, STUDIES } from './domain/fields'
 import { FIELD_GROUPS } from './domain/indicator'
 import { PRESETS, duplicateScanner } from './domain/presets'
@@ -94,11 +95,11 @@ describe('what is registered', () => {
     expect(PROVIDERS.list.map(p => p.id)).toEqual(['fyers', 'breeze', 'demo', 'dummy'])
     expect(SOURCES.list.map(s => s.id)).toEqual(['nse', 'bse', 'upstox-indices', 'companies'])
     expect(PRESETS.map(p => p.id.slice(7))).toEqual(['breakout', 'pullback', 'momentum', 'reversal', 'positional', 'vwap', 'quality'])
-    expect(STUDIES.list.map(s => s.id)).toEqual(['sma20', 'sma50', 'sma200', 'ema20', 'volume', 'rsi', 'macd', 'midpoint'])
+    expect(STUDIES.list.map(s => s.id)).toEqual(['sma', 'ema', 'vwap', 'bollinger', 'supertrend', 'volume', 'delivery', 'rsi', 'macd', 'atr', 'midpoint'])
   })
   // Saved scanners and chart choices refer to these ids, so losing one breaks what is on people's devices.
   it('still has every field saved scanners can refer to', () => {
-    const ids = ['close', 'open', 'high', 'low', 'volume', 'tradedValue', 'avgTradedValue', 'pctChange', 'gap', 'relVolume', 'delivery', 'avgDelivery', 'sma', 'ema', 'vwap', 'rsi', 'macd', 'macdSignal', 'macdHist', 'atr', 'atrPct', 'highest', 'lowest', 'prevClose', 'relStrength', 'midpoint']
+    const ids = ['close', 'open', 'high', 'low', 'volume', 'tradedValue', 'avgTradedValue', 'pctChange', 'gap', 'relVolume', 'delivery', 'avgDelivery', 'sma', 'ema', 'vwap', 'rsi', 'macd', 'macdSignal', 'macdHist', 'atr', 'atrPct', 'highest', 'lowest', 'prevClose', 'relStrength', 'bollUpper', 'bollLower', 'supertrend', 'midpoint']
     expect(FIELDS.list.map(x => x.id).sort()).toEqual(ids.sort())
   })
   it('has no preset or study that uses a missing field', () => {
@@ -114,7 +115,8 @@ describe('adding one module', () => {
   it('a dummy indicator can be scanned on, and drawn', () => {
     expect(INDICATORS.get('dummy-indicator')).toBeDefined()
     expect(FIELD_GROUPS).toContain(FIELDS.get('midpoint')!.group)
-    expect(STUDIES.get('midpoint')).toMatchObject({ label: 'Midpoint', on: true })
+    expect(STUDIES.get('midpoint')).toMatchObject({ label: 'Midpoint' })
+    expect(defaultItems().map(itemLabel)).toEqual(['SMA 50', 'SMA 200', 'Volume', 'Midpoint'])
     const rule = newRule({ left: f('close'), op: 'above', right: f('midpoint') })
     expect(validateRule(rule, '1D')).toBeNull()
     const candles: Candle[] = [{ t: NOW, o: 5, h: 10, l: 2, c: 7, v: 1, closed: true }]

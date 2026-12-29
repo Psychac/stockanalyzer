@@ -21,10 +21,10 @@ export function sma(values: Series, period: number): Series {
 const indicator: Indicator = {
   id: 'sma', order: 20,
   fields: [{ id: 'sma', label: 'SMA', group: 'Trend', unit: 'price', params: [period(50)], compute: (c, p) => sma(c.closes, p.period) }],
-  studies: [
-    { id: 'sma20', label: 'SMA 20', pane: 'price', plots: [{ type: 'line', field: 'sma', params: { period: 20 }, color: 'amber', title: 'SMA20' }] },
-    { id: 'sma50', label: 'SMA 50', on: true, pane: 'price', plots: [{ type: 'line', field: 'sma', params: { period: 50 }, color: 'sky', title: 'SMA50' }] },
-    { id: 'sma200', label: 'SMA 200', on: true, pane: 'price', plots: [{ type: 'line', field: 'sma', params: { period: 200 }, color: 'violet', title: 'SMA200' }] },
-  ],
+  studies: [{
+    id: 'sma', label: 'SMA', about: 'Simple moving average: the average close of the last bars, each counted the same.', pane: 'price',
+    params: [period(20)], warmup: p => p.period - 1, plots: [{ type: 'line', field: 'sma' }],
+    on: [{ params: { period: 50 }, color: 'sky' }, { params: { period: 200 }, color: 'violet' }],
+  }],
 }
 export default indicator

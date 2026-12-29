@@ -32,6 +32,9 @@ const indicator: Indicator = {
     { id: 'avgTradedValue', label: 'Avg traded value (₹)', group: 'Price & volume', unit: 'money', params: [period(20)], compute: (c, p) => avgTradedValue(c.candles, p.period) },
     { id: 'relVolume', label: 'Relative volume', group: 'Price & volume', unit: 'ratio', params: [period(20)], compute: (c, p) => relVolume(c.candles, p.period) },
   ],
-  studies: [{ id: 'volume', label: 'Volume', on: true, pane: 'volume', plots: [{ type: 'histogram', field: 'volume', colorBy: 'candle' }] }],
+  studies: [{
+    id: 'volume', label: 'Volume', about: 'Shares traded in each bar. Green when the bar closed above its open.', pane: 'volume',
+    warmup: () => 0, unavailable: s => (s.instrument.kind === 'index' ? 'An index has no volume.' : null), plots: [{ type: 'histogram', field: 'volume', colorBy: 'candle' }], on: [{}],
+  }],
 }
 export default indicator

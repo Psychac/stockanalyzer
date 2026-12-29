@@ -1,9 +1,10 @@
-import type { Candle, Series, Timeframe } from './types'
+import type { Candle, CandleSet, Series, Timeframe } from './types'
 
 /** Only fields with the same unit can be compared in a rule. */
 export type Unit = 'price' | 'volume' | 'percent' | 'oscillator' | 'ratio' | 'money' | 'macd'
 
-export interface ParamDef { name: string; label: string; default: number; min: number; max: number }
+/** A whole number, unless `step` says otherwise. */
+export interface ParamDef { name: string; label: string; default: number; min: number; max: number; step?: number }
 export const period = (def: number, min = 2, max = 400): ParamDef => ({ name: 'period', label: 'Period', default: def, min, max })
 
 /** How the scanner builder groups fields, in this order. */
@@ -31,19 +32,33 @@ export interface FieldDef {
 }
 
 /** Named rather than hex, so the look stays the chart's business. */
-export type PlotColor = 'amber' | 'sky' | 'violet' | 'orange'
+export const PLOT_COLORS = ['amber', 'sky', 'violet', 'orange', 'pink'] as const
+export type PlotColor = (typeof PLOT_COLORS)[number]
 
-export type Plot = { field: string; params?: Record<string, number>; title?: string } & (
-  | { type: 'line'; color: PlotColor; width?: 1 | 2; /** Show the latest value on the price axis. */ valueLabel?: boolean }
+/** One series drawn by a study. Its field gets the study's parameters by name; `params` sets any that differ. */
+export type Plot = { field: string; params?: Record<string, number> } & (
+  | { type: 'line'; /** Left out: the colour the user's own copy of the study was given, so two averages can be told apart. */ color?: PlotColor; /** Green while the close is above the line, red while below. */ colorBy?: 'close'; width?: 1 | 2; /** Show the latest value on the price axis. */ valueLabel?: boolean }
   | { type: 'histogram'; /** Green or red by the value's own sign, or by whether the candle rose. */ colorBy: 'sign' | 'candle' }
 )
 
-/** Something the chart can switch on. The choice is saved on the device by id, so never rename one. */
+/**
+ * Something the chart can draw. The add menu and the form for its parameters are built from this. Which ones are on is saved by
+ * id and parameter name, so never rename either.
+ */
 export interface Study {
   id: string
   label: string
-  /** Shown until the user chooses otherwise. */
-  on?: boolean
+  /** What it shows, in one plain sentence. */
+  about: string
+  params?: ParamDef[]
+  /** What is wrong with parameters that are each within their limits. */
+  check?: (p: Record<string, number>) => string | null
+  /** How many bars pass before every plot has a value. */
+  warmup: (p: Record<string, number>) => number
+  /** Why it cannot be drawn on these candles, or null. */
+  unavailable?: (set: CandleSet) => string | null
+  /** The copies shown until the user chooses otherwise. */
+  on?: { params?: Record<string, number>; color?: PlotColor }[]
   /** Over the candles, in the volume strip below them (hidden for indices, which have no volume), or in a pane of its own. */
   pane: 'price' | 'volume' | 'own'
   /** Dotted guide lines, e.g. RSI 30 and 70. */

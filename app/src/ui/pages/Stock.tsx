@@ -2,7 +2,7 @@ import { lazy, useEffect, useId, useMemo, useRef, useState, type ReactNode } fro
 import { STATUSES, type ShortlistStatus } from '../../db/db'
 import { boardWords, isSme } from '../../domain/board'
 import { circuitLock, lockWords } from '../../domain/circuit'
-import { STUDIES } from '../../domain/fields'
+import { itemKey, studyOf, whyNot, type ChartItem } from '../../domain/chartItems'
 import { isIntraday } from '../../domain/timeframes'
 import { sizePosition } from '../../domain/trade'
 import type { CandleSet } from '../../domain/types'
@@ -17,8 +17,8 @@ import { setFor, useStocks } from '../../stores/stocks'
 import { updateItem, useWatchlist } from '../../stores/watchlist'
 import { isSynthetic } from '../../providers/registry'
 import { Disclaimer, Facts, Icon, NoData, Pass, Segmented, Skeleton, StarButton, exchangeOf } from '../components/bits'
-import { chartHeight, studiesFor, type ChartOptions } from '../components/chartOptions'
 import { SaveBar } from '../components/form'
+import { IndicatorChips, IndicatorSheet, useChartItems } from '../components/Indicators'
 import { LazyPanel } from '../components/LazyPanel'
 import { TF_NAME, TimeframeBar, useChartTimeframe, useTimeframeData } from '../components/timeframe'
 import { dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
@@ -27,6 +27,7 @@ import { judge, useWide, type Judged } from '../hooks'
 const PriceChart = lazy(() => import('../components/PriceChart'))
 
 const USUAL_DAYS = 20
+const PANE_HEIGHT = 130
 
 /** One page for any stock or index, wherever it was opened from. */
 export function StockPage({ id }: { id: string }) {
@@ -78,22 +79,21 @@ function Head({ name, value, change, when, children }: { name: string; value: st
   )
 }
 
-function useChartOptions() {
-  const [opts, setOpts] = useState<ChartOptions>(() => {
-    const defaults: ChartOptions = Object.fromEntries(STUDIES.list.map(t => [t.id, !!t.on]))
-    try { return { ...defaults, ...JSON.parse(localStorage.getItem('chartOpts') ?? '{}') } } catch { return defaults }
-  })
-  useEffect(() => { try { localStorage.setItem('chartOpts', JSON.stringify(opts)) } catch { /* storage may be unavailable */ } }, [opts])
-  return [opts, setOpts] as const
-}
-
 function Chart({ set, plan }: { set: CandleSet; plan: Judged | null }) {
-  const [opts, setOpts] = useChartOptions()
+  const [items, setItems] = useChartItems()
+  const [open, setOpen] = useState<ChartItem | 'add' | null>(null)
+  const [at, setAt] = useState<number | null>(null)
   const [tf, setTf] = useChartTimeframe()
   const [showPlan, setShowPlan] = useState(true)
   const td = useTimeframeData(set, tf)
   const wide = useWide()
-  const height = chartHeight(opts, wide ? 420 : 340)
+  // The chart is built again when this list changes, so it must stay the same one while prices tick.
+  const view = td.view
+  const fits = view ? items.filter(i => !whyNot(i, view)) : items
+  const key = fits.map(i => `${itemKey(i)}|${i.color}`).join(';')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const drawn = useMemo(() => fits, [key])
+  const height = (wide ? 420 : 340) + PANE_HEIGHT * drawn.filter(i => studyOf(i).pane === 'own').length
   return (
     <section aria-label="Chart" className="mt-3">
       <div className="-mx-4 wide:mx-0">
@@ -104,21 +104,21 @@ function Chart({ set, plan }: { set: CandleSet; plan: Judged | null }) {
         ) : !td.view ? (
           <div className="px-4 wide:px-0" style={{ height }}><Skeleton className="h-full" /></div>
         ) : (
-          <LazyPanel loading={<div style={{ height }} />}><PriceChart set={td.view} options={opts} plan={showPlan && tf === '1D' ? plan : null} height={height} /></LazyPanel>
+          <LazyPanel loading={<div style={{ height }} />}><PriceChart set={td.view} items={drawn} plan={showPlan && tf === '1D' ? plan : null} height={height} onPoint={setAt} /></LazyPanel>
         )}
       </div>
       <div className="mt-2.5"><TimeframeBar tf={tf} onChange={setTf} /></div>
-      <details className="mt-1">
-        <summary className="btn-text list-none px-1">Indicators</summary>
-        <div className="flex flex-wrap gap-x-1.5">
-          {studiesFor(set.instrument.kind === 'index').map(t => <button key={t.id} className="pill" aria-pressed={!!opts[t.id]} onClick={() => setOpts({ ...opts, [t.id]: !opts[t.id] })}><span>{t.label}</span></button>)}
+      <div className="mt-1">
+        <div className="flex flex-wrap gap-x-1.5" role="group" aria-label="On the chart">
+          <IndicatorChips items={items} set={view} at={at} onOpen={setOpen} />
           {plan && <button className="pill" aria-pressed={showPlan} onClick={() => setShowPlan(!showPlan)}><span>Trade plan lines</span></button>}
         </div>
         <p className="note px-1">
           {td.view ? `${TF_NAME[tf]} candles, ${td.view.candles.length} bars` : TF_NAME[tf]}{isIntraday(tf) ? '. Upstox public data, which may be delayed; refreshes every 45 seconds while the market is open' : tf === '1D' ? '' : ', built from daily candles'}.
           {plan && tf !== '1D' && ' The plan comes from daily candles, so its lines show on 1D only.'}
         </p>
-      </details>
+      </div>
+      {open && <IndicatorSheet open={open} items={items} set={view} onChange={setItems} onClose={() => setOpen(null)} />}
     </section>
   )
 }

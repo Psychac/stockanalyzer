@@ -29,6 +29,9 @@ export function rsi(closes: number[], period = 14): Series {
 const indicator: Indicator = {
   id: 'rsi', order: 60,
   fields: [{ id: 'rsi', label: 'RSI', group: 'Momentum', unit: 'oscillator', params: [period(14)], compute: (c, p) => rsi(c.closes, p.period) }],
-  studies: [{ id: 'rsi', label: 'RSI', pane: 'own', levels: [30, 70], plots: [{ type: 'line', field: 'rsi', params: { period: 14 }, color: 'sky', title: 'RSI14', valueLabel: true }] }],
+  studies: [{
+    id: 'rsi', label: 'RSI', about: 'How strong the rises were against the falls, from 0 to 100. Above 70 is often called overbought, below 30 oversold.', pane: 'own',
+    params: [period(14)], warmup: p => p.period, levels: [30, 70], plots: [{ type: 'line', field: 'rsi', color: 'sky', valueLabel: true }],
+  }],
 }
 export default indicator

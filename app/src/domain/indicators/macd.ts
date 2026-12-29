@@ -1,4 +1,4 @@
-import type { Indicator } from '../indicator'
+import type { Indicator, ParamDef } from '../indicator'
 import type { Series } from '../types'
 import { ema } from './ema'
 
@@ -13,17 +13,25 @@ export function macd(closes: number[], fast = 12, slow = 26, signalP = 9): MacdR
   return { macd: line, signal, hist }
 }
 
+const params: ParamDef[] = [
+  { name: 'fast', label: 'Fast', default: 12, min: 2, max: 100 },
+  { name: 'slow', label: 'Slow', default: 26, min: 3, max: 200 },
+  { name: 'signal', label: 'Signal', default: 9, min: 2, max: 100 },
+]
+const of = (closes: number[], p: Record<string, number>) => macd(closes, p.fast, p.slow, p.signal)
+
 const indicator: Indicator = {
   id: 'macd', order: 70,
   fields: [
-    { id: 'macd', label: 'MACD line', group: 'Momentum', unit: 'macd', params: [], compute: c => macd(c.closes).macd },
-    { id: 'macdSignal', label: 'MACD signal', group: 'Momentum', unit: 'macd', params: [], compute: c => macd(c.closes).signal },
-    { id: 'macdHist', label: 'MACD histogram', group: 'Momentum', unit: 'macd', params: [], compute: c => macd(c.closes).hist },
+    { id: 'macd', label: 'MACD line', group: 'Momentum', unit: 'macd', params, compute: (c, p) => of(c.closes, p).macd },
+    { id: 'macdSignal', label: 'MACD signal', group: 'Momentum', unit: 'macd', params, compute: (c, p) => of(c.closes, p).signal },
+    { id: 'macdHist', label: 'MACD histogram', group: 'Momentum', unit: 'macd', params, compute: (c, p) => of(c.closes, p).hist },
   ],
   studies: [{
-    id: 'macd', label: 'MACD', pane: 'own',
+    id: 'macd', label: 'MACD', about: 'The gap between a fast and a slow average, a signal line that follows it, and bars for the difference between the two.', pane: 'own',
+    params, check: p => (p.fast < p.slow ? null : 'Fast must be smaller than Slow.'), warmup: p => p.slow + p.signal - 2,
     plots: [
-      { type: 'histogram', field: 'macdHist', colorBy: 'sign', title: 'MACD' },
+      { type: 'histogram', field: 'macdHist', colorBy: 'sign' },
       { type: 'line', field: 'macd', color: 'sky', width: 1 },
       { type: 'line', field: 'macdSignal', color: 'amber', width: 1 },
     ],

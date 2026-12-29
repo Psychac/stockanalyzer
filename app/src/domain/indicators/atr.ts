@@ -29,5 +29,9 @@ const indicator: Indicator = {
     { id: 'atr', label: 'ATR', group: 'Volatility', unit: 'price', params: [period(14)], compute: (c, p) => atr(c.candles, p.period) },
     { id: 'atrPct', label: 'ATR % of close', group: 'Volatility', unit: 'percent', params: [period(14)], compute: (c, p) => atr(c.candles, p.period).map((a, i) => (a !== null ? (a / c.closes[i]) * 100 : null)) },
   ],
+  studies: [{
+    id: 'atr', label: 'ATR', about: 'Average true range: how far the price usually moves in one bar, in rupees.', pane: 'own',
+    params: [period(14)], warmup: p => p.period, plots: [{ type: 'line', field: 'atr', color: 'amber', valueLabel: true }],
+  }],
 }
 export default indicator

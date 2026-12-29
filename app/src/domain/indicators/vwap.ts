@@ -1,5 +1,6 @@
 import type { Indicator } from '../indicator'
 import { istDate } from '../time'
+import { isIntraday } from '../timeframes'
 import type { Candle, Series } from '../types'
 
 const nulls = (n: number): Series => new Array(n).fill(null)
@@ -24,5 +25,10 @@ export function vwap(candles: Candle[]): Series {
 const indicator: Indicator = {
   id: 'vwap', order: 40,
   fields: [{ id: 'vwap', label: 'VWAP (session)', group: 'Trend', unit: 'price', params: [], intradayOnly: true, compute: c => vwap(c.candles) }],
+  studies: [{
+    id: 'vwap', label: 'VWAP', about: 'The average price paid so far that day, weighted by volume. It starts again every morning.', pane: 'price',
+    warmup: () => 0, unavailable: s => (s.instrument.kind === 'index' ? 'An index has no volume.' : isIntraday(s.timeframe) ? null : 'Only on intraday charts, 1m to 1h.'),
+    plots: [{ type: 'line', field: 'vwap' }],
+  }],
 }
 export default indicator

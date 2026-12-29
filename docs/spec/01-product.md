@@ -29,7 +29,7 @@ Three destinations: a bar at the bottom on a phone, at the top on a wide screen 
 ## 1.3 Stock page
 
 - Name, price, change and the time of the price; then what the strategy sees, in one sentence.
-- **Chart**: candlesticks with optional moving averages, volume, RSI and MACD (TradingView Lightweight Charts), 1m to 1M, times in IST. A live price changes only the latest candle, so zoom is kept. Entry, stop and targets are drawn on 1D, and only when there is a plan.
+- **Chart**: candlesticks (TradingView Lightweight Charts), 1m to 1M, times in IST. **+ Indicator** adds SMA, EMA, VWAP, Bollinger, Supertrend, volume, delivery %, RSI, MACD or ATR, each with its own settings, as often as wanted. Each is a chip under the chart with its value at the last bar, or at the bar being pointed at; tap it to change or remove it. One that cannot be drawn says why. The choice is kept per device. A live price changes only the latest candle, so zoom is kept. Entry, stop and targets are drawn on 1D, and only when there is a plan.
 - **Breakout or Pullback**: one plan each. The better one opens first.
 - **Plan**: the trade as a sentence (how many shares, near what price, where to get out, what to aim for), its cost and the loss if stopped. "All the numbers" has the rest. With no setup it says so; the trigger is there for reference. A signal past its last valid day is called expired, never open.
 - **Your notes**: group and note, for stocks you follow. Saved with a button, and also when you leave the page or the app.

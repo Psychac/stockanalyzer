@@ -161,7 +161,9 @@ export function operandLabel(o: Operand): string {
   const def = FIELDS.get(o.field)
   if (!def) return o.field
   const ps = def.params.map(p => o.params[p.name] ?? p.default)
-  return ps.length ? `${def.label.replace(/ \(.*\)| over N bars/, '')}(${ps.join(',')})` : def.label
+  // One number says which average it is. A list of the usual ones, as for MACD, only makes the rule longer.
+  const usual = ps.length > 1 && def.params.every((p, i) => ps[i] === p.default)
+  return ps.length && !usual ? `${def.label.replace(/ \(.*\)| over N bars/, '')}(${ps.join(',')})` : def.label
 }
 
 export function ruleLabel(r: Rule): string {

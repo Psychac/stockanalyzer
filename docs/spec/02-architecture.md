@@ -26,7 +26,7 @@ Each folder below holds one entry per file, as its default export. Adding a file
 
 | Registry | Folder | An entry declares |
 |---|---|---|
-| Indicators | `src/domain/indicators` | Scanner fields (with a pure `compute`) and chart studies (pane, plots, guide lines) |
+| Indicators | `src/domain/indicators` | Scanner fields (with a pure `compute`) and chart studies: parameters with limits, pane, plots, guide lines, warm-up, and when it cannot be drawn. The add menu and parameter form are built from these. `chartItems.ts` holds what is on a chart |
 | Built-in scanners | `src/domain/scanners` | A scanner config with a fixed `preset:` id |
 | Providers | `src/providers/entries` | Labels, polling interval, how to create it, and optionally its login, stock list and panel under Price source |
 | Data sources | `api/_lib/sources` | `fetch(net, date)` and a pure `parse(raw)`, of kind `prices`, `indices` or `companies` |

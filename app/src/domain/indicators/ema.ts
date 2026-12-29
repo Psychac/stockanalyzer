@@ -28,6 +28,9 @@ export function ema(values: Series, period: number): Series {
 const indicator: Indicator = {
   id: 'ema', order: 30,
   fields: [{ id: 'ema', label: 'EMA', group: 'Trend', unit: 'price', params: [period(20)], compute: (c, p) => ema(c.closes, p.period) }],
-  studies: [{ id: 'ema20', label: 'EMA 20', pane: 'price', plots: [{ type: 'line', field: 'ema', params: { period: 20 }, color: 'orange', title: 'EMA20' }] }],
+  studies: [{
+    id: 'ema', label: 'EMA', about: 'Exponential moving average: the latest closes count more, so it turns sooner than an SMA.', pane: 'price',
+    params: [period(20)], warmup: p => p.period - 1, plots: [{ type: 'line', field: 'ema' }],
+  }],
 }
 export default indicator
