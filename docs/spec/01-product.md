@@ -77,6 +77,15 @@ Searches every liquid NSE and BSE stock from a small list (tens of KB, no price 
 
 Background loads that failed are listed at the top of More.
 
+### Tax report
+
+More, Tax report. For each financial year with a sale: the gains by kind, an estimate of the tax with cess, losses not used, and how much long-term gain on shares is still free of tax. Below it every sale with the purchase it was matched with, and a spreadsheet file (CSV).
+
+- Sales are matched inside one account and one listing (NSE or BSE): shares bought that day first, then the oldest.
+- A sale without a purchase date or without a purchase is listed to be completed, and left out of the estimate.
+- Rates, the free amount, the cess and the words that mark gold and debt funds are in the config (`tax`). A year before the first rates shows gains only.
+- Not included: surcharge, rebates, losses of earlier years, an unused basic exemption, dividends, and the 31 January 2018 price for older shares (the report says when it matters).
+
 ## 1.7 Data honesty rules
 
 - Every number shows its date or that it is live. Demo data says so on every page, never claims to be live, and is never mixed with real candles.

@@ -45,6 +45,16 @@ live:
 # Tax on what you sell
 tax:
   longTermMonths: 12 # shares held for more than this many months count as long-term
+  slabPct: 30 # your highest income tax slab, for gains that are taxed as income
+  sttPct: 0.1 # securities transaction tax on shares, which may not be deducted from a gain
+  # Rates in percent, from the year that starts in April of "from" until the next in this list
+  years:
+    - { from: 2025, equityShortPct: 20, equityLongPct: 12.5, equityLongFree: 125000, otherLongPct: 12.5, cessPct: 4 }
+  # Funds with these words in the name are not taxed like shares: "other" as gold is, "debt" always as income
+  words:
+    other: [ gold, silver, nasdaq, s&p 500, hang seng, fang, msci ]
+    debt: [ liquid, overnight, gilt, g-sec, gsec, sdl, bond, debt, 1d rate ]
+  kinds: {} # your own choice for a stock: equity, other or debt
 
 # What the built-in scanners start from, where one does not set its own
 scanners:

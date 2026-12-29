@@ -75,6 +75,10 @@ With ICICI Breeze connected, on a trading day:
 - [ ] After the close, with the evening's prices in: total value and the day's change match Groww and ICICI together. A broker may count shares bought or sold that day in its own way.
 - [ ] The sectors make sense. Note any stock under "Sector not known" that matters to you (its name only if you do not mind it being public).
 - [ ] A stock bought about a year ago: the day it becomes long-term is the day after 12 full months.
+- [ ] **Tax report.** Enter last year's sales of one account with their purchases, then compare More → Tax report for 2025-26 with that broker's own tax report: long-term, short-term and intraday gains. Small differences come from charges.
+- [ ] Sell or look up a gold ETF there: it says "Taxed as income" or "Gold and other funds", not "Shares".
+- [ ] Set your highest tax slab at the bottom of the report.
+- [ ] Before you rely on it for filing: have the rates and the order of losses confirmed by the income tax site or your accountant.
 
 # Manual checks
 

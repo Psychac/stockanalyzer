@@ -358,7 +358,7 @@ Quantities, average costs, lots and each account’s last change are worked out 
 
 ## Phase 5 — Portfolio, watchlist and tax
 
-*Exception to the build order, 29 Dec 2026: the portfolio view may be built before the earlier phases are closed. Built so far: value and the day's change, weights by sector and account with filters, the average cost on the chart, and holding periods. The tax report, pools, the watchlist changes and live prices for holdings that are not in the watchlist are still to do.*
+*Exception to the build order, 29 Dec 2026: the portfolio view and the tax report may be built before the earlier phases are closed. Built so far: value and the day's change, weights by sector and account with filters, the average cost on the chart, holding periods, and the tax report with its file. Pools, the watchlist changes and live prices for holdings that are not in the watchlist are still to do.*
 
 Phase 5 turns holdings into a portfolio view, adds a watchlist, and produces the yearly realised-gains report.
 

@@ -65,3 +65,10 @@ describe('config in use', () => {
     expect(sortLevels([{ id: 'NSE:A' }, { id: 'NSE:B' }, { id: 'NSE:C' }], [{ id: 'NSE:C' }, { id: 'NSE:A' }]).map(x => x.id)).toEqual(['NSE:C', 'NSE:A', 'NSE:B'])
   })
 })
+
+describe('the tax section', () => {
+  it('can be changed in a config saved before it existed', () => {
+    const yaml = patchConfig(patchConfig('sizing:\n  capital: 100000\n', 'tax', { kinds: { 'NSE:GOLDCASE': 'other' } }), 'tax', { slabPct: 20 })
+    expect(parseConfig(yaml)).toMatchObject({ ok: true, config: { sizing: { capital: 100_000 }, tax: { slabPct: 20, longTermMonths: 12, kinds: { 'NSE:GOLDCASE': 'other' }, years: DEFAULT_CONFIG.tax.years } } })
+  })
+})

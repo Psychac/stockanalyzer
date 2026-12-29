@@ -5,8 +5,8 @@ import { ageOf, dayChange, holdingPeriods, longTermFrom, stakes, totals, weights
 let n = 0
 /** Lots as [date, shares, price in rupees]. */
 const held = (id: string, lots: [string | null, number, number][], last: Last | null, over: { account?: string; sector?: string } = {}): Held => {
-  const own: Lot[] = lots.map(([date, quantity, price]) => ({ id: `l${++n}`, date, quantity, costPaise: quantity * price * 100 }))
-  const position: Position = { account: over.account ?? 'Groww', instrumentId: `NSE:${id}`, name: id, lots: own, short: 0, entries: [], updatedAt: 0, quantity: own.reduce((q, l) => q + l.quantity, 0), costPaise: own.reduce((q, l) => q + l.costPaise, 0) }
+  const own: Lot[] = lots.map(([date, quantity, price]) => ({ id: `l${++n}`, date, quantity, costPaise: quantity * price * 100, chargesPaise: 0 }))
+  const position: Position = { account: over.account ?? 'Groww', instrumentId: `NSE:${id}`, name: id, lots: own, sales: [], short: 0, entries: [], updatedAt: 0, quantity: own.reduce((q, l) => q + l.quantity, 0), costPaise: own.reduce((q, l) => q + l.costPaise, 0) }
   return { position, last, sector: over.sector ?? 'IT' }
 }
 const DAY = '2026-12-29'

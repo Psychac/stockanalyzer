@@ -18,9 +18,11 @@ import { JobsCard } from '../components/JobsCard'
 import { LazyPanel } from '../components/LazyPanel'
 import { SignIn, SignOutButton } from '../components/SignIn'
 import { SourcesCard } from '../components/SourcesCard'
+import { save } from '../download'
 import { dateMs, dateTime, dayLong, rupees } from '../format'
 import { useWide } from '../hooks'
 
+const TaxReport = lazy(() => import('../components/TaxReport'))
 const SettingsPanel = lazy(() => import('../components/SettingsPanel'))
 const SOURCES = [{ id: 'market', label: 'End of day' }, ...PROVIDERS.list.map(p => ({ id: p.id, label: p.label }))]
 const THEMES: { key: Theme; label: string; says: string }[] = [
@@ -31,6 +33,7 @@ interface Section { id: IconName; title: string; Status: () => ReactNode; Body: 
 const GROUPS: { title: string; sections: Section[] }[] = [
   { title: 'Your data', sections: [
     { id: 'devices', title: 'Your devices', Status: () => SYNC_SHORT[useSync(s => s.status)], Body: Devices },
+    { id: 'tax', title: 'Tax report', Status: () => 'Gains by year, and about how much tax', Body: () => <LazyPanel loading={<Skeleton className="mt-3 h-96" />}><TaxReport /></LazyPanel> },
     { id: 'data', title: 'Data and jobs', Status: DataStatus, Body: () => <><MarketWide /><SourcesCard /><JobsCard /><CalendarCard /></> },
     { id: 'source', title: 'Price source', Status: () => { const id = useConnection(s => s.source); return SOURCES.find(s => s.id === id)?.label ?? id }, Body: PriceSource },
   ] },
@@ -202,12 +205,7 @@ function Backup() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   async function doExport() {
-    const blob = new Blob([JSON.stringify(await exportData(settings), null, 2)], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `advofin-backup-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(a.href)
+    save(`advofin-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await exportData(settings), null, 2), 'application/json')
     setMsg({ ok: true, text: 'Saved to a file. It has no passwords or logins in it.' })
   }
   async function doImport(file: File) {

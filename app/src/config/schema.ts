@@ -68,7 +68,17 @@ const live = z.strictObject({
 
 const tax = z.strictObject({
   longTermMonths: z.number().int().min(1).max(60).default(12),
+  slabPct: pct.default(30),
+  sttPct: pct.default(0.1),
+  years: z.array(z.strictObject({
+    from: z.number().int().min(2000).max(2100), equityShortPct: pct, equityLongPct: pct, equityLongFree: z.number().nonnegative(), otherLongPct: pct, cessPct: pct,
+  })).min(1).default([{ from: 2025, equityShortPct: 20, equityLongPct: 12.5, equityLongFree: 125_000, otherLongPct: 12.5, cessPct: 4 }]),
+  words: z.strictObject({ other: z.array(z.string().min(1)), debt: z.array(z.string().min(1)) }).default({
+    other: ['gold', 'silver', 'nasdaq', 's&p 500', 'hang seng', 'fang', 'msci'], debt: ['liquid', 'overnight', 'gilt', 'g-sec', 'gsec', 'sdl', 'bond', 'debt', '1d rate'],
+  }),
+  kinds: z.record(z.string(), z.enum(['equity', 'other', 'debt'])).default({}),
 })
+export type TaxConfig = z.infer<typeof tax>
 
 const jobs = z.strictObject({
   nightly: z.array(z.string()).refine(ids => new Set(ids).size === ids.length, 'a job is listed twice').default(['ingest']),

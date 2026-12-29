@@ -20,6 +20,14 @@ describe('positions', () => {
   it('counts shares bought and sold on one day, in whichever order they were entered', () => {
     expect(positionsOf([entry('sell', 5, 101, '2026-02-01'), entry('buy', 5, 100, '2026-02-01')])[0]).toMatchObject({ quantity: 0, short: 0 })
   })
+  it('sells shares bought that day before older ones, and remembers what each sale was matched with', () => {
+    const [p] = positionsOf([entry('buy', 10, 100, '2026-01-05', { chargesPaise: 100 }), entry('buy', 5, 200, '2026-02-05'), entry('sell', 9, 210, '2026-02-05', { chargesPaise: 90 })])
+    expect(p.sales).toMatchObject([
+      { quantity: 5, bought: '2026-02-05', intraday: true, costPaise: 100_000, proceedsPaise: 105_000, sellChargesPaise: 50, buyChargesPaise: 0 },
+      { quantity: 4, bought: '2026-01-05', intraday: false, costPaise: 40_000, proceedsPaise: 84_000, sellChargesPaise: 40, buyChargesPaise: 40 },
+    ])
+    expect(p.lots).toMatchObject([{ quantity: 6, costPaise: 60_000, chargesPaise: 60 }])
+  })
   it('loses no paisa when a lot does not divide evenly', () => {
     const rest = positionsOf([entry('buy', 3, 0, '2026-01-01', { amountPaise: 1000 }), entry('sell', 1, 5, '2026-01-02')])[0]
     expect(rest.costPaise).toBe(667) // 1000 less a third, 333
