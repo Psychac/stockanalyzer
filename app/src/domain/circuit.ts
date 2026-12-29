@@ -12,7 +12,7 @@ const LIMITS = [2, 5, 10, 20]
 
 /** The smallest price step, in paise, by price in rupees (NSE circular CMTR67133, from 15 Apr 2025). */
 const STEPS: [below: number, paise: number][] = [[250, 1], [1000, 5], [5000, 10], [10_000, 50], [20_000, 100], [Infinity, 500]]
-const stepAt = (paise: number) => STEPS.find(([below]) => paise / 100 < below)![1]
+export const stepAt = (paise: number) => STEPS.find(([below]) => paise / 100 < below)![1]
 
 /** Moves of fewer steps than this say nothing: on a share of a few rupees one ordinary step can equal a limit. */
 const MIN_STEPS = 4

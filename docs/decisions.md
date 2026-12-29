@@ -4,6 +4,9 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-29 | The exact split adjustment is worked out in a module of its own (`src/domain/adjust.ts`) that nothing uses yet. Connecting it waits for Phase 1 | Chosen by the owner. The nightly job stays as it is while it is being checked | Wait for Phase 1 |
+| 2026-12-29 | A factor is a fraction from the event's own terms (a 2:1 bonus is 1/3). Without listed terms it comes from the previous close | The previous close is rounded, so its ratio is slightly off | Always the previous close |
+| 2026-12-29 | When the exchange's list and the previous close disagree, the one nearer to where trading opened is used, and it is reported | Either can be wrong: SBCL's previous close ignored its bonus, and a listed event can be put off. Small bonuses can still be judged wrongly, which is why each is reported | Always trust the list; always trust the previous close |
 | 2026-12-29 | A stock page the app opens on reads the saved prices before it asks the network, and is brought up to date afterwards. Opened stocks take over new end-of-day data by themselves | It waited for the index list first, about half a second on 4G, although the prices were on the device | Keep waiting; keep a small copy of the last stock |
 | 2026-12-29 | The early start on Phase 2 also covers the chart: ranges, the bar in numbers, and touch. Split markers wait, as they need the exact adjustment | Chosen by the owner. None of it touches the nightly job | Wait for Phase 1 |
 | 2026-12-29 | Ranges are written "1 mo", "1 yr", and only those that fit the history are offered | "1M" and "1D" are candle sizes in the row below. Longer ones appear by themselves once there are more years | A fixed row |
