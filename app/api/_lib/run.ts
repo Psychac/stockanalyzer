@@ -4,6 +4,7 @@ import { JOBS, type Job, type JobResult, type Trigger } from './job.js'
 import { configForJob } from './private/config.js'
 import { privateDb, within } from './private/db.js'
 import { finishRun, saveProgress, startRun } from './private/runs.js'
+import { saveSources } from './private/sources.js'
 import type { Registry } from './registry.js'
 
 /** Runs jobs and records them. A database that does not answer never stops a job: it then runs unrecorded, on the built-in config. */
@@ -71,6 +72,8 @@ export async function runJob(req: RunRequest, { open = privateDb, jobs = JOBS, d
   result = { ...result, warnings: [...warnings, ...(result.warnings ?? [])] }
   await saving
   await record((d, id) => finishRun(d, id, result))
+  const { sources } = result
+  if (sources?.length) await record(d => saveSources(d, sources))
   if (result.state === 'failed' || result.warnings?.length) console.warn(`Job ${job.id}: ${result.state}.`, result.summary, ...(result.warnings ?? []))
   return { ok: true, job: job.id, run: started.id, ...result }
 }

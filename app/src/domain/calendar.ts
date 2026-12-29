@@ -60,6 +60,18 @@ export const isTradingDay = (date: string): boolean => date in SPECIAL || (!isWe
 /** Is there a session at the usual hours? */
 export const hasRegularHours = (date: string): boolean => (SPECIAL[date] ? SPECIAL[date].regular : isTradingDay(date))
 
+/** A day on which the market does not keep its usual hours. */
+export interface CalendarDay { date: string; name: string; kind: 'closed' | 'open' | 'short' }
+
+/** The holidays and special sessions from `date` on, in order. */
+export const upcomingDays = (date: string): CalendarDay[] => [
+  ...Object.keys(HOLIDAYS).filter(holidayOn).map((d): CalendarDay => ({ date: d, name: HOLIDAYS[d], kind: 'closed' })),
+  ...Object.entries(SPECIAL).map(([d, s]): CalendarDay => ({ date: d, name: s.name, kind: s.regular ? 'open' : 'short' })),
+].filter(d => d.date >= date).sort((a, b) => a.date.localeCompare(b.date))
+
+/** The last day the lists above cover. */
+export const CALENDAR_UNTIL = `${Object.keys(HOLIDAYS).sort().at(-1)!.slice(0, 4)}-12-31`
+
 export function nextTradingDay(date: string): string {
   let d = nextDate(date)
   while (!isTradingDay(d)) d = nextDate(d)

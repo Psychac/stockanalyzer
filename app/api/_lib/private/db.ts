@@ -10,6 +10,8 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS scanners (id TEXT PRIMARY KEY, name TEXT NOT NULL, version INTEGER NOT NULL, definition TEXT NOT NULL)',
   // `touched_at` is the last sign of life, so a run whose function was killed can be told from one still working.
   'CREATE TABLE IF NOT EXISTS job_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL, params TEXT NOT NULL, "trigger" TEXT NOT NULL, status TEXT NOT NULL, progress TEXT NOT NULL, started_at TEXT NOT NULL, touched_at TEXT NOT NULL, finished_at TEXT, error TEXT)',
+  // One row per source: when it last gave something and the newest day it gave, and the last problem until it works again.
+  'CREATE TABLE IF NOT EXISTS source_status (id TEXT PRIMARY KEY, ok_at TEXT, day TEXT, error TEXT, error_at TEXT)',
 ]
 
 /** Give up waiting after `ms`. The database can hang as well as fail, and nothing may wait for it for long. */

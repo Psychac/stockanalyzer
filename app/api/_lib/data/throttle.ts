@@ -1,9 +1,9 @@
 /**
  * Rate limit for running the ingest by hand. Pure, so it can be tested without Blob. Only a fully successful run starts a cooldown, so a failed or partial run can be retried.
  */
-export type IngestMode = 'update' | 'refreshMeta' | 'rebuild'
+export type IngestMode = 'update' | 'refreshMeta' | 'rebuild' | 'refetch'
 
-export const COOLDOWN_MS: Record<IngestMode, number> = { update: 30 * 60_000, refreshMeta: 60 * 60_000, rebuild: 60 * 60_000 }
+export const COOLDOWN_MS: Record<IngestMode, number> = { update: 30 * 60_000, refreshMeta: 60 * 60_000, rebuild: 60 * 60_000, refetch: 10 * 60_000 }
 
 export const STATE_FILE = 'ingest-state.json'
 const BUDGET_STOP = 'time budget'
@@ -17,7 +17,7 @@ export interface ThrottleState {
 
 export type Verdict = { limited: false } | { limited: true; mode: IngestMode; retryAfterMs: number }
 
-export const modeOf = (q: { rebuild: boolean; refreshMeta: boolean }): IngestMode => (q.rebuild ? 'rebuild' : q.refreshMeta ? 'refreshMeta' : 'update')
+export const modeOf = (q: { rebuild: boolean; refreshMeta: boolean; from?: string }): IngestMode => (q.rebuild ? 'rebuild' : q.from ? 'refetch' : q.refreshMeta ? 'refreshMeta' : 'update')
 
 export function checkThrottle(state: ThrottleState | null, mode: IngestMode, now: number): Verdict {
   if (!state) return { limited: false }

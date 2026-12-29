@@ -3,14 +3,14 @@ import type { JobsReply } from '../../api/_lib/jobsEndpoint'
 import { fetchJobs, postJob } from '../market/private'
 import { errText } from './problems'
 
-/** The jobs on the server, their history, and the one started from this screen. */
+/** The jobs on the server, their history, the state of their sources, and the one started from this screen. */
 interface JobsState extends JobsReply {
   loaded: boolean
   /** The job this device is running, call after call, until it is finished. */
   running: string | null
   message: { ok: boolean; text: string } | null
 }
-export const useJobs = create<JobsState>(() => ({ jobs: [], runs: [], loaded: false, running: null, message: null }))
+export const useJobs = create<JobsState>(() => ({ jobs: [], runs: [], sources: [], loaded: false, running: null, message: null }))
 const set = useJobs.setState
 
 /** One call covers about four minutes of work, so even a full rebuild finishes well inside this. */

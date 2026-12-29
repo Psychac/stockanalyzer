@@ -8,6 +8,7 @@ import { jobsEndpoint } from './jobsEndpoint'
 import { openDb } from './private/db'
 import { saveConfig } from './private/config'
 import { LOST_MS, listRuns, startRun } from './private/runs'
+import { listSources } from './private/sources'
 import { registry } from './registry'
 import { runJob, runNightly } from './run'
 
@@ -43,6 +44,17 @@ describe('running a job', () => {
     answer = async () => ({ state: 'done', summary: 'ok', warnings: ['one file missing'] })
     await go()
     expect(await last()).toMatchObject({ status: 'done', error: 'one file missing' })
+  })
+  it('keeps when each source last worked, and its last problem until it works again', async () => {
+    const run = async (sources: JobResult['sources']) => { answer = async () => ({ state: 'done', summary: 'ok', sources }); await go(); return (await listSources(db))[0] }
+    const first = await run([{ id: 'nse', day: '2026-10-27' }])
+    expect(first).toEqual({ id: 'nse', okAt: expect.any(String), day: '2026-10-27', error: null, errorAt: null })
+    const failed = await run([{ id: 'nse', error: 'HTTP 503' }])
+    expect(failed).toEqual({ ...first, error: 'HTTP 503', errorAt: expect.any(String) })
+    const partly = await run([{ id: 'nse', day: '2026-10-28', error: 'one missing' }])
+    expect(partly.okAt).toBe(partly.errorAt)
+    expect(await run([{ id: 'nse', day: '2026-10-01' }])).toMatchObject({ day: '2026-10-28', error: null, errorAt: null })
+    expect(await run([])).toMatchObject({ day: '2026-10-28' })
   })
   it('goes on with an unfinished run in the same row, keeping its parameters', async () => {
     answer = async () => ({ state: 'more', summary: 'Half way.' })
@@ -128,6 +140,13 @@ describe('jobs endpoint', () => {
     await go()
     expect((await call('GET')).body).toMatchObject({ jobs: [{ id: 'dummy', actions: [{ label: 'Go' }] }], runs: [{ id: 1 }] })
     expect((await call('GET', { over: { open: () => null } })).body).toMatchObject({ jobs: [{ id: 'dummy' }], runs: [], problem: expect.stringContaining('not set up') })
+  })
+  it('lists every source, also one that has not been used', async () => {
+    answer = async () => ({ state: 'done', summary: 'ok', sources: [{ id: 'nse', day: '2026-10-27' }] })
+    await go()
+    const { sources } = (await call('GET')).body as { sources: { id: string }[] }
+    expect(sources.find(s => s.id === 'nse')).toMatchObject({ label: 'NSE daily prices', day: '2026-10-27' })
+    expect(sources.find(s => s.id === 'bse')).toMatchObject({ label: 'BSE daily prices', okAt: null, day: null, error: null })
   })
   it('runs a job, and answers with a status that fits', async () => {
     expect(await call('POST', { body: { job: 'dummy' } })).toMatchObject({ status: 200, body: { state: 'done' } })

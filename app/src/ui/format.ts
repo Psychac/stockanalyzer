@@ -26,5 +26,7 @@ export function timeOnly(ms: number) {
 export function dayLong(ms: number) {
   return new Date(ms).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')
 }
+/** The date in India, `n` days ago (YYYY-MM-DD). */
+export const daysAgo = (n: number) => new Date(Date.now() + 5.5 * 3600_000 - n * 86_400_000).toISOString().slice(0, 10)
 /** Noon in India on a published date (YYYY-MM-DD), so it reads as that day anywhere. */
 export const dateMs = (d: string) => Date.parse(`${d}T12:00:00+05:30`)

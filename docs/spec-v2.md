@@ -212,7 +212,7 @@ The daily ingest (Vercel cron at 20:00 IST) fetches NSE `sec_bhavdata_full` and 
 | Dropped stocks disappear from history | Kept with an inactive flag, so later backtests see them, in a file the app does not download |
 | NSE indices only from Upstox (undocumented) | NSE index closing file first; Upstox stays the fallback and the only source for BSE indices |
 | Silent failures | Telegram alert on any failed or one-sided day (alerts registry, first entry). Moved to Phase 10 on 29 Dec 2026 |
-| One fixed cron | Ingest, calendar and later jobs are registered; config decides which run each day; Run now takes a job and date range |
+| One fixed cron | Ingest, calendar and later jobs are registered; config decides which run each day; Run now takes a job and a first day, and goes on to the latest (days have to be applied in order) |
 
 ### Screens
 

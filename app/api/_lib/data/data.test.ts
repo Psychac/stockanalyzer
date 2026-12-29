@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_SESSIONS, admissible, applyDay, avgTurnover, candlesOf, emptyHistory, mergeHistories, sliceOf, updateActive, type DayRow, type Exchange, type History } from './history.js'
+import { MAX_SESSIONS, admissible, applyDay, avgTurnover, candlesOf, cutFrom, emptyHistory, mergeHistories, sliceOf, updateActive, type DayRow, type Exchange, type History } from './history.js'
 import { nseDate, parseBse, parseNse, splitCsv } from './parse.js'
 import { DATA_VERSION, advance, type Deps } from './ingest.js'
 import { bseUrl } from '../sources/bse.js'
@@ -78,6 +78,26 @@ describe('history', () => {
     expect(h.stocks['NSE:B'].c).toEqual([5000, 0])
     expect(h.stocks['NSE:C'].c).toEqual([0, 700])
     for (const s of Object.values(h.stocks)) expect(s.v).toHaveLength(2)
+  })
+  it('gives the same history when days are cut off and applied again, across a split', () => {
+    const days: [string, DayRow[]][] = [
+      ['2026-10-19', [row('NSE:A', 20000, 19900)]],
+      ['2026-10-20', [row('NSE:A', 20200, 20000)]],
+      ['2026-10-21', [row('NSE:A', 10200, 10100, 2_000_000)]], // 1:2 split, so the previous close is halved
+      ['2026-10-22', [{ ...row('NSE:A', 10300, 10200), b: 'S', d: 40 }, row('NSE:NEW', 5000, 5000)]],
+    ]
+    const h = emptyHistory()
+    for (const [d, r] of days) applyDay(h, d, r)
+    const before = structuredClone(h)
+    expect(before.stocks['NSE:A'].c).toEqual([10000, 10100, 10200, 10300])
+    expect(cutFrom(h, '2026-10-20')).toBe(true)
+    expect(h.dates).toEqual(['2026-10-19'])
+    expect(Object.keys(h.stocks)).toEqual(['NSE:A']) // the other had no day left
+    expect(h.stocks['NSE:A'].board).toBeUndefined()
+    for (const [d, r] of days.slice(1)) applyDay(h, d, r)
+    expect(h).toEqual(before)
+    expect(cutFrom(h, '2026-10-23')).toBe(false)
+    expect(h).toEqual(before)
   })
   it('ignores a repeated or older day', () => {
     const h = emptyHistory()
@@ -637,6 +657,110 @@ describe('rebuild', () => {
     expect(now.urls[now.indices!.file]).toBeTruthy()
     expect(store.files.has(now.indices!.file)).toBe(true)
     expect(now.urls[now.meta!.file]).toBeTruthy()
+  })
+})
+
+describe('fetching days again', () => {
+  const start = async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-28' }) }, { startDate: '2026-10-19' })
+    return store
+  }
+  const data = async (store: ReturnType<typeof memoryStore>, ex: Exchange) => (await store.getJson<History>(store.manifest()!.snapshots[ex]!.file))!
+
+  it('reads only the days from the chosen one on, and publishes the same history under a new revision', async () => {
+    const store = await start()
+    const old = store.manifest()!
+    const [nse, bse] = [await data(store, 'NSE'), await data(store, 'BSE')]
+    const w = world({ today: '2026-10-28' })
+    const r = await advance({ store, ...w }, { from: '2026-10-26' })
+    expect(r).toMatchObject({ applied: ['2026-10-26', '2026-10-27', '2026-10-28'], refetch: '2026-10-26' })
+    expect(w.calls.some(u => u.includes('23102026'))).toBe(false)
+    expect(store.manifest()).toMatchObject({ rev: old.rev + 1, latestDate: '2026-10-28' })
+    expect(store.manifest()!.staging).toBeUndefined()
+    expect(store.manifest()!.refetch).toBeUndefined()
+    // These files adjust every price every day, so undoing and redoing it may round a value differently, by one at most.
+    for (const [ex, was] of [['NSE', nse], ['BSE', bse]] as const) {
+      const now = await data(store, ex)
+      expect(now.dates).toEqual(was.dates)
+      expect(Object.keys(now.stocks)).toEqual(Object.keys(was.stocks))
+      for (const [id, s] of Object.entries(was.stocks)) {
+        for (const k of ['o', 'h', 'l', 'c', 'v'] as const) s[k].forEach((x, i) => expect(Math.abs(now.stocks[id][k][i] - x)).toBeLessThanOrEqual(1))
+      }
+    }
+  })
+  it('fills in a day that one exchange lacked', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-28', nseOnly: ['2026-10-19'] }) }, { startDate: '2026-10-16' })
+    expect((await data(store, 'BSE')).dates).not.toContain('2026-10-19')
+    await advance({ store, ...world({ today: '2026-10-28' }) }, { from: '2026-10-19' })
+    expect((await data(store, 'BSE')).dates).toEqual((await data(store, 'NSE')).dates)
+  })
+  it('is a plain update when the day is later than the last one', async () => {
+    const store = await start()
+    const r = await advance({ store, ...world({ today: '2026-10-29' }) }, { from: '2026-10-29' })
+    expect(r.applied).toEqual(['2026-10-29'])
+    expect(r.rebuilt).toBeUndefined()
+  })
+  it('goes on where it ran out of time, with the old data published meanwhile', async () => {
+    const store = await start()
+    const old = store.manifest()!
+    const part = await advance({ store, ...world({ today: '2026-10-28' }) }, { from: '2026-10-22', maxDays: 2 })
+    expect(part).toMatchObject({ staged: true })
+    expect(store.manifest()!.snapshots).toEqual(old.snapshots)
+    const rest = await advance({ store, ...world({ today: '2026-10-28' }) })
+    expect(rest).toMatchObject({ applied: ['2026-10-26', '2026-10-27', '2026-10-28'], refetch: '2026-10-22' })
+    expect(store.manifest()!.staging).toBeUndefined()
+    expect((await data(store, 'NSE')).dates).toHaveLength(8)
+  })
+  it('changes nothing when a file cannot be had, at once or half way, and does not hold up the next day', async () => {
+    const store = await start()
+    const old = store.manifest()!
+    const ctx = { config: DEFAULT_CONFIG, trigger: 'manual' as const, resumed: false, budgetMs: 60_000, progress: () => undefined }
+    const job = ingestJob(() => ({ store, ...world({ today: '2026-10-28', bseFails: ['2026-10-27'] }) }))
+    expect(await job.run({ from: '2026-10-26' }, ctx)).toMatchObject({ state: 'failed', summary: expect.stringMatching(/nothing was changed\. BSE, 2026-10-27: .*503/), warnings: [] })
+    expect(store.manifest()).toEqual(old)
+    expect(await job.refuse!({ from: '2026-10-26' })).toBeNull()
+
+    await advance({ store, ...world({ today: '2026-10-28' }) }, { from: '2026-10-22', maxDays: 2 })
+    expect(await advance({ store, ...world({ today: '2026-10-28', holidays: ['2026-10-28'] }) })).toMatchObject({ abandoned: true })
+    expect(store.manifest()!.staging).toBeUndefined()
+    expect(store.manifest()!.snapshots).toEqual(old.snapshots)
+    expect((await advance({ store, ...world({ today: '2026-10-29' }) })).applied).toEqual(['2026-10-29'])
+  })
+  it('gives way to a full rebuild', async () => {
+    const store = await start()
+    await advance({ store, ...world({ today: '2026-10-28' }) }, { from: '2026-10-22', maxDays: 2 })
+    const r = await advance({ store, ...world({ today: '2026-10-28' }) }, { rebuild: true, startDate: '2026-10-26' })
+    expect(r.applied).toEqual(['2026-10-26', '2026-10-27', '2026-10-28'])
+    expect(r.refetch).toBeUndefined()
+  })
+  it('takes a real day up to today only', () => {
+    const { params } = ingestJob(() => { throw new Error('not needed') })
+    expect(params.safeParse({ from: '2026-10-26' }).success).toBe(true)
+    for (const from of ['2026-02-30', '26-10-2026', '2999-01-01', '']) expect(params.safeParse({ from }).success).toBe(false)
+  })
+})
+
+describe('source reports', () => {
+  it('say what each source gave, and what went wrong with it', async () => {
+    const store = memoryStore()
+    const r = await advance({ store, ...world({ today: '2026-10-28', bseFails: ['2026-10-28'], indexFails: [DEFAULT_CONFIG.market.indices[0].upstox] }) }, { startDate: '2026-10-27' })
+    const of = (id: string) => r.sources.find(s => s.id === id)
+    expect(of('nse')).toEqual({ id: 'nse', day: '2026-10-28' })
+    expect(of('bse')).toEqual({ id: 'bse', day: '2026-10-27', error: expect.stringMatching(/^2026-10-28: .*503/) })
+    expect(of('upstox-indices')).toMatchObject({ day: '2026-10-28', error: expect.stringContaining('403') })
+    expect(of('companies')).toMatchObject({ day: '2026-10-28' })
+  })
+  it('leave out a source that had nothing to give yet', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-27' }) }, { startDate: '2026-10-27' })
+    const r = await advance({ store, ...world({ today: '2026-10-28', holidays: ['2026-10-28'], hour: '08:00' }) })
+    expect(r.sources.filter(s => s.id === 'nse' || s.id === 'bse')).toEqual([])
+  })
+  it('report a failed company list', async () => {
+    const r = await advance({ store: memoryStore(), ...world({ today: '2026-10-28', metaFails: true }) }, { startDate: '2026-10-28' })
+    expect(r.sources.find(s => s.id === 'companies')).toEqual({ id: 'companies', error: expect.stringContaining('503') })
   })
 })
 

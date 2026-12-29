@@ -45,5 +45,6 @@ describe('ingest throttle', () => {
     expect(modeOf({ rebuild: true, refreshMeta: true })).toBe('rebuild')
     expect(modeOf({ rebuild: false, refreshMeta: true })).toBe('refreshMeta')
     expect(modeOf({ rebuild: false, refreshMeta: false })).toBe('update')
+    expect(modeOf({ rebuild: false, refreshMeta: false, from: '2026-10-26' })).toBe('refetch')
   })
 })

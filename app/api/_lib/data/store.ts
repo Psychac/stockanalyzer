@@ -31,6 +31,8 @@ export interface Manifest {
    * up with `latestDate`, so a rebuild cut short by the time budget never publishes a partial history.
    */
   staging?: Manifest
+  /** On a rebuild in progress that only reads the days from this one on again. */
+  refetch?: string
   /** Files no longer used, waiting to be deleted: a cached copy of an older manifest may still point at them. */
   retired?: { file: string; at: number }[]
   /** Public URLs by file name, so clients need no knowledge of the storage host. */

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
-import { EXCHANGES, admissible, applyDay, emptyHistory, lastDate, mergeHistories, partOf, partsOf, sliceOf, updateActive, type DayRow, type Exchange, type History } from './history.js'
+import { EXCHANGES, admissible, applyDay, cutFrom, emptyHistory, lastDate, mergeHistories, partOf, partsOf, sliceOf, updateActive, type DayRow, type Exchange, type History } from './history.js'
 import { buildPulse, type Pulse } from './pulse.js'
 import { afterClose, latestOf } from './refresh.js'
 import { buildSearchIndex, enrichHistory, enrichRow, type Meta } from './meta.js'
@@ -8,6 +8,7 @@ import { emptyManifest, type FileRef, type Manifest, type Store } from './store.
 import { holidayOn, isTradingDay, isWeekend } from '../../../src/domain/calendar.js'
 import { DEFAULT_CONFIG, type MarketConfig } from '../../../src/config/schema.js'
 import { registry } from '../registry.js'
+import type { SourceReport } from '../job.js'
 import type { CompanySource, IndexBars, IndexSource, Net, PriceSource, Source } from '../source.js'
 import entries from '../sources/index.js'
 
@@ -49,6 +50,8 @@ export interface Options {
   refreshMeta?: boolean
   /** Throw away the published history and rebuild it from the start (one time, after the rules for what to include change). */
   rebuild?: boolean
+  /** Read this day and every later one again, for when a day came out wrong. The published data is replaced once that has worked. */
+  from?: string
   /** Called before each day's files are fetched. */
   onDay?: (date: string) => void
 }
@@ -63,6 +66,12 @@ export interface Result {
   stopped: string | null
   /** True when this run threw the old data away and started over (asked for, or the data version was outdated). */
   rebuilt?: boolean
+  /** The days from this one on are being read again, rather than everything. */
+  refetch?: string
+  /** True when reading days again failed, so it was dropped and the published data left as it was. */
+  abandoned?: boolean
+  /** How each source did. */
+  sources: SourceReport[]
   /** The holiday that closes the market today, if there is one. */
   holiday?: string
   behind?: Behind[]
@@ -83,6 +92,8 @@ export interface Result {
 }
 
 const DAY = 86_400_000
+/** How far back the first run starts, in calendar days: enough for a year of sessions. */
+export const HISTORY_DAYS = 380
 /**
  * How long a replaced file stays downloadable. The manifest endpoint may serve a copy up to 65 minutes old (s-maxage plus
  * stale-while-revalidate in api/data/manifest.ts), and everything that copy points at must still exist.
@@ -137,11 +148,14 @@ async function load(store: Store, m: Manifest): Promise<Histories> {
 }
 
 /** `old` fills in the industries of a list that failed this time. */
-async function fetchMeta(deps: Deps, date: string, config: MarketConfig, old: Meta | null): Promise<{ meta: Meta; problems: string[] }> {
+async function fetchMeta(deps: Deps, date: string, config: MarketConfig, old: Meta | null, report: (r: SourceReport) => void): Promise<{ meta: Meta; problems: string[] }> {
   const meta: Meta = { date, nse: {}, sector: {} }
   const problems: string[] = []
   for (const source of COMPANIES) {
-    const { nse, sector, problems: missing = [] } = source.parse(await source.fetch(deps, date, config))
+    let got: ReturnType<CompanySource['parse']>
+    try { got = source.parse(await source.fetch(deps, date, config)) } catch (e) { report({ id: source.id, error: e instanceof Error ? e.message : String(e) }); throw e }
+    const { nse, sector, problems: missing = [] } = got
+    report({ id: source.id, day: date, error: missing.join('; ') || undefined })
     problems.push(...missing)
     Object.assign(meta.nse, nse)
     Object.assign(meta.sector, sector)
@@ -157,23 +171,28 @@ const lastDay = (i: IndexFile['items'][number] | undefined) => i?.bars[i.bars.le
  * is used and an index it fails on keeps its published bars. Every bar carries its date, which is what the app shows. Null when
  * nothing changed.
  */
-async function refreshIndices(deps: Deps, target: string, stocksDate: string, previous: Manifest, config: MarketConfig) {
+async function refreshIndices(deps: Deps, target: string, stocksDate: string, previous: Manifest, config: MarketConfig, report: (r: SourceReport) => void) {
   const old = previous.indices ? await deps.store.getJson<IndexFile>(previous.indices.file) : null
   const items: IndexBars[] = []
   const issues: string[] = []
   let loaded = 0
   for (const source of INDEX_BARS) {
+    const problems: string[] = []
+    let day = ''
     for (const got of source.parse(await source.fetch(deps, target, config))) {
       const kept = old?.items.find(i => i.id === got.id)
       let item = kept
-      if ('problem' in got) issues.push(`${got.name}: ${got.problem}`)
+      if ('problem' in got) problems.push(`${got.name}: ${got.problem}`)
       else {
         loaded++
+        if (lastDay(got) > day) day = lastDay(got)
         if (lastDay(got) >= lastDay(kept)) item = got
         if (lastDay(item) < stocksDate) issues.push(`${got.name}: ends ${lastDay(item)}`)
       }
       if (item) items.push(item)
     }
+    issues.push(...problems)
+    report({ id: source.id, day: day || undefined, error: problems.join('; ') || undefined })
   }
   if (!loaded) return { issues, file: null }
   const date = items.map(lastDay).sort()[0]
@@ -207,28 +226,38 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   const outdated = !!previous.latestDate && previous.dataVersion !== DATA_VERSION
   // A rebuild is built off to the side (`previous.staging`) and only replaces the published data once it has caught up, so a run
   // cut short by the time budget leaves what clients see untouched. Staging from older rules is thrown away.
-  const staging = previous.staging?.dataVersion === DATA_VERSION ? previous.staging : undefined
+  // So is one that only reads some days again, when a full rebuild is asked for.
+  const staging = previous.staging?.dataVersion === DATA_VERSION && !(opts.rebuild && previous.staging.refetch) ? previous.staging : undefined
   const discarded = previous.staging && !staging ? previous.staging : undefined
-  const rebuild = !!staging || !!opts.rebuild || outdated
+  const fromScratch = !staging && (!!opts.rebuild || outdated)
+  const h = await load(deps.store, staging ?? (fromScratch ? emptyManifest() : previous))
+  // Earlier bars were adjusted for splits on the days cut off here. Applying those days again undoes that and adjusts them anew,
+  // because the first day's previous close tells the difference.
+  const cut = opts.from ? EXCHANGES.map(ex => cutFrom(h[ex], opts.from!)).some(Boolean) : false
+  const rebuild = !!staging || fromScratch || cut
+  // A full rebuild in progress stays one, whichever days are cut from it.
+  const refetch = staging ? staging.refetch && [staging.refetch, opts.from ?? staging.refetch].sort()[0] : cut && !fromScratch ? opts.from : undefined
   // The carried-over meta file is not rewritten, so its URL has to be carried over too.
   const metaUrl = previous.meta ? previous.urls[previous.meta.file] : undefined
   const m: Manifest = staging ?? (rebuild ? { ...emptyManifest(), rev: previous.rev ?? 0, meta: previous.meta, urls: previous.meta && metaUrl ? { [previous.meta.file]: metaUrl } : {} } : previous)
-  const h = await load(deps.store, m)
+  const reports = new Map<string, SourceReport>()
+  const report = (r: SourceReport) => { reports.set(r.id, r) }
   let meta: Meta | null = m.meta ? await deps.store.getJson<Meta>(m.meta.file) : null
   let metaFresh = false
   const metaAgeDays = meta ? (t0 - Date.parse(`${meta.date}T00:00:00Z`)) / DAY : Infinity
   const metaError: { v?: string } = {}
   let industryIssues: string[] = []
   if (opts.refreshMeta || metaAgeDays > 7) {
-    try { ({ meta, problems: industryIssues } = await fetchMeta(deps, today, config, meta)); metaFresh = true } catch (e) { metaError.v = e instanceof Error ? e.message : String(e) }
+    try { ({ meta, problems: industryIssues } = await fetchMeta(deps, today, config, meta, report)); metaFresh = true } catch (e) { metaError.v = e instanceof Error ? e.message : String(e) }
   }
-  const res: Result = { applied: [], skipped: [], stopped: null, latestDate: m.latestDate, wrote: [], ...(rebuild ? { rebuilt: true } : {}) }
+  const res: Result = { applied: [], skipped: [], stopped: null, latestDate: m.latestDate, wrote: [], sources: [], ...(rebuild ? { rebuilt: true } : {}), ...(refetch ? { refetch } : {}) }
+  const finish = () => { res.sources = [...reports.values()]; return res }
   if (metaError.v) res.metaError = metaError.v
   if (industryIssues.length) res.industryIssues = industryIssues
   const newDays: { date: string; ex: Exchange; rows: DayRow[] }[] = []
   const daysIn = (list: { date: string }[]) => new Set(list.map(x => x.date)).size
 
-  const first = opts.startDate ?? addDays(today, -380)
+  const first = opts.startDate ?? addDays(today, -HISTORY_DAYS)
   const from: Record<Exchange, string> = { NSE: first, BSE: first }
   for (const ex of EXCHANGES) if (lastDate(h[ex])) from[ex] = addDays(lastDate(h[ex]), 1)
   /** Exchanges that go no further in this run, and why. `notOut`: nobody has published today yet. */
@@ -245,10 +274,14 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
     if (!pending.length) continue
     if (deps.now() - t0 > budget || daysIn(newDays) >= (opts.maxDays ?? 400)) { res.stopped = 'time budget reached; run again to continue'; break }
     opts.onDay?.(d)
-    const files = await Promise.all(pending.map(async source => ({ ex: source.exchange, day: await fetchDay(deps, source, d, config) })))
-    for (const { ex, day } of files) {
-      if (day.kind === 'error') held[ex] = { date: d, why: day.why, kind: 'error' }
+    const files = await Promise.all(pending.map(async source => ({ id: source.id, ex: source.exchange, day: await fetchDay(deps, source, d, config) })))
+    for (const { id, ex, day } of files) {
+      if (day.kind === 'error') {
+        held[ex] = { date: d, why: day.why, kind: 'error' }
+        report({ id, day: reports.get(id)?.day, error: `${d}: ${day.why}` })
+      }
       if (day.kind !== 'rows') continue
+      report({ id, day: d })
       const kept = admissible(h[ex], day.rows.map(r => enrichRow(r, meta)), config.admitTurnover)
       applyDay(h[ex], d, kept)
       newDays.push({ date: d, ex, rows: kept })
@@ -282,13 +315,23 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
     if (behind.length) res.behind = behind
   }
 
+  // Published data is only replaced once the rebuild has reached the sessions the old data already had.
+  const publishing = !rebuild || EXCHANGES.every(ex => lastDate(h[ex]) >= latestOf(previous, ex))
+  // Reading days again is a repair of data that is usable as it is. When a file cannot be had, forget it: waiting for the file
+  // would keep new days from being published.
+  if (refetch && !publishing && !res.stopped?.includes('time budget')) {
+    res.abandoned = true
+    if (staging) await publish(deps, { ...previous, staging: undefined }, filesOf(staging))
+    return finish()
+  }
+
   if (!newDays.length && !metaFresh) {
     // Indices are fetched again here when they are behind, so they catch up without waiting for the exchange files: the stocks
     // are only known once NSE and BSE publish, but an index bar for today exists as soon as the session is over.
     const ixDate = previous.indices?.date ?? ''
     const target = afterClose(t0) && today > (previous.latestDate ?? '') ? today : previous.latestDate
     if (!rebuild && previous.latestDate && target && ixDate < target) {
-      const ix = await refreshIndices(deps, target, previous.latestDate, previous, config)
+      const ix = await refreshIndices(deps, target, previous.latestDate, previous, config, report)
       if (ix.issues.length) res.indexIssues = ix.issues
       if (ix.file) {
         const urls = { ...previous.urls, [ix.file.file]: ix.url }
@@ -298,17 +341,15 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
         await publish(deps, { ...previous, indices: ix.file, urls, updatedAt: new Date(deps.now()).toISOString() }, old)
       }
     }
-    return res
+    return finish()
   }
-  // Published data is only replaced once the rebuild has reached the sessions the old data already had.
-  const publishing = !rebuild || EXCHANGES.every(ex => lastDate(h[ex]) >= latestOf(previous, ex))
   if (!publishing) res.staged = true
   if (metaFresh && meta) for (const ex of EXCHANGES) enrichHistory(h[ex], meta)
 
   const urls = { ...m.urls }
   // Manifests written before revisions existed have no `rev`; treat that as 0 rather than producing NaN.
   const rev = (m.rev ?? 0) + 1
-  const next: Manifest = { ...m, dataVersion: DATA_VERSION, latestDate: res.latestDate, latest, updatedAt: new Date(deps.now()).toISOString(), urls }
+  const next: Manifest = { ...m, dataVersion: DATA_VERSION, latestDate: res.latestDate, latest, updatedAt: new Date(deps.now()).toISOString(), urls, refetch: publishing ? undefined : refetch }
   const stale: string[] = []
   const foldIntoSnapshot = rebuild || metaFresh || EXCHANGES.some(ex => latest[ex] && !m.snapshots[ex]) || daysIn(newDays) > 3 || daysIn(m.deltas) + daysIn(newDays) > 7
   if (foldIntoSnapshot) {
@@ -370,7 +411,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   }
 
   if (publishing) {
-    const ix = await refreshIndices(deps, res.latestDate!, res.latestDate!, previous, config)
+    const ix = await refreshIndices(deps, res.latestDate!, res.latestDate!, previous, config, report)
     if (ix.issues.length) res.indexIssues = ix.issues
     if (ix.file) {
       urls[ix.file.file] = ix.url
@@ -391,7 +432,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   for (const f of doomed) delete urls[f]
   await publish(deps, publishing ? { ...next, retired: previous.retired } : { ...previous, staging: next }, doomed)
   res.wrote.push('manifest.json')
-  return res
+  return finish()
 }
 
 export const realDeps = (store: Store): Deps => ({

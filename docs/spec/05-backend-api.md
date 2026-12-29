@@ -8,7 +8,7 @@ Vercel serverless functions under `app/api/`. Public market data is in Vercel Bl
 |---|---|---|
 | `GET /api/data/manifest` | Public | Current manifest: which data files exist and their public URLs. 200 with the manifest; 404 if nothing is published or no Blob store is connected; 502 on a storage error. Edge-cached (`s-maxage=300`, `stale-while-revalidate=3600`). |
 | `GET /api/data/refresh` | Public | Catch-up when the app is opened while the data is behind. Runs the ingest job for up to 35 s, at most once in 10 minutes; does nothing when the data is current. |
-| `GET /api/jobs` | Signed-in cookie | The jobs with their Run now options, and the latest 30 runs. |
+| `GET /api/jobs` | Signed-in cookie | The jobs with their Run now options, the latest 30 runs, and for each source when it last worked, its newest day and its last problem. |
 | `POST /api/jobs` | Signed-in cookie | Body `{job, params, resume}`. Runs it for up to 240 s and answers `{state, summary, warnings, run}`; while `state` is `more`, call again with `resume: true`. 400 bad parameters, 404 no such job, 409 already running, 429 not needed yet, 502 the job failed. |
 | `GET /api/jobs?nightly=1` | `Authorization: Bearer $CRON_SECRET` only | The cron. Runs the jobs listed in the config (`jobs.nightly`), one after another. 502 if one failed. |
 | `POST /api/sync` | Signed-in cookie | Body `{changes}` (at most 100). Applies them in order and returns the whole watchlist, all scanners, the refused changes by position, and the config in use. |
@@ -23,7 +23,9 @@ The private endpoints answer 503 when no database is set up and 502 when it cann
 
 **Job runs** are kept for 180 days in the private database (`job_runs`): parameters, what started it (`schedule`, `manual`, `app`), status (`running`, `paused`, `done`, `failed`), progress, times and errors. The table also stops the same job from running twice at once; a run that has been silent for 5.5 minutes counts as lost. A paused run is finished by the next plain run. If the database does not answer within 5 s, jobs run anyway, unrecorded.
 
-**Ingest parameters**: `refreshMeta` re-fetches company metadata and rewrites snapshots even with no new day; `rebuild` builds the history again beside the published one and swaps it in when complete (two or three calls of about four minutes). By hand, an update is refused for 30 minutes after a fully successful one, the other two for an hour.
+**Source status** (`source_status`, one row per source) is updated after each run from what the job reports. An error stays until the source works again; when both have the same time, it worked in part. A source that had nothing out yet is not touched.
+
+**Ingest parameters**: `refreshMeta` re-fetches company metadata and rewrites snapshots even with no new day; `rebuild` builds the history again beside the published one and swaps it in when complete (two or three calls of about four minutes). `from` (a day up to today) does the same for that day and every later one, keeping the days before it; if a file cannot be had it is dropped, and the published data stays. By hand, an update is refused for 30 minutes after a fully successful one, `from` for 10 minutes, the other two for an hour.
 
 **Breeze relay constraints**: two fixed ICICI hosts and paths; history parameters whitelisted (`interval`, `stock_code`, `exch_code`, `from_date`, `to_date`, `product_type`, `expiry_date`, `right`, `strike_price`) with a value pattern; credentials limited to printable ASCII up to 512 chars; request body at most 4 KB, response at most 5 MB; 9 s upstream timeout (under Vercel's 10 s); same-origin callers only (plus loopback Host check on dev servers); `no-store`; nothing stored or logged. The same module (`api/_lib/breezeRelay.ts`) runs as Vercel functions and inside the Vite dev and preview servers.
 

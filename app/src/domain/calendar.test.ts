@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasRegularHours, holidayOn, isTradingDay, nextTradingDay } from './calendar'
+import { CALENDAR_UNTIL, hasRegularHours, holidayOn, isTradingDay, nextTradingDay, upcomingDays } from './calendar'
 import { isMarketOpen, lastSessionClose, sessionOpen } from './time'
 import { aggregate } from './timeframes'
 import type { Candle } from './types'
@@ -31,6 +31,13 @@ describe('trading calendar', () => {
     expect(nextTradingDay('2026-12-24')).toBe('2026-12-28')
     expect(nextTradingDay('2026-01-30')).toBe('2026-02-01')
     expect(nextTradingDay('2027-04-13')).toBe('2027-04-16')
+  })
+  it('lists what is coming, today included, with special sessions in their place', () => {
+    expect(upcomingDays('2026-12-25').slice(0, 2)).toEqual([{ date: '2026-12-25', name: 'Christmas', kind: 'closed' }, { date: '2027-01-26', name: 'Republic Day', kind: 'closed' }])
+    expect(upcomingDays('2026-11-01').slice(0, 2)).toEqual([{ date: '2026-11-08', name: 'Diwali Muhurat trading', kind: 'short' }, { date: '2026-11-10', name: 'Diwali Balipratipada', kind: 'closed' }])
+    expect(upcomingDays('2026-02-01')[0]).toMatchObject({ name: 'Union Budget', kind: 'open' })
+    expect(CALENDAR_UNTIL).toBe('2027-12-31')
+    expect(upcomingDays('2028-01-01')).toEqual([])
   })
   it('treats a year it has no list for as weekdays', () => {
     expect(isTradingDay('2031-01-01')).toBe(true)

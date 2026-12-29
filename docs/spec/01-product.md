@@ -55,7 +55,7 @@ Searches every liquid NSE and BSE stock from a small list (tens of KB, no price 
 ## 1.6 More
 
 - **Your devices**: whether watchlist, scanners and config are shared, what waits to be sent, and the sign-in.
-- **Data and jobs**: what is downloaded per exchange, and every job on the server with its Run now buttons and latest runs. Jobs need the sign-in.
+- **Data and jobs**: what is downloaded per exchange, when each source last worked and what is wrong with it if it does not, every job on the server with its Run now buttons and latest runs, and the coming market holidays and special sessions. **Fetch again** takes a day and reads the files from that day up to the latest once more, for when a day came out wrong. Sources and jobs need the sign-in.
 - **Price source**: End of day (default), FYERS, ICICI Breeze, Demo, each with its login and instructions. Breeze has a staged **Run test**. After a broker login the app returns here.
 - **Risk and sizing**: capital (default ₹5,00,000), risk per trade (1%), most in one stock (25%), charges (0.3%), targets (2 and 3 times the risk). Saved with a button, as a config version.
 - **Scanners and market** (address `config`): forms for what the built-in scanners start from, the turnover at which a stock is added or dropped, and the indices with their order. Below them every saved version, saying what changed, with Restore. Needs the private database. Which jobs run each night is a switch under Data and jobs.

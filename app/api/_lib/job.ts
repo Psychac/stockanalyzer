@@ -17,6 +17,15 @@ export interface JobContext {
   progress(text: string): void
 }
 
+/** How a source did in one run. A source that had nothing to give yet is left out. */
+export interface SourceReport {
+  id: string
+  /** The newest day it gave. Left out when it gave nothing usable. */
+  day?: string
+  /** What went wrong, in whole or in part. */
+  error?: string
+}
+
 export interface JobResult {
   /** `more`: out of time with work left. The next call goes on from what was already stored. */
   state: 'done' | 'more' | 'failed'
@@ -24,6 +33,7 @@ export interface JobResult {
   summary: string
   /** Things that went wrong without stopping it. */
   warnings?: string[]
+  sources?: SourceReport[]
 }
 
 /** Work that runs without anyone waiting for it. Each file in `jobs/` default-exports one. A job must be safe to run twice. */
@@ -32,8 +42,11 @@ export interface Job<P = Record<string, unknown>> extends Entry {
   about: string
   /** Checks the parameters. `{}` must be valid: it is what the nightly run uses. */
   params: z.ZodType<P>
-  /** The ways to run it by hand, shown as buttons. `confirm` is asked first. */
-  actions: { label: string; params: P; confirm?: string }[]
+  /**
+   * The ways to run it by hand, shown as buttons. `confirm` is asked first. `date` asks for a day, at most `daysBack` ago, and
+   * passes it as the parameter named `param`.
+   */
+  actions: { label: string; params: P; confirm?: string; date?: { param: keyof P & string; daysBack: number; about: string } }[]
   /** Say no to a run by hand, for example because the same one just finished. */
   refuse?(params: P): Promise<{ why: string; retryAfterMs: number } | null>
   run(params: P, ctx: JobContext): Promise<JobResult>

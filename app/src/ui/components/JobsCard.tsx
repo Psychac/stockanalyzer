@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
+import type { JobInfo } from '../../../api/_lib/jobsEndpoint'
 import type { JobRun } from '../../../api/_lib/private/runs'
 import { useAuth } from '../../market/auth'
 import { loadJobs, runNow, useJobs } from '../../stores/jobs'
 import { saveSection, useConfig } from '../../stores/config'
-import { dateTime } from '../format'
+import { dateTime, daysAgo } from '../format'
 import { SignIn } from './SignIn'
 import { Skeleton } from './bits'
 
@@ -17,6 +18,25 @@ function took(r: JobRun) {
   if (!r.finishedAt) return ''
   const s = Math.max(1, Math.round((Date.parse(r.finishedAt) - Date.parse(r.startedAt)) / 1000))
   return s < 60 ? ` · ${s} s` : ` · ${Math.round(s / 60)} min`
+}
+
+/** An action that needs a day first. */
+function DayAction({ job, action: { label, params, date }, busy }: { job: string; action: JobInfo['actions'][number]; busy: boolean }) {
+  const [day, setDay] = useState('')
+  const about = useId()
+  if (!date) return null
+  return (
+    <form className="inset space-y-2" onSubmit={e => { e.preventDefault(); void runNow(job, { ...params, [date.param]: day }) }}>
+      <p id={about} className="note">{date.about}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="block min-w-40 flex-1">
+          <span className="label">From</span>
+          <input className="field mt-1" type="date" required min={daysAgo(date.daysBack)} max={daysAgo(0)} aria-describedby={about} value={day} onChange={e => setDay(e.target.value)} />
+        </label>
+        <button className="btn bg-panel" disabled={busy || !day}>{label}</button>
+      </div>
+    </form>
+  )
 }
 
 /** Every job on the server, with Run now and what happened before. A new job appears here by itself. */
@@ -58,12 +78,13 @@ export function JobsCard() {
               <p className="text-[13px] text-mute">{j.about}</p>
               <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="size-5 accent-ink" disabled={!shared || saving} checked={nightly.includes(j.id)} onChange={e => void setNightly(j.id, e.target.checked)} />Run every night</label>
               <div className="flex flex-wrap gap-2">
-                {j.actions.map((a, i) => (
+                {j.actions.map((a, i) => !a.date && (
                   <button key={a.label} className={`btn ${i === 0 ? 'btn-primary' : a.confirm ? 'text-down' : ''}`} disabled={running !== null} onClick={() => { if (!a.confirm || confirm(a.confirm)) void runNow(j.id, a.params) }}>
                     {running === j.id && i === 0 ? 'Working…' : a.label}
                   </button>
                 ))}
               </div>
+              {j.actions.map(a => a.date && <DayAction key={a.label} job={j.id} action={a} busy={running !== null} />)}
             </div>
           ))}
           {notSaved && <p className="text-[13px] text-down" role="status">Not saved: {notSaved}</p>}

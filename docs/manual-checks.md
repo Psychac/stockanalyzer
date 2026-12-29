@@ -29,6 +29,9 @@ These need the exchange sites or a broker login, which the work network blocks. 
 - [ ] After the rebuild, no warning says "Industries could not all be read". *(The Microcap 250 list has not been downloaded from here.)*
 - [ ] An NSE SME stock shows its company name, not only its symbol, and is marked SME in search and on its page. *(Names come from Upstox, whose codes for SME stocks are assumed.)*
 - [ ] Under More → **Scanners and market**, turn on **Include SME stocks** and run a scan on BSE: SME stocks can appear, marked. Turn it off again if you do not want them.
+- [ ] More → **Data and jobs**, after a run: every line under **Sources** says Working, with the time and the day of its data. *("Not known yet" is normal until the first run.)*
+- [ ] **Fetch again**: pick a day about a week back. It ends with "Fetched again from …", and a stock you know has the same prices as before.
+- [ ] **Market holidays** there matches the exchange's list for 2027.
 - [ ] The number of stocks per exchange, under Data and jobs, is somewhat lower than before, not wildly different. *(Quiet days now count against a stock.)*
 
 # Manual checks

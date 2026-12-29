@@ -12,10 +12,12 @@ import { useProblems } from '../../stores/problems'
 import { syncNow, useSync } from '../../stores/sync'
 import { setTheme, useTheme, type Theme } from '../../stores/theme'
 import { Disclaimer, Icon, PageTitle, Segmented, Skeleton, type IconName } from '../components/bits'
+import { CalendarCard } from '../components/CalendarCard'
 import { DraftForm, NumField, useDraft } from '../components/form'
 import { JobsCard } from '../components/JobsCard'
 import { LazyPanel } from '../components/LazyPanel'
 import { SignIn, SignOutButton } from '../components/SignIn'
+import { SourcesCard } from '../components/SourcesCard'
 import { dateMs, dateTime, dayLong, rupees } from '../format'
 import { useWide } from '../hooks'
 
@@ -29,7 +31,7 @@ interface Section { id: IconName; title: string; Status: () => ReactNode; Body: 
 const GROUPS: { title: string; sections: Section[] }[] = [
   { title: 'Your data', sections: [
     { id: 'devices', title: 'Your devices', Status: () => SYNC_SHORT[useSync(s => s.status)], Body: Devices },
-    { id: 'data', title: 'Data and jobs', Status: DataStatus, Body: () => <><MarketWide /><JobsCard /></> },
+    { id: 'data', title: 'Data and jobs', Status: DataStatus, Body: () => <><MarketWide /><SourcesCard /><JobsCard /><CalendarCard /></> },
     { id: 'source', title: 'Price source', Status: () => { const id = useConnection(s => s.source); return SOURCES.find(s => s.id === id)?.label ?? id }, Body: PriceSource },
   ] },
   { title: 'Your rules', sections: [

@@ -164,6 +164,21 @@ export function applyDay(h: History, date: string, rows: DayRow[]): boolean {
   return true
 }
 
+/** Take off every day from `date` on, so those days can be applied again. False when there were none. */
+export function cutFrom(h: History, date: string): boolean {
+  const n = h.dates.findIndex(d => d >= date)
+  if (n < 0) return false
+  h.dates.length = n
+  for (const [id, s] of Object.entries(h.stocks)) {
+    for (const a of [s.o, s.h, s.l, s.c, s.v]) a.length = n
+    if (s.d) s.d.length = n
+    if (s.board) s.board = s.board.filter(([from]) => from < date)
+    if (!s.board?.length) delete s.board
+    if (!s.c.some(x => x > 0)) delete h.stocks[id]
+  }
+  return true
+}
+
 function trim(h: History, drop: number) {
   h.dates.splice(0, drop)
   for (const [id, s] of Object.entries(h.stocks)) {
