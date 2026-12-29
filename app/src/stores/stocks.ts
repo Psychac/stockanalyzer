@@ -7,7 +7,7 @@ import { finalizeCandles } from '../providers/candles'
 import { ProviderError } from '../providers/errors'
 import { activeSession, canConnect, currentEntry } from './connection'
 import { LIVE_BARS, addExtra, currentProvider, currentToken, indexCandles, indexName, isCurrent, onAuthLost, useLive } from './live'
-import { historyOf, loadMarketData, marketSet, useMarket } from './market'
+import { loadMarketData, marketSet, useMarket } from './market'
 import { go } from './nav'
 import { errText } from './problems'
 
@@ -53,7 +53,7 @@ export function openIndex(id: string) {
 /** Open any market stock. If its exchange's data is not on this device yet, download it first (about 6 MB, once). */
 export async function openMarketStock(id: string) {
   const ex = id.slice(0, 3) as Exchange
-  if (known(id) || historyOf(ex)) return openChart(id)
+  if (setFor(id)) return openChart(id)
   useStocks.setState({ chartSymbol: id, extraStatus: { id, state: 'loading' } })
   go('stock', id)
   if (!(await loadMarketData([ex]))) return settle(id, { id, state: 'error', message: useMarket.getState().market.message ?? 'Market data is not available.' })

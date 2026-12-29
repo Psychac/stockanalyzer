@@ -3,7 +3,7 @@ import { STATUSES, type ShortlistStatus } from '../../db/db'
 import { boardWords, isSme } from '../../domain/board'
 import { circuitLock, lockWords } from '../../domain/circuit'
 import { itemKey, studyOf, whyNot, type ChartItem } from '../../domain/chartItems'
-import { isIntraday } from '../../domain/timeframes'
+import { isIntraday, rangesFor } from '../../domain/timeframes'
 import { sizePosition } from '../../domain/trade'
 import type { CandleSet } from '../../domain/types'
 import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords } from '../../domain/words'
@@ -18,6 +18,7 @@ import { setFor, useStocks } from '../../stores/stocks'
 import { updateItem, useWatchlist } from '../../stores/watchlist'
 import { isSynthetic } from '../../providers/registry'
 import { Disclaimer, Facts, Icon, NoData, Pass, Segmented, Skeleton, StarButton, exchangeOf } from '../components/bits'
+import { BarLegend } from '../components/BarLegend'
 import { useChartSetup } from '../components/chartSetup'
 import { SaveBar } from '../components/form'
 import { IndicatorChips, IndicatorSheet } from '../components/Indicators'
@@ -89,6 +90,7 @@ function Chart({ set, plan }: { set: CandleSet; plan: Judged | null }) {
   const layout = useLayouts(s => layoutsFor(s.layouts, id).find(l => sameSetup(l, setup)))
   const [open, setOpen] = useState<ChartItem | 'add' | 'layouts' | null>(null)
   const [at, setAt] = useState<number | null>(null)
+  const [show, setShow] = useState<{ tf: string; from: number } | null>(null)
   const [showPlan, setShowPlan] = useState(true)
   const td = useTimeframeData(set, tf)
   const wide = useWide()
@@ -102,6 +104,7 @@ function Chart({ set, plan }: { set: CandleSet; plan: Judged | null }) {
   return (
     <section aria-label="Chart" className="mt-3">
       <div className="-mx-4 wide:mx-0">
+        <BarLegend set={view} at={at} />
         {td.error ? (
           <div className="grid place-items-center px-8 text-center" style={{ height }}>
             <div className="max-w-sm"><p className="font-semibold">{TF_NAME[tf]} candles are not available</p><p className="note mt-1">{td.error}</p></div>
@@ -109,10 +112,13 @@ function Chart({ set, plan }: { set: CandleSet; plan: Judged | null }) {
         ) : !td.view ? (
           <div className="px-4 wide:px-0" style={{ height }}><Skeleton className="h-full" /></div>
         ) : (
-          <LazyPanel loading={<div style={{ height }} />}><PriceChart set={td.view} items={drawn} plan={showPlan && tf === '1D' ? plan : null} height={height} onPoint={setAt} /></LazyPanel>
+          <LazyPanel loading={<div style={{ height }} />}><PriceChart set={td.view} items={drawn} plan={showPlan && tf === '1D' ? plan : null} height={height} show={show?.tf === tf ? show : null} onPoint={setAt} /></LazyPanel>
         )}
       </div>
-      <div className="mt-2.5"><TimeframeBar tf={tf} onChange={t => change({ tf: t })} /></div>
+      <div className="mt-1 flex min-h-11" role="group" aria-label="Show">
+        {view && rangesFor(view.candles).map(r => <button key={r.label} className="min-h-11 min-w-0 flex-1 text-[13px] font-semibold whitespace-nowrap text-mute" onClick={() => setShow({ tf, from: r.from })}>{r.label}</button>)}
+      </div>
+      <div><TimeframeBar tf={tf} onChange={t => change({ tf: t })} /></div>
       <div className="mt-1">
         <div className="flex flex-wrap gap-x-1.5" role="group" aria-label="On the chart">
           <IndicatorChips items={items} set={view} at={at} onOpen={setOpen} />

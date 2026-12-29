@@ -4,6 +4,10 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-29 | A stock page the app opens on reads the saved prices before it asks the network, and is brought up to date afterwards. Opened stocks take over new end-of-day data by themselves | It waited for the index list first, about half a second on 4G, although the prices were on the device | Keep waiting; keep a small copy of the last stock |
+| 2026-12-29 | The early start on Phase 2 also covers the chart: ranges, the bar in numbers, and touch. Split markers wait, as they need the exact adjustment | Chosen by the owner. None of it touches the nightly job | Wait for Phase 1 |
+| 2026-12-29 | Ranges are written "1 mo", "1 yr", and only those that fit the history are offered | "1M" and "1D" are candle sizes in the row below. Longer ones appear by themselves once there are more years | A fixed row |
+| 2026-12-29 | On the chart, an up or down swipe scrolls the page; sideways and pinching move the chart; press and hold points at a bar until let go | A chart as tall as the screen would otherwise trap the page | The chart takes every touch |
 | 2026-12-29 | A chart layout holds the indicators and the timeframe, and is shared like scanners: saved on the device, then synced | Works offline, and reuses what the watchlist and scanners have. Screen size, zoom and prices are not part of it | Indicators only; saving straight to the server |
 | 2026-12-29 | A stock with a layout of its own opens with it, and changes made there last until the page is left. Everywhere else a change carries over to the next stock, as before | "Only this stock" would mean little if it had to be picked each time | Always pick by hand; remember a setup for every stock |
 | 2026-12-29 | Saving under a name that exists for the same stocks replaces that layout, and the button says so | No separate edit or rename to learn | Refuse the name; keep two with one name |

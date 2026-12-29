@@ -9,7 +9,7 @@ const NOW = Date.parse('2026-12-23T11:00:00+05:30')
 
 const h = vi.hoisted(() => {
   Object.assign(globalThis, {
-    location: { hash: '' }, window: { addEventListener: () => undefined }, document: { visibilityState: 'visible' },
+    location: { hash: '' }, history: { pushState: () => undefined }, window: { addEventListener: () => undefined }, document: { visibilityState: 'visible' },
   })
   return { provider: null as unknown, manifest: null as unknown, sync: null as unknown }
 })
@@ -36,6 +36,7 @@ import { setSource, star, unstar } from './app'
 import { dropSession, loginOf, patchLogin, useConnection } from './connection'
 import { benchmarkFor, loadMarket, resetLive, useLive } from './live'
 import { clearMarketData, historyOf, loadMarketData, useMarket } from './market'
+import { openMarketStock, setFor, useStocks } from './stocks'
 import { runWatchlistScan, useScanners } from './scanners'
 import { useWatchlist } from './watchlist'
 import { PRESETS } from '../domain/presets'
@@ -213,6 +214,30 @@ describe('market-wide data', () => {
     h.sync = sync
     expect(await Promise.all([loadMarketData(['NSE']), loadMarketData(['NSE'])])).toEqual([true, true])
     expect(sync).toHaveBeenCalledTimes(1)
+  })
+
+  const stock = (closes: number[]) => ({ version: 1, dates: ['2026-12-21', '2026-12-22', '2026-12-23'].slice(0, closes.length), stocks: { 'NSE:X': { id: 'NSE:X', ex: 'NSE', sym: 'X', ...Object.fromEntries(['o', 'h', 'l', 'c', 'v'].map(k => [k, closes.map(c => c * 100)])) } } })
+  it('gives an opened stock the new day when it comes, and does not put an older day over live prices', async () => {
+    h.sync = async () => ({ history: stock([10, 11]), date: '2026-12-22', kind: 'snapshot' })
+    await openMarketStock('NSE:X')
+    expect(setFor('NSE:X')?.candles.at(-1)?.c).toBe(11)
+    const update = async (closes: number[], latestDate: string) => {
+      h.manifest = { latestDate, snapshots: {}, deltas: [], urls: {} }
+      h.sync = async () => ({ history: stock(closes), date: latestDate, kind: 'deltas' })
+      await loadMarketData(['NSE'])
+    }
+    const cs = setFor('NSE:X')!
+    useLive.setState({ extras: new Map([['NSE:X', { ...cs, candles: [...cs.candles, bar('2026-12-23', 99)] }]]) })
+    await update([10, 11], '2026-12-22b')
+    expect(setFor('NSE:X')?.candles.at(-1)?.c).toBe(99)
+    await update([10, 11, 12], '2026-12-23')
+    expect(setFor('NSE:X')?.candles.at(-1)?.c).toBe(12)
+  })
+  it('says so when a stock is not in the data that is loaded', async () => {
+    h.sync = async () => ({ history: stock([10, 11]), date: '2026-12-22', kind: 'snapshot' })
+    await loadMarketData(['NSE'])
+    await openMarketStock('NSE:GONE')
+    expect(useStocks.getState().extraStatus).toMatchObject({ id: 'NSE:GONE', state: 'error', message: expect.stringContaining('no recent') })
   })
 
   it('stays cleared when cleared during a download', async () => {

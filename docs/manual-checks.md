@@ -41,9 +41,10 @@ These need the exchange sites or a broker login, which the work network blocks. 
 
 - [ ] On a stock page, the averages you had switched on before are still there, now as chips under the chart.
 - [ ] Tap **+ Indicator** and add Bollinger and Supertrend. Compare their last values with another charting site, same stock, day and settings. *(Small differences are normal while the app has only about a year of history.)*
-- [ ] Press and hold on the chart, on the phone: the numbers on the chips follow your finger.
+- [ ] Press and hold on the chart, on the phone: the numbers above it and on the chips follow your finger, and go back to the last bar when you let go. Swiping up and down over the chart scrolls the page; sideways and pinching move the chart.
 - [ ] On an NSE stock, add **Delivery %**: bars with an average line. *(Needs the Phase 1 rebuild first.)*
 
+- [ ] Close the app fully, on mobile data, and open it again on a stock page: the chart is there in under 2 seconds. *(On the work PC, imitating a phone with a made-up 5-year chart, it took about 2 to 3 seconds and varied a lot. Not shown as met yet.)*
 - [ ] **Layouts**, under a chart: save one for all stocks on the phone. It is in the list on the laptop within a minute, and tapping it there gives the same chart.
 - [ ] Save one for a single stock. That stock opens with it; the others do not.
 

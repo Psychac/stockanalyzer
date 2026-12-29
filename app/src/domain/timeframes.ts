@@ -70,5 +70,24 @@ function nextMonth(firstOfMonth: string): string {
   return d.toISOString().slice(0, 10)
 }
 
+/** Not "1D" or "1M", which are candle sizes. */
+const SPANS: { label: string; days: number }[] = [
+  { label: '1 day', days: 1 }, { label: '1 wk', days: 7 }, { label: '1 mo', days: 31 }, { label: '3 mo', days: 92 }, { label: '6 mo', days: 183 },
+  { label: '1 yr', days: 365 }, { label: '3 yr', days: 1096 }, { label: '5 yr', days: 1827 }, { label: '10 yr', days: 3653 },
+]
+/** Fewer bars than this is not much of a chart. */
+const FEWEST = 10
+
+/** The stretches of time worth offering for these candles, each with its first bar. The last one is everything there is. */
+export function rangesFor(candles: Candle[]): { label: string; from: number }[] {
+  if (!candles.length) return []
+  const end = candles[candles.length - 1].t
+  const shorter = SPANS.flatMap(({ label, days }) => {
+    const from = candles.findIndex(c => c.t > end - days * DAY)
+    return from > 0 && candles.length - from >= FEWEST ? [{ label, from }] : []
+  })
+  return [...shorter, { label: 'Max', from: 0 }]
+}
+
 /** IST wall-clock shift used to draw intraday bars at Indian times on a chart that only understands UTC. */
 export const IST_SHIFT_S = IST_OFFSET_MS / 1000

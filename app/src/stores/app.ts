@@ -29,9 +29,12 @@ export async function init() {
   waitForIndices(indices)
   void refreshMarketMeta()
   void loadSearchIndex()
-  // Watchlist stocks from the market-wide data need that data to show prices; read it from this device, no download.
-  const exs = watchedExchanges()
-  if (exs.length) void loadCachedMarket(exs)
+  // Watchlist stocks from the market-wide data need that data to show prices; read it from this device, no download. So does a
+  // stock the app opens on, which should not wait for the network either.
+  const watched = watchedExchanges()
+  const own = asked && !currentEntry()?.synthetic && !useConfig.getState().values.market.indices.some(i => i.id === asked) ? (['NSE', 'BSE'] as const).find(ex => asked.startsWith(`${ex}:`)) : undefined
+  const alsoOpen = own && !watched.includes(own) ? own : undefined
+  if (alsoOpen || watched.length) void loadCachedMarket(alsoOpen ? [alsoOpen, ...watched] : watched)
   for (const { id, login } of PROVIDERS.list) {
     if (!login) continue
     try {
@@ -45,6 +48,8 @@ export async function init() {
   const market = loadMarket()
   // Demo stocks exist only once they are made. Real ones can open as soon as the index list tells a stock from an index.
   await (currentEntry()?.synthetic ? market : indices)
+  // The watched exchanges are brought up to date by loadMarket.
+  if (alsoOpen) void loadMarketData([alsoOpen])
   const openAsked = () => { const id = askedStock(); if (id) openAddress(id) }
   openAsked()
   useNav.subscribe(openAsked)

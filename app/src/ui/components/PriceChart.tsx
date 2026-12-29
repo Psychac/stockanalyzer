@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import {
-  CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries, LineStyle, createChart,
-  type IChartApi, type IPriceLine, type ISeriesApi, type Time, type UTCTimestamp,
+  CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries, LineStyle, TrackingModeExitMode, createChart,
+  type IChartApi, type IPriceLine, type ISeriesApi, type LogicalRange, type Time, type UTCTimestamp,
 } from 'lightweight-charts'
 import type { CandleSet, Series } from '../../domain/types'
 import { istDate } from '../../domain/time'
@@ -62,9 +62,11 @@ function fill(b: Built, set: CandleSet) {
 }
 
 /** Chart is built once per stock/option change. Live prices then touch only the latest bar, so it never flickers or loses zoom. */
-export default function PriceChart({ set, items, plan, height, onPoint }: { set: CandleSet; /** Only those that can be drawn on these candles. */ items: ChartItem[]; plan: TradePlan | null; height: number; /** The bar being pointed at, by position. */ onPoint?: (at: number | null) => void }) {
+export default function PriceChart({ set, items, plan, height, show, onPoint }: { set: CandleSet; /** Only those that can be drawn on these candles. */ items: ChartItem[]; plan: TradePlan | null; height: number; /** Move to the bars from this one on. A new object moves again. */ show?: { from: number } | null; /** The bar being pointed at, by position. */ onPoint?: (at: number | null) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const built = useRef<Built | null>(null)
+  /** What was in view when the chart was last taken down, so a new indicator does not undo the zoom. */
+  const seen = useRef<{ id: string; range: LogicalRange } | null>(null)
   const latest = useRef(set)
   latest.current = set
   const pointed = useRef(onPoint)
@@ -82,7 +84,10 @@ export default function PriceChart({ set, items, plan, height, onPoint }: { set:
       grid: { vertLines: { visible: false }, horzLines: { color: C.line } },
       crosshair: { mode: CrosshairMode.Normal },
       rightPriceScale: { borderVisible: false },
-      timeScale: { borderVisible: false, timeVisible: isIntraday(data.timeframe), secondsVisible: false, rightOffset: 6 },
+      timeScale: { borderVisible: false, timeVisible: isIntraday(data.timeframe), secondsVisible: false, rightOffset: 6, minBarSpacing: 0.05 },
+      // Up and down moves the page; sideways and pinching move the chart. Press and hold points at a bar until let go.
+      handleScroll: { vertTouchDrag: false },
+      trackingMode: { exitMode: TrackingModeExitMode.OnTouchEnd },
       localization: { locale: 'en-IN' },
     })
     const candles = chart.addSeries(CandlestickSeries, { upColor: C.up, downColor: C.down, borderUpColor: C.up, borderDownColor: C.down, wickUpColor: C.up, wickDownColor: C.down })
@@ -112,11 +117,18 @@ export default function PriceChart({ set, items, plan, height, onPoint }: { set:
     fill(b, data)
 
     const n = data.candles.length
-    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 130), to: n + 6 })
+    chart.timeScale().setVisibleLogicalRange(seen.current?.id === b.id ? seen.current.range : { from: Math.max(0, n - 130), to: n + 6 })
     chart.subscribeCrosshairMove(e => pointed.current?.(e.time !== undefined && e.logical !== undefined && e.logical < latest.current.candles.length ? e.logical : null))
     built.current = b
-    return () => { built.current = null; chart.remove(); pointed.current?.(null) }
+    return () => { const range = chart.timeScale().getVisibleLogicalRange(); seen.current = range && { id: b.id, range }; built.current = null; chart.remove(); pointed.current?.(null) }
   }, [set.instrument.id, set.timeframe, items, dark])
+
+  useEffect(() => {
+    if (!show) return
+    const n = latest.current.candles.length
+    // A little room on the right, in proportion, so the last bar is not against the prices.
+    built.current?.chart.timeScale().setVisibleLogicalRange({ from: show.from - 0.5, to: n + (n - show.from) * 0.04 })
+  }, [show])
 
   // Live data: update only the latest bar (and a new bar when the day rolls over).
   useEffect(() => {
@@ -163,5 +175,5 @@ export default function PriceChart({ set, items, plan, height, onPoint }: { set:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planKey, set.instrument.id, set.timeframe, items, dark])
 
-  return <div ref={ref} style={{ height }} className="w-full" />
+  return <div ref={ref} style={{ height }} className="w-full select-none [-webkit-touch-callout:none]" />
 }

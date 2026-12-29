@@ -4,15 +4,14 @@ import { FIELDS, STUDIES } from '../../domain/fields'
 import type { Study, Unit } from '../../domain/indicator'
 import { makeContext } from '../../domain/scanner'
 import type { CandleSet } from '../../domain/types'
-import { price } from '../format'
+import { compact, price } from '../format'
 import { Icon } from './bits'
 import { plotCss } from './plotColors'
 import { Sheet } from './Sheet'
 
-const compact = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 })
 function show(v: number | null | undefined, unit: Unit | undefined) {
   if (v === null || v === undefined) return '\u2013'
-  if (unit === 'volume' || unit === 'money') return compact.format(v)
+  if (unit === 'volume' || unit === 'money') return compact(v)
   if (unit === 'percent') return `${v.toFixed(0)}%`
   return unit === 'oscillator' ? v.toFixed(1) : price(v)
 }

@@ -6,6 +6,10 @@ export const rupees = (n: number) => `₹${inr0.format(Math.round(n))}`
 export const pct = (n: number, d = 2) => `${n > 0 ? '+' : ''}${n.toFixed(d)}%`
 export const tone = (n: number) => (n > 0 ? 'text-up' : n < 0 ? 'text-down' : 'text-mute')
 
+const inrShort = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 })
+/** 13.1L */
+export const compact = (n: number) => inrShort.format(n)
+
 export function crore(n: number) {
   return `₹${(n / 1e7).toFixed(n >= 1e10 ? 0 : 1)} Cr`
 }

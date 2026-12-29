@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Candle, CandleSet, DataSource, Instrument } from '../domain/types'
-import { isMarketOpen, lastSessionClose } from '../domain/time'
+import { isMarketOpen, istDate, lastSessionClose } from '../domain/time'
 import { cacheFor } from '../db/db'
 import { indexLevel, sortLevels, type IndexLevel } from '../indices'
 import { BENCHMARK_FOR } from '../market/client'
@@ -13,7 +13,7 @@ import { isSynthetic } from '../providers/registry'
 import { BENCHMARK } from '../providers/universe'
 import { useConfig } from './config'
 import { activeSession, canConnect, createProvider, currentEntry, dropSession, useConnection } from './connection'
-import { loadMarketData, useMarket } from './market'
+import { loadMarketData, marketSet, useMarket } from './market'
 import { clearProblem, errText, reportProblem } from './problems'
 import { isWatched, useWatchlist, watchedExchanges } from './watchlist'
 
@@ -264,6 +264,15 @@ export const addExtra = (id: string, cs: CandleSet) => {
   applied.delete(id)
   set({ extras: new Map(get().extras).set(id, cs) })
 }
+
+/** Stocks opened with end-of-day prices follow that data when it is updated. One with live prices on top keeps them until the day is in. */
+useMarket.subscribe((s, prev) => {
+  if (s.market.counts === prev.market.counts) return
+  for (const [id, cs] of get().extras) {
+    const fresh = cs.source === 'market' ? marketSet(id) : undefined
+    if (fresh && fresh !== cs && istDate(fresh.candles.at(-1)!.t) >= istDate(cs.candles.at(-1)!.t)) addExtra(id, fresh)
+  }
+})
 
 /* ── loading the selected source ── */
 
