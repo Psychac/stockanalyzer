@@ -29,7 +29,7 @@ Three destinations: a bar at the bottom on a phone, at the top on a wide screen 
 ## 1.3 Stock page
 
 - Name, price, change and the time of the price; then what the strategy sees, in one sentence.
-- **Chart**: candlesticks (TradingView Lightweight Charts), 1m to 1M, times in IST. **+ Indicator** adds SMA, EMA, VWAP, Bollinger, Supertrend, volume, delivery %, RSI, MACD or ATR, each with its own settings, as often as wanted. Each is a chip under the chart with its value at the last bar, or at the bar being pointed at; tap it to change or remove it. One that cannot be drawn says why. The choice is kept per device. A live price changes only the latest candle, so zoom is kept. Entry, stop and targets are drawn on 1D, and only when there is a plan.
+- **Chart**: candlesticks (TradingView Lightweight Charts), 1m to 1M, times in IST. **+ Indicator** adds SMA, EMA, VWAP, Bollinger, Supertrend, volume, delivery %, RSI, MACD or ATR, each with its own settings, as often as wanted. Each is a chip under the chart with its value at the last bar, or at the bar being pointed at; tap it to change or remove it. One that cannot be drawn says why. The choice is kept per device. **Layouts** saves the indicators and timeframe under a name, for all stocks or only this one, shared between devices. A stock with a layout of its own opens with it. A live price changes only the latest candle, so zoom is kept. Entry, stop and targets are drawn on 1D, and only when there is a plan.
 - **Breakout or Pullback**: one plan each. The better one opens first.
 - **Plan**: the trade as a sentence (how many shares, near what price, where to get out, what to aim for), its cost and the loss if stopped. "All the numbers" has the rest. With no setup it says so; the trigger is there for reference. A signal past its last valid day is called expired, never open.
 - **Your notes**: group and note, for stocks you follow. Saved with a button, and also when you leave the page or the app.
@@ -54,13 +54,13 @@ Searches every liquid NSE and BSE stock from a small list (tens of KB, no price 
 
 ## 1.6 More
 
-- **Your devices**: whether watchlist, scanners and config are shared, what waits to be sent, and the sign-in.
+- **Your devices**: whether watchlist, scanners, chart layouts and config are shared, what waits to be sent, and the sign-in.
 - **Data and jobs**: what is downloaded per exchange, when each source last worked and what is wrong with it if it does not, every job on the server with its Run now buttons and latest runs, and the coming market holidays and special sessions. **Fetch again** takes a day and reads the files from that day up to the latest once more, for when a day came out wrong. Sources and jobs need the sign-in.
 - **Price source**: End of day (default), FYERS, ICICI Breeze, Demo, each with its login and instructions. Breeze has a staged **Run test**. After a broker login the app returns here.
 - **Risk and sizing**: capital (default ₹5,00,000), risk per trade (1%), most in one stock (25%), charges (0.3%), targets (2 and 3 times the risk). Saved with a button, as a config version.
 - **Scanners and market** (address `config`): forms for what the built-in scanners start from, the turnover at which a stock is added or dropped, and the indices with their order. Below them every saved version, saying what changed, with Restore. Needs the private database. Which jobs run each night is a switch under Data and jobs.
 - **Appearance**: follow the phone, light or dark. Kept per device.
-- **Backup and restore**: scanners, watchlist and sizing as JSON. **Credentials are never exported.** Also erases everything on the device; what is shared comes back at the next sync.
+- **Backup and restore**: scanners, watchlist, chart layouts and sizing as JSON. **Credentials are never exported.** Also erases everything on the device; what is shared comes back at the next sync.
 
 Background loads that failed are listed at the top of More.
 

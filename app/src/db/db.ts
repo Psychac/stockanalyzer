@@ -6,7 +6,7 @@ import type { CandleCache } from '../providers/loader'
 import type { Exchange, History } from '../../api/_lib/data/history'
 import type { MarketCache } from '../market/client'
 import { DEFAULT_CONFIG, configSchema, type Config, type Sizing } from '../config/schema'
-import type { Change, SyncResponse, WatchItem } from '../../api/_lib/private/records'
+import type { Change, LayoutRecord, SyncResponse, WatchItem } from '../../api/_lib/private/records'
 import { BACKUP_APP, BACKUP_SCHEMA } from './backup'
 
 export type ShortlistStatus = WatchItem['status']
@@ -29,7 +29,8 @@ class AppDB extends Dexie {
   market!: Table<{ ex: string; history: History; date: string; rev?: number; format?: number }, string>
   scanners!: Table<ScannerConfig, string>
   shortlist!: Table<ShortlistItem, string>
-  /** Changes to the watchlist and scanners that the private database does not have yet, oldest first. */
+  layouts!: Table<LayoutRecord, string>
+  /** Changes to the watchlist, scanners and layouts that the private database does not have yet, oldest first. */
   outbox!: Table<{ seq?: number; change: Change }, number>
   settings!: Table<{ key: string; value: unknown }, string>
   scanRuns!: Table<ScanRun & { id: string }, string>
@@ -54,6 +55,8 @@ class AppDB extends Dexie {
       const changes: Change[] = [...items.map(value => ({ table: 'watchlist' as const, op: 'add' as const, value })), ...scanners.map(value => ({ table: 'scanners' as const, op: 'add' as const, value }))]
       await tx.table('outbox').bulkAdd(changes.map(change => ({ change })))
     })
+    // v5: chart layouts (additive).
+    this.version(5).stores({ layouts: 'id' })
   }
 }
 
@@ -65,6 +68,9 @@ async function apply(c: Change) {
   if (c.table === 'watchlist') {
     if (c.op === 'delete') await db.shortlist.delete(c.id)
     else if (c.op === 'put' || !(await db.shortlist.get(c.value.instrumentId))) await db.shortlist.put(c.value)
+  } else if (c.table === 'layouts') {
+    if (c.op === 'delete') await db.layouts.delete(c.id)
+    else if (c.op === 'put' || !(await db.layouts.get(c.value.id))) await db.layouts.put(c.value)
   } else if (c.op === 'delete') await db.scanners.delete(c.id)
   else if (c.op === 'put' || !(await db.scanners.get(c.value.id))) await db.scanners.put(c.value as unknown as ScannerConfig)
 }
@@ -73,9 +79,9 @@ let recorded = () => {}
 /** Called after a change has been saved and queued. */
 export const onRecorded = (f: () => void) => { recorded = f }
 
-/** The one way to change the watchlist or a scanner: saved here and queued for the other devices together, or not at all. */
+/** The one way to change the watchlist, a scanner or a layout: saved here and queued for the other devices together, or not at all. */
 export async function record(...changes: Change[]) {
-  await db.transaction('rw', db.shortlist, db.scanners, db.outbox, async () => {
+  await db.transaction('rw', db.shortlist, db.scanners, db.layouts, db.outbox, async () => {
     for (const change of changes) {
       await apply(change)
       await db.outbox.add({ change })
@@ -86,13 +92,15 @@ export async function record(...changes: Change[]) {
 export const pendingChanges = async () => (await db.outbox.orderBy('seq').toArray()) as { seq: number; change: Change }[]
 
 /** Replace the shared tables with the server's, then put back what was changed here since. `sent` is what the server now has. */
-export async function applyShared(r: Pick<SyncResponse, 'watchlist' | 'scanners'>, sent: number[]) {
-  await db.transaction('rw', db.shortlist, db.scanners, db.outbox, async () => {
+export async function applyShared(r: Pick<SyncResponse, 'watchlist' | 'scanners' | 'layouts'>, sent: number[]) {
+  await db.transaction('rw', db.shortlist, db.scanners, db.layouts, db.outbox, async () => {
     await db.outbox.bulkDelete(sent)
     await db.shortlist.clear()
     await db.shortlist.bulkPut(r.watchlist)
     await db.scanners.clear()
     await db.scanners.bulkPut(r.scanners as unknown as ScannerConfig[])
+    await db.layouts.clear()
+    await db.layouts.bulkPut(r.layouts)
     for (const { change } of await pendingChanges()) await apply(change)
   })
 }
@@ -174,5 +182,5 @@ export const saveSettings = (s: Settings) => db.settings.put({ key: 'settings', 
 /** Export user data only. Credentials are never stored here, so nothing secret can leak. */
 export const exportData = async (settings: Settings) => ({
   app: BACKUP_APP, schema: BACKUP_SCHEMA, exportedAt: new Date().toISOString(),
-  scanners: await db.scanners.toArray(), shortlist: await db.shortlist.toArray(), settings,
+  scanners: await db.scanners.toArray(), shortlist: await db.shortlist.toArray(), layouts: await db.layouts.toArray(), settings,
 })

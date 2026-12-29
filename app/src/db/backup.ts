@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { watchItem } from '../../api/_lib/private/records'
+import { layoutRecord, watchItem } from '../../api/_lib/private/records'
 import { scannerSchema, validateTree } from '../domain/scanner'
 
 export const BACKUP_APP = 'stock-analyzer'
@@ -21,6 +21,8 @@ const settings = z.object({
 const backup = z.object({
   scanners: z.array(scanner).default([]),
   shortlist: z.array(watchItem).default([]),
+  /** Files from before layouts existed have none. */
+  layouts: z.array(layoutRecord).default([]),
   settings: settings.optional(),
 })
 export type Backup = z.infer<typeof backup>

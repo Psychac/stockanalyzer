@@ -7,18 +7,6 @@ import { isMarketOpen } from '../../domain/time'
 import { IntradayError, fetchIntraday, intradayAvailable, mergeBars, upstoxKey } from '../../market/intraday'
 import { isinFor } from '../../stores/market'
 
-const KEY = 'chartTf'
-const VALID = new Set(CHART_TFS.map(t => t.key))
-
-/** The chosen timeframe, remembered on this device. */
-export function useChartTimeframe(): [Timeframe, (t: Timeframe) => void] {
-  const [tf, setTf] = useState<Timeframe>(() => {
-    try { const v = localStorage.getItem(KEY) as Timeframe | null; return v && VALID.has(v) ? v : '1D' } catch { return '1D' }
-  })
-  const change = (t: Timeframe) => { setTf(t); try { localStorage.setItem(KEY, t) } catch { /* not persisted */ } }
-  return [tf, change]
-}
-
 export interface TimeframeData {
   /** The bars to draw, or null while loading or when unavailable. */
   view: CandleSet | null

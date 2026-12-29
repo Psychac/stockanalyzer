@@ -14,12 +14,24 @@ export type WatchItem = z.infer<typeof watchItem>
 export const scannerRecord = z.looseObject({ id: z.string().min(1).max(100), name: z.string().min(1).max(200), version: z.number().int().min(1) })
 export type ScannerRecord = z.infer<typeof scannerRecord>
 
+/** A chart setup saved by name. What the indicators in it mean is for the app to check, as with scanners. */
+export const layoutRecord = z.object({
+  id: z.string().min(1).max(100),
+  name: z.string().trim().min(1).max(60),
+  /** The one stock or index it is for, or null for all. */
+  instrumentId: z.string().max(64).nullable(),
+  timeframe: z.string().min(1).max(5),
+  items: z.array(z.object({ study: z.string().min(1).max(50), params: z.record(z.string().max(30), z.number()), color: z.string().max(20) })).max(50),
+  savedAt: z.number().int().nonnegative(),
+})
+export type LayoutRecord = z.infer<typeof layoutRecord>
+
 /** `add` never replaces what is there, so adding the same stock on two devices keeps both notes. `put` replaces. */
 const op = <N extends string, T extends z.ZodType>(table: N, value: T) => [
   z.object({ table: z.literal(table), op: z.enum(['add', 'put']), value }),
   z.object({ table: z.literal(table), op: z.literal('delete'), id: z.string().min(1).max(100) }),
 ] as const
-export const change = z.union([...op('watchlist', watchItem), ...op('scanners', scannerRecord)])
+export const change = z.union([...op('watchlist', watchItem), ...op('scanners', scannerRecord), ...op('layouts', layoutRecord)])
 export type Change = z.infer<typeof change>
 
 /** The most changes in one request; the app sends the rest in the next one. */
@@ -29,6 +41,7 @@ export const syncRequest = z.object({ changes: z.array(z.unknown()).max(MAX_CHAN
 export interface SyncResponse<Config = unknown> {
   watchlist: WatchItem[]
   scanners: ScannerRecord[]
+  layouts: LayoutRecord[]
   /** Positions in the request of changes that were refused, and why. The rest were applied. */
   rejected: { index: number; why: string }[]
   /** `version` is null when nothing has been saved yet, or `problem` says why the built-in values are in use. */

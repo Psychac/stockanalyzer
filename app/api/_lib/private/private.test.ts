@@ -17,6 +17,7 @@ afterEach(() => db.close())
 
 const item = (over = {}) => ({ instrumentId: 'NSE:TCS', status: 'watching', note: '', addedAt: 5, source: 'manual', ...over })
 const watch = (op: string, over = {}) => ({ table: 'watchlist', op, value: item(over) })
+const layout = (op: string, over = {}) => ({ table: 'layouts', op, value: { id: 'l', name: 'Mine', instrumentId: null, timeframe: '1D', items: [{ study: 'sma', params: { period: 50 }, color: 'sky' }], savedAt: 1, ...over } })
 const scanner = (op: string, over = {}) => ({ table: 'scanners', op, value: { id: 'a', name: 'Mine', version: 1, root: { any: 'thing' }, ...over } })
 
 describe('config versions', () => {
@@ -86,6 +87,14 @@ describe('sync', () => {
     expect(gone.watchlist).toEqual([])
     expect(gone.scanners[0].name).toBe('Other')
     expect((await sync(db, [watch('add'), { table: 'watchlist', op: 'delete', id: 'NSE:TCS' }])).watchlist).toEqual([])
+  })
+  it('keeps chart layouts: add leaves one alone, put replaces, delete removes, and a bad one is refused', async () => {
+    await sync(db, [layout('add')])
+    expect((await sync(db, [layout('add', { name: 'Other' })])).layouts).toEqual([layout('add').value])
+    expect((await sync(db, [layout('put', { name: 'Other', instrumentId: 'NSE:TCS' })])).layouts).toMatchObject([{ name: 'Other', instrumentId: 'NSE:TCS' }])
+    const r = await sync(db, [layout('put', { name: ' ' }), layout('put', { items: [{ study: 'sma' }] }), { table: 'layouts', op: 'delete', id: 'l' }])
+    expect(r.rejected.map(x => x.index)).toEqual([0, 1])
+    expect(r.layouts).toEqual([])
   })
   it('refuses a bad change by position and applies the rest', async () => {
     const r = await sync(db, [watch('add', { instrumentId: 'nonsense' }), watch('add'), { table: 'config_versions', op: 'delete', id: '1' }, scanner('put', { blob: 'x'.repeat(100_001) })])

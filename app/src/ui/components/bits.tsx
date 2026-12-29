@@ -169,7 +169,7 @@ export function Segmented<K extends string>({ options, value, onPick, label, dis
   return (
     <div role="group" aria-label={label} className="flex flex-wrap gap-0.5 rounded-2xl bg-soft p-[3px]">
       {options.map(o => (
-        <button key={o.key} aria-pressed={o.key === value} disabled={disabled} onClick={() => { if (o.key !== value) onPick(o.key) }} className={`min-h-11 flex-1 rounded-[13px] px-2 text-sm font-semibold whitespace-nowrap transition-colors ${o.key === value ? 'bg-panel text-ink' : 'text-mute'}`}>
+        <button type="button" key={o.key} aria-pressed={o.key === value} disabled={disabled} onClick={() => { if (o.key !== value) onPick(o.key) }} className={`min-h-11 flex-1 rounded-[13px] px-2 text-sm font-semibold whitespace-nowrap transition-colors ${o.key === value ? 'bg-panel text-ink' : 'text-mute'}`}>
           {o.label}{o.hint && <span className="block text-xs font-normal text-mute">{o.hint}</span>}
         </button>
       ))}

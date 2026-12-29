@@ -46,9 +46,9 @@ Ids are stored on devices (saved scanners, chart choices, logins, the candle cac
 
 ## 2.5 Sharing between devices
 
-The private database (Turso) holds the watchlist, your scanners and the config versions. IndexedDB is the offline copy.
+The private database (Turso) holds the watchlist, your scanners, your chart layouts and the config versions. IndexedDB is the offline copy.
 
-1. A change to the watchlist or a scanner is saved on the device and added to its `outbox` in one transaction, so the app never waits for the network.
+1. A change to the watchlist, a scanner or a layout is saved on the device and added to its `outbox` in one transaction, so the app never waits for the network.
 2. A sync (`src/stores/sync.ts`) posts up to 100 queued changes and gets back everything. The device replaces its copy with that, then puts any changes made meanwhile back on top. It runs at start, after each change, on sign-in, when the app is looked at or comes online, and every minute while visible.
 3. The server applies changes in the order they arrive, so the last to arrive wins. `add` never replaces: if two devices starred the same stock, both notes are kept.
 4. A change the server refuses stays on the device and is listed as a problem in More.

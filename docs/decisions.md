@@ -4,6 +4,9 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-29 | A chart layout holds the indicators and the timeframe, and is shared like scanners: saved on the device, then synced | Works offline, and reuses what the watchlist and scanners have. Screen size, zoom and prices are not part of it | Indicators only; saving straight to the server |
+| 2026-12-29 | A stock with a layout of its own opens with it, and changes made there last until the page is left. Everywhere else a change carries over to the next stock, as before | "Only this stock" would mean little if it had to be picked each time | Always pick by hand; remember a setup for every stock |
+| 2026-12-29 | Saving under a name that exists for the same stocks replaces that layout, and the button says so | No separate edit or rename to learn | Refuse the name; keep two with one name |
 | 2026-12-29 | SMA and EMA are one chart study each, with a period, and can be on the chart several times. The old switches (SMA 20, 50, 200, EMA 20) are carried over once from each device | The add menu and form can then be built from what an indicator declares | A switch for every period |
 | 2026-12-29 | The chips under the chart show the values, and follow the bar being pointed at | One place for the name, colour and value of an indicator, off the candles | A legend drawn over the chart |
 | 2026-12-29 | An indicator that cannot be drawn on a chart stays in the list as "not shown", with the reason when tapped | It comes back by itself on another stock or timeframe, and an empty pane says nothing | Draw an empty pane; remove it |

@@ -20,6 +20,8 @@ import { DEFAULT_CONFIG } from '../config/schema'
 import { DEFAULT_SETTINGS, db, pendingChanges, record, saveSettings } from '../db/db'
 import { PrivateError } from '../market/private'
 import { loadConfig, setSettings, useConfig } from './config'
+import { deleteLayout, layoutsFor, loadLayouts, ownLayout, sameSetup, saveLayout, useLayouts } from './layouts'
+import { defaultItems } from '../domain/chartItems'
 import { syncNow, useSync } from './sync'
 import { addItem, loadWatchlist, removeItem, updateItem, useWatchlist } from './watchlist'
 
@@ -53,8 +55,9 @@ beforeEach(async () => {
   online()
 })
 afterEach(async () => {
-  await Promise.all([db.shortlist.clear(), db.scanners.clear(), db.outbox.clear(), db.settings.clear()])
+  await Promise.all([db.shortlist.clear(), db.scanners.clear(), db.layouts.clear(), db.outbox.clear(), db.settings.clear()])
   await loadWatchlist()
+  await loadLayouts()
   await loadConfig()
   server.close()
 })
@@ -116,6 +119,59 @@ describe('sharing the watchlist and scanners', () => {
     await syncNow()
     expect(await remote()).toHaveLength(250)
     expect(await pendingChanges()).toEqual([])
+  })
+})
+
+describe('chart layouts', () => {
+  const setup = { items: defaultItems(), tf: '1W' as const }
+  const names = () => useLayouts.getState().layouts.map(l => l.name)
+  const remoteNames = async () => (await sync(server, [])).layouts.map(l => l.name)
+
+  it('are saved here, shared, and come back as they were', async () => {
+    await saveLayout('  Weekly ', null, setup)
+    await syncNow()
+    expect(await remoteNames()).toEqual(['Weekly'])
+    await db.layouts.clear()
+    await syncNow()
+    await loadLayouts()
+    const [l] = useLayouts.getState().layouts
+    expect(l).toMatchObject({ name: 'Weekly', instrumentId: null })
+    expect(sameSetup(l, setup)).toBe(true)
+    expect(sameSetup(l, { ...setup, tf: '1D' })).toBe(false)
+    await deleteLayout(l.id)
+    await syncNow()
+    expect([names(), await remoteNames()]).toEqual([[], []])
+  })
+  it('replace one of the same name, but not one for another stock', async () => {
+    await saveLayout('Trend', null, setup)
+    await saveLayout('trend', null, { ...setup, items: [] })
+    await saveLayout('Trend', 'NSE:A', setup)
+    expect(useLayouts.getState().layouts.map(l => [l.name, l.instrumentId, l.items.length])).toEqual(expect.arrayContaining([['trend', null, 0], ['Trend', 'NSE:A', 3]]))
+    expect(names()).toHaveLength(2)
+  })
+  it('for one stock show only there, and the last saved is what it opens with', async () => {
+    vi.useFakeTimers({ now: 1000, toFake: ['Date'] })
+    try {
+      await saveLayout('All', null, setup)
+      await saveLayout('First', 'NSE:A', setup)
+      vi.setSystemTime(2000)
+      await saveLayout('Alpha', 'NSE:A', setup)
+      vi.setSystemTime(3000)
+      await saveLayout('First', 'NSE:A', { ...setup, items: [] })
+    } finally { vi.useRealTimers() }
+    const { layouts } = useLayouts.getState()
+    expect(layoutsFor(layouts, 'NSE:A').map(l => l.name)).toEqual(['Alpha', 'First', 'All'])
+    expect(layoutsFor(layouts, 'NSE:B').map(l => l.name)).toEqual(['All'])
+    expect(ownLayout(layouts, 'NSE:A')?.name).toBe('First')
+    expect(ownLayout(layouts, 'NSE:B')).toBeUndefined()
+  })
+  it('leave out an indicator this app does not have, without losing it from what is saved', async () => {
+    const value = { id: 'x', name: 'New', instrumentId: null, timeframe: '9Z', items: [{ study: 'from-the-future', params: { a: 1 }, color: 'gold' }, ...setup.items], savedAt: 1 }
+    await sync(server, [{ table: 'layouts', op: 'put', value }])
+    await syncNow()
+    await loadLayouts()
+    expect(useLayouts.getState().layouts[0]).toMatchObject({ tf: '1D', items: setup.items })
+    expect(await db.layouts.get('x')).toEqual(value)
   })
 })
 

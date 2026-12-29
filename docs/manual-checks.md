@@ -37,12 +37,15 @@ These need the exchange sites or a broker login, which the work network blocks. 
 - [ ] **Market holidays** there matches the exchange's list for 2027.
 - [ ] The number of stocks per exchange, under Data and jobs, is somewhat lower than before, not wildly different. *(Quiet days now count against a stock.)*
 
-# Phase 2: indicators
+# Phase 2: indicators and layouts
 
 - [ ] On a stock page, the averages you had switched on before are still there, now as chips under the chart.
 - [ ] Tap **+ Indicator** and add Bollinger and Supertrend. Compare their last values with another charting site, same stock, day and settings. *(Small differences are normal while the app has only about a year of history.)*
 - [ ] Press and hold on the chart, on the phone: the numbers on the chips follow your finger.
 - [ ] On an NSE stock, add **Delivery %**: bars with an average line. *(Needs the Phase 1 rebuild first.)*
+
+- [ ] **Layouts**, under a chart: save one for all stocks on the phone. It is in the list on the laptop within a minute, and tapping it there gives the same chart.
+- [ ] Save one for a single stock. That stock opens with it; the others do not.
 
 # Manual checks
 

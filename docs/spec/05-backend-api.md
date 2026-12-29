@@ -1,6 +1,6 @@
 # 5. Backend API
 
-Vercel serverless functions under `app/api/`. Public market data is in Vercel Blob; private data (config versions, watchlist, scanners) is in a Turso database that only functions reach. Access to private data, the maintenance endpoints and the Breeze relay is gated by one password (`APP_PASSWORD`); there are no accounts, and broker credentials are never stored.
+Vercel serverless functions under `app/api/`. Public market data is in Vercel Blob; private data (config versions, watchlist, scanners, chart layouts) is in a Turso database that only functions reach. Access to private data, the maintenance endpoints and the Breeze relay is gated by one password (`APP_PASSWORD`); there are no accounts, and broker credentials are never stored.
 
 ## 5.1 Endpoints
 
@@ -11,7 +11,7 @@ Vercel serverless functions under `app/api/`. Public market data is in Vercel Bl
 | `GET /api/jobs` | Signed-in cookie | The jobs with their Run now options, the latest 30 runs, and for each source when it last worked, its newest day and its last problem. |
 | `POST /api/jobs` | Signed-in cookie | Body `{job, params, resume}`. Runs it for up to 240 s and answers `{state, summary, warnings, run}`; while `state` is `more`, call again with `resume: true`. 400 bad parameters, 404 no such job, 409 already running, 429 not needed yet, 502 the job failed. |
 | `GET /api/jobs?nightly=1` | `Authorization: Bearer $CRON_SECRET` only | The cron. Runs the jobs listed in the config (`jobs.nightly`), one after another. 502 if one failed. |
-| `POST /api/sync` | Signed-in cookie | Body `{changes}` (at most 100). Applies them in order and returns the whole watchlist, all scanners, the refused changes by position, and the config in use. |
+| `POST /api/sync` | Signed-in cookie | Body `{changes}` (at most 100). Applies them in order and returns the whole watchlist, all scanners and chart layouts, the refused changes by position, and the config in use. |
 | `GET /api/config`, `?id=` | Signed-in cookie | The latest version and the history, or one version. |
 | `POST /api/config` | Signed-in cookie | Body `{base, note, change}`, where `change` is `{yaml}`, `{section, values}` or `{restore: id}`. Saves a new version; 400 if invalid, 409 if `base` is no longer the latest. |
 | `POST /api/breeze/session` | Optional `X-Relay-Code` | Relays ICICI's session exchange (`/breezeapi/api/v1/customerdetails`). |

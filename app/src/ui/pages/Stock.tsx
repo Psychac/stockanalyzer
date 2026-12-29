@@ -9,6 +9,7 @@ import type { CandleSet } from '../../domain/types'
 import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords } from '../../domain/words'
 import { indexStats, isGauge } from '../../indices'
 import { useSettings } from '../../stores/config'
+import { layoutsFor, sameSetup, useLayouts } from '../../stores/layouts'
 import { useLive } from '../../stores/live'
 import { listingFor, marketSet, useMarket } from '../../stores/market'
 import { back } from '../../stores/nav'
@@ -17,10 +18,12 @@ import { setFor, useStocks } from '../../stores/stocks'
 import { updateItem, useWatchlist } from '../../stores/watchlist'
 import { isSynthetic } from '../../providers/registry'
 import { Disclaimer, Facts, Icon, NoData, Pass, Segmented, Skeleton, StarButton, exchangeOf } from '../components/bits'
+import { useChartSetup } from '../components/chartSetup'
 import { SaveBar } from '../components/form'
-import { IndicatorChips, IndicatorSheet, useChartItems } from '../components/Indicators'
+import { IndicatorChips, IndicatorSheet } from '../components/Indicators'
+import { LayoutSheet } from '../components/LayoutSheet'
 import { LazyPanel } from '../components/LazyPanel'
-import { TF_NAME, TimeframeBar, useChartTimeframe, useTimeframeData } from '../components/timeframe'
+import { TF_NAME, TimeframeBar, useTimeframeData } from '../components/timeframe'
 import { dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
 import { judge, useWide, type Judged } from '../hooks'
 
@@ -80,10 +83,12 @@ function Head({ name, value, change, when, children }: { name: string; value: st
 }
 
 function Chart({ set, plan }: { set: CandleSet; plan: Judged | null }) {
-  const [items, setItems] = useChartItems()
-  const [open, setOpen] = useState<ChartItem | 'add' | null>(null)
+  const id = set.instrument.id
+  const { setup, change, keepToItself } = useChartSetup(id)
+  const { items, tf } = setup
+  const layout = useLayouts(s => layoutsFor(s.layouts, id).find(l => sameSetup(l, setup)))
+  const [open, setOpen] = useState<ChartItem | 'add' | 'layouts' | null>(null)
   const [at, setAt] = useState<number | null>(null)
-  const [tf, setTf] = useChartTimeframe()
   const [showPlan, setShowPlan] = useState(true)
   const td = useTimeframeData(set, tf)
   const wide = useWide()
@@ -107,10 +112,11 @@ function Chart({ set, plan }: { set: CandleSet; plan: Judged | null }) {
           <LazyPanel loading={<div style={{ height }} />}><PriceChart set={td.view} items={drawn} plan={showPlan && tf === '1D' ? plan : null} height={height} onPoint={setAt} /></LazyPanel>
         )}
       </div>
-      <div className="mt-2.5"><TimeframeBar tf={tf} onChange={setTf} /></div>
+      <div className="mt-2.5"><TimeframeBar tf={tf} onChange={t => change({ tf: t })} /></div>
       <div className="mt-1">
         <div className="flex flex-wrap gap-x-1.5" role="group" aria-label="On the chart">
           <IndicatorChips items={items} set={view} at={at} onOpen={setOpen} />
+          <button className="pill max-w-full" aria-haspopup="dialog" onClick={() => setOpen('layouts')}><span className="truncate">{layout ? `Layout: ${layout.name}` : 'Layouts'}</span></button>
           {plan && <button className="pill" aria-pressed={showPlan} onClick={() => setShowPlan(!showPlan)}><span>Trade plan lines</span></button>}
         </div>
         <p className="note px-1">
@@ -118,7 +124,8 @@ function Chart({ set, plan }: { set: CandleSet; plan: Judged | null }) {
           {plan && tf !== '1D' && ' The plan comes from daily candles, so its lines show on 1D only.'}
         </p>
       </div>
-      {open && <IndicatorSheet open={open} items={items} set={view} onChange={setItems} onClose={() => setOpen(null)} />}
+      {open === 'layouts' ? <LayoutSheet id={id} setup={setup} onUse={l => change({ items: l.items, tf: l.tf })} onSavedForOne={keepToItself} onClose={() => setOpen(null)} />
+        : open && <IndicatorSheet open={open} items={items} set={view} onChange={next => change({ items: next })} onClose={() => setOpen(null)} />}
     </section>
   )
 }

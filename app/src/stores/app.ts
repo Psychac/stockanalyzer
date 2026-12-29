@@ -9,6 +9,7 @@ import { clearMarketData, loadCachedMarket, loadIndices, loadMarketData, loadSea
 import { followHash, go, useNav } from './nav'
 import { errText } from './problems'
 import { loadConfig, setSettings, useConfig } from './config'
+import { loadLayouts } from './layouts'
 import { loadScanners, loadUserScanners } from './scanners'
 import { startSync } from './sync'
 import { openAddress, useStocks } from './stocks'
@@ -59,13 +60,13 @@ async function selectAfterLogin(source: DataSource) {
 }
 
 async function reloadUserData() {
-  await Promise.all([loadConfig(), loadWatchlist(), loadScanners(), loadConnection()])
+  await Promise.all([loadConfig(), loadWatchlist(), loadScanners(), loadLayouts(), loadConnection()])
 }
 
 /** Show what a sync brought: stocks added on another device get prices here, removed ones go. */
 async function showShared() {
   const before = useWatchlist.getState().shortlist.map(s => s.instrumentId)
-  await Promise.all([loadWatchlist(), loadUserScanners()])
+  await Promise.all([loadWatchlist(), loadUserScanners(), loadLayouts()])
   const after = useWatchlist.getState().shortlist.map(s => s.instrumentId)
   const added = after.filter(id => !before.includes(id))
   for (const id of before) if (!after.includes(id)) detachLive(id)
@@ -75,14 +76,14 @@ async function showShared() {
 
 /** Import a backup file. Anything wrong with it, or with saving the settings, and nothing is changed. */
 export async function importBackup(raw: unknown) {
-  const { scanners, shortlist, settings } = parseBackup(raw)
+  const { scanners, shortlist, layouts, settings } = parseBackup(raw)
   if (settings) {
     const problem = await setSettings({ ...useConfig.getState().values.sizing, ...settings })
     if (problem) throw new Error(`the settings could not be saved. ${problem}`)
   }
-  await record(...scanners.map(value => ({ table: 'scanners' as const, op: 'put' as const, value })), ...shortlist.map(value => ({ table: 'watchlist' as const, op: 'put' as const, value })))
-  await Promise.all([loadWatchlist(), loadUserScanners()])
-  return { scanners: scanners.length, shortlist: shortlist.length }
+  await record(...scanners.map(value => ({ table: 'scanners' as const, op: 'put' as const, value })), ...shortlist.map(value => ({ table: 'watchlist' as const, op: 'put' as const, value })), ...layouts.map(value => ({ table: 'layouts' as const, op: 'put' as const, value })))
+  await Promise.all([loadWatchlist(), loadUserScanners(), loadLayouts()])
+  return { scanners: scanners.length, shortlist: shortlist.length, layouts: layouts.length }
 }
 
 /** Select a data source. The old one's prices leave the screen in the same step, before anything is awaited. */

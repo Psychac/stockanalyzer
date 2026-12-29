@@ -92,7 +92,7 @@ function Devices() {
   return (
     <section className="card mt-3 space-y-3">
       <p className={`font-semibold ${status === 'failed' ? 'text-down' : ''}`} role="status">{text}{pending > 0 && ` ${pending} change${pending === 1 ? '' : 's'} waiting to be sent.`}</p>
-      <p className="note">Your stocks, scanners and settings are the same wherever you sign in. Broker logins and downloaded prices stay on each device.</p>
+      <p className="note">Your stocks, scanners, chart layouts and settings are the same wherever you sign in. Broker logins and downloaded prices stay on each device.</p>
       {!auth.signedIn && status !== 'ok' && <SignIn why="Sign in to share them." />}
       <div className="flex flex-wrap gap-2">
         {(status === 'ok' || status === 'offline' || status === 'failed') && <button className="btn btn-primary" onClick={() => void syncNow()}>Sync now</button>}
@@ -213,7 +213,7 @@ function Backup() {
   async function doImport(file: File) {
     try {
       const r = await importBackup(JSON.parse(await file.text()))
-      setMsg({ ok: true, text: `Imported ${r.scanners} scanner${r.scanners === 1 ? '' : 's'} and ${r.shortlist} stock${r.shortlist === 1 ? '' : 's'}.` })
+      setMsg({ ok: true, text: `Imported ${r.scanners} scanner${r.scanners === 1 ? '' : 's'}, ${r.shortlist} stock${r.shortlist === 1 ? '' : 's'} and ${r.layouts} chart layout${r.layouts === 1 ? '' : 's'}.` })
     } catch (e) {
       setMsg({ ok: false, text: `Not imported: ${e instanceof Error ? e.message : String(e)}` })
     }
@@ -221,7 +221,7 @@ function Backup() {
   return (
     <>
       <section className="card mt-3 space-y-3">
-        <p className="note">Your stocks with their notes, your scanners, and your risk and sizing, in a file you keep.</p>
+        <p className="note">Your stocks with their notes, your scanners and chart layouts, and your risk and sizing, in a file you keep.</p>
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary" onClick={() => void doExport()}>Export</button>
           <button className="btn" onClick={() => fileRef.current?.click()}>Import</button>

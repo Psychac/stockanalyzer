@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { defaultItems, defaultParams, fromSwitches, itemKey, itemLabel, newItem, paramProblem, plotSeries, readItems, studyOf, usesColor, whyNot, type ChartItem } from '../../domain/chartItems'
+import { useMemo, useState } from 'react'
+import { defaultParams, itemKey, itemLabel, newItem, paramProblem, plotSeries, studyOf, usesColor, whyNot, type ChartItem } from '../../domain/chartItems'
 import { FIELDS, STUDIES } from '../../domain/fields'
 import type { Study, Unit } from '../../domain/indicator'
 import { makeContext } from '../../domain/scanner'
@@ -8,16 +8,6 @@ import { price } from '../format'
 import { Icon } from './bits'
 import { plotCss } from './plotColors'
 import { Sheet } from './Sheet'
-
-const KEY = 'chartIndicators'
-const read = (key: string): unknown => { try { return JSON.parse(localStorage.getItem(key) ?? 'null') } catch { return null } }
-
-/** What is on the chart, remembered on this device. */
-export function useChartItems() {
-  const [items, setItems] = useState<ChartItem[]>(() => readItems(read(KEY)) ?? fromSwitches(read('chartOpts')) ?? defaultItems())
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(items)) } catch { /* storage may be unavailable */ } }, [items])
-  return [items, setItems] as const
-}
 
 const compact = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 })
 function show(v: number | null | undefined, unit: Unit | undefined) {

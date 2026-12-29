@@ -11,10 +11,10 @@ describe('parseBackup', () => {
   it('returns what a real export holds, unchanged', () => {
     const scanners = PRESETS.filter(p => !p.requires)
     expect(scanners.length).toBeGreaterThan(0)
-    expect(parseBackup(file({ scanners }))).toEqual({ scanners: JSON.parse(JSON.stringify(scanners)), shortlist: [item], settings })
+    expect(parseBackup(file({ scanners }))).toEqual({ scanners: JSON.parse(JSON.stringify(scanners)), shortlist: [item], layouts: [], settings })
   })
   it('accepts a file with sections left out', () => {
-    expect(parseBackup({ app: 'stock-analyzer', schema: 1 })).toEqual({ scanners: [], shortlist: [] })
+    expect(parseBackup({ app: 'stock-analyzer', schema: 1 })).toEqual({ scanners: [], shortlist: [], layouts: [] })
   })
   it('refuses other files and unknown versions', () => {
     for (const bad of [null, 'text', [], {}, { app: 'other', schema: 1 }]) expect(() => parseBackup(bad)).toThrow('Not an Advofin backup')
