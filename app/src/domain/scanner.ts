@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { isSme, isT2t } from './board'
+import { circuitLock, type Lock } from './circuit'
 import { UNCLASSIFIED, type Candle, type CandleSet, type Instrument, type Series, type Timeframe } from './types'
 import { FIELDS } from './fields'
 import type { EvalContext } from './indicator'
@@ -64,6 +65,8 @@ export const scannerSchema = z.object({
     includeSme: z.boolean().optional(),
     /** Leave out trade-for-trade stocks. */
     skipT2t: z.boolean().optional(),
+    /** Leave out stocks that look to have closed at their price limit. */
+    skipLocked: z.boolean().optional(),
   }),
   root: groupSchema,
   ranking: z.object({ trend: z.number(), relStrength: z.number(), volume: z.number(), momentum: z.number() }),
@@ -272,7 +275,7 @@ export function combineScore(factors: Factor[]): number | null {
 /* ───────────────────────── Running a scan ───────────────────────── */
 
 /** Left out for what kind of stock it is, or because that is not known: worth a mention, unlike a price outside the range. */
-export type LeftOut = 'sector' | 'sme' | 't2t'
+export type LeftOut = 'sector' | 'sme' | 't2t' | 'locked'
 
 export interface ScanResult {
   instrumentId: string
@@ -282,6 +285,8 @@ export interface ScanResult {
   close: number
   changePct: number
   board?: Instrument['board']
+  /** It looks to have closed at its price limit. */
+  lock?: Lock
   matched: boolean
   excludedBy: string | null
   /** Set when the stock fits otherwise, and was left out for one of the reasons a run counts. */
@@ -316,8 +321,9 @@ export function scanStock(config: ScannerConfig, set: CandleSet, benchmark: Cand
   if (n < 2) return null
   const ctx = makeContext(set, benchmark)
   const close = ctx.closes[n - 1]
+  const lock = set.timeframe === '1D' ? circuitLock(set.candles) ?? undefined : undefined
   const base = {
-    instrumentId: inst.id, symbol: inst.symbol, name: inst.name, sector: inst.sector, board: inst.board, close,
+    lock, instrumentId: inst.id, symbol: inst.symbol, name: inst.name, sector: inst.sector, board: inst.board, close,
     changePct: (close / ctx.closes[n - 2] - 1) * 100, asOf: set.asOf,
   }
   const u = config.universe
@@ -333,6 +339,7 @@ export function scanStock(config: ScannerConfig, set: CandleSet, benchmark: Cand
     if (inst.sector === UNCLASSIFIED) leftOut = 'sector'
   } else if (isSme(inst.board) && !u.includeSme) { excludedBy = 'SME stock'; leftOut = 'sme' }
   else if (isT2t(inst.board) && u.skipT2t) { excludedBy = 'Trade-for-trade stock'; leftOut = 't2t' }
+  else if (lock && u.skipLocked) { excludedBy = 'Closed at its price limit'; leftOut = 'locked' }
   if (excludedBy) return { ...base, matched: false, excludedBy, leftOut, score: null, factors: [], tree: null, warnings: [] }
 
   const tree = evalNode(ctx, config.root) as GroupResult
@@ -353,7 +360,7 @@ const count = (n: NonNullable<ScanRun['leftOut']>, r: ScanResult | null) => { if
 
 /** "Left out: 12 whose sector is not known, 34 SME." Null when there is nothing to say. */
 export function leftOutWords(n: ScanRun['leftOut']): string | null {
-  const parts = ([['sector', 'whose sector is not known'], ['sme', 'SME'], ['t2t', 'trade-for-trade']] as const).flatMap(([k, words]) => (n?.[k] ? [`${n[k].toLocaleString('en-IN')} ${words}`] : []))
+  const parts = ([['sector', 'whose sector is not known'], ['sme', 'SME'], ['t2t', 'trade-for-trade'], ['locked', 'at a price limit']] as const).flatMap(([k, words]) => (n?.[k] ? [`${n[k].toLocaleString('en-IN')} ${words}`] : []))
   return parts.length ? `Left out: ${parts.join(', ')}.` : null
 }
 

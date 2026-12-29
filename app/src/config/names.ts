@@ -3,7 +3,7 @@ import type { Config } from './schema'
 /** What each value is called on screen, in the forms and in the history. */
 export const NAMES = {
   capital: 'Capital for trading', riskPct: 'Risk per trade', maxPositionPct: 'Most in one stock', roundTripCostPct: 'Charges, buy and sell', rr1: 'First target, times risk', rr2: 'Second target, times risk',
-  minPrice: 'Lowest share price', minAvgTradedValueCr: 'Least traded a day', includeSme: 'Include SME stocks', skipT2t: 'Leave out trade-for-trade stocks',
+  minPrice: 'Lowest share price', minAvgTradedValueCr: 'Least traded a day', includeSme: 'Include SME stocks', skipT2t: 'Leave out trade-for-trade stocks', skipLocked: 'Leave out stocks at a price limit',
   trend: 'Trend alignment', relStrength: 'Relative strength', volume: 'Volume confirmation', momentum: 'Momentum',
   admitTurnover: 'Add a stock at', keepTurnover: 'Drop a stock below', recentSessions: 'Recent sessions', indices: 'Indices', nightly: 'Nightly jobs',
 } as const

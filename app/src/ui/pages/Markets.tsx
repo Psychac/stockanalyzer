@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { STATUSES } from '../../db/db'
 import { marks } from '../../domain/board'
+import { circuitLock, lockMark } from '../../domain/circuit'
 import { breadthWords, company, marketWords, say } from '../../domain/words'
 import { istDate } from '../../domain/time'
 import { isBehind, isGauge, type IndexLevel } from '../../indices'
@@ -155,7 +156,7 @@ function Watchlist({ rows }: { rows: WatchRow[] }) {
             <button className="row" onClick={() => openStock(r.item.instrumentId)}>
               <span className="min-w-0 flex-1 py-2">
                 <span className="line-clamp-2 text-base font-semibold leading-snug">{r.set ? company(r.set.instrument.name) : r.item.instrumentId.slice(4)}</span>
-                <span className={r.needsYou ? 'block text-[13px] font-semibold leading-snug' : 'note block'}>{r.set ? r.note : loading ? 'Loading prices…' : 'Tap to load its prices'}{marks(r.item.instrumentId, isSynthetic(r.set?.source ?? 'market') ? undefined : r.set?.instrument.board ?? listingFor(r.item.instrumentId).board)}</span>
+                <span className={r.needsYou ? 'block text-[13px] font-semibold leading-snug' : 'note block'}>{r.set ? r.note : loading ? 'Loading prices…' : 'Tap to load its prices'}{marks(r.item.instrumentId, isSynthetic(r.set?.source ?? 'market') ? undefined : r.set?.instrument.board ?? listingFor(r.item.instrumentId).board)}{r.set && lockMark(circuitLock(r.set.candles))}</span>
               </span>
               {r.set && <><Sparkline values={r.spark} /><span className="w-[76px] shrink-0 text-right"><span className="block text-base font-semibold">{price(r.last)}</span><Change value={r.changePct} /></span></>}
             </button>

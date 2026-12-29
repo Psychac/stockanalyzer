@@ -32,8 +32,8 @@ function Scanners() {
         </div>
         <div>
           <h3 className="font-semibold">Which stocks</h3>
-          <p className="note mt-0.5">For every scan, your own scanners included. SME stocks trade in fixed lots, often with few buyers. Trade-for-trade stocks cannot be sold on the day you buy them.</p>
-          {(['includeSme', 'skipT2t'] as const).map(k => (
+          <p className="note mt-0.5">For every scan, your own scanners included. SME stocks trade in fixed lots, often with few buyers. Trade-for-trade stocks cannot be sold on the day you buy them. A stock that closed at its price limit may have nobody on the other side.</p>
+          {(['includeSme', 'skipT2t', 'skipLocked'] as const).map(k => (
             <label key={k} className="flex min-h-11 items-center gap-2.5 text-sm">
               <input type="checkbox" className="size-5 accent-ink" checked={draft[k]} onChange={e => patch({ [k]: e.target.checked })} />
               {NAMES[k]}

@@ -16,6 +16,7 @@ These need the exchange sites or a broker login, which the work network blocks. 
 - [ ] **Index closing file.** Save `https://nsearchives.nseindia.com/content/indices/ind_close_all_24122026.csv` as `docs/samples/ind_close_all_24122026.csv`. *(For taking NSE index levels from NSE itself.)*
 - [ ] **NSE daily file.** Save `https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_24122026.csv` as `docs/samples/sec_bhavdata_full_24122026.csv`. *(To test delivery % on a real file.)*
 - [ ] **Surveillance file.** Save `https://nsearchives.nseindia.com/content/cm/REG1_IND241226.csv` as `docs/samples/REG1_IND241226.csv`. *(For marking stocks the exchange is watching, ASM and GSM.)*
+- [ ] **Price limits.** On NSE's site, look at the list of price band hitters (under Market data) after the close, and save it as `docs/samples/price-band-hitters.csv` together with that day's daily file, named as above. *(To see how often "at its limit" is right: the app works it out from the day's prices.)*
 - [ ] **Address of the Nifty IPO list.** On [niftyindices.com](https://www.niftyindices.com), open the Nifty IPO index and copy the link of its constituents download (it ends in `.csv`) here: ______ *(For the sectors of about 100 more companies.)*
 - [ ] **Breeze with the browser console open.** See "Security policy" under part 2.
 

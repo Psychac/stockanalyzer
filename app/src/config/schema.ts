@@ -56,6 +56,7 @@ const scanners = z.strictObject({
   minAvgTradedValueCr: z.number().nonnegative().nullable().default(5),
   includeSme: z.boolean().default(false),
   skipT2t: z.boolean().default(false),
+  skipLocked: z.boolean().default(false),
   ranking: z.strictObject({ trend: weight.default(3), relStrength: weight.default(2), volume: weight.default(2), momentum: weight.default(1) }).prefault({}),
 })
 export type ScannerDefaults = z.infer<typeof scanners>

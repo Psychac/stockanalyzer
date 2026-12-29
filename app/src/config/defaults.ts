@@ -40,9 +40,10 @@ market:
 scanners:
   minPrice: 50 # rupees
   minAvgTradedValueCr: 5 # rupees crore a day, 20-day average
-  # These two apply to every scan, your own scanners included. A scanner can also ask for them itself.
+  # These apply to every scan, your own scanners included. A scanner can also ask for them itself.
   includeSme: false # stocks on the SME platforms
   skipT2t: false # trade-for-trade stocks
+  skipLocked: false # stocks that look to have closed at their price limit
   # Weights, 0 to 5
   ranking:
     trend: 3

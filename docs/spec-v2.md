@@ -211,7 +211,7 @@ The daily ingest (Vercel cron at 20:00 IST) fetches NSE `sec_bhavdata_full` and 
 | SME stocks kept on BSE but dropped on NSE | Kept on both, above the same liquidity floors, and marked SME wherever they appear. Scans leave them out unless a config setting or the scanner includes them. They trade in fixed lots, so a trade plan rounds to whole lots |
 | Dropped stocks disappear from history | Kept with an inactive flag, so later backtests see them, in a file the app does not download |
 | NSE indices only from Upstox (undocumented) | NSE index closing file first; Upstox stays the fallback and the only source for BSE indices |
-| Silent failures | Telegram alert on any failed or one-sided day (alerts registry, first entry). Delayed on 29 Dec 2026, to be built later |
+| Silent failures | Telegram alert on any failed or one-sided day (alerts registry, first entry). Moved to Phase 10 on 29 Dec 2026 |
 | One fixed cron | Ingest, calendar and later jobs are registered; config decides which run each day; Run now takes a job and date range |
 
 ### Screens
@@ -225,7 +225,7 @@ The daily ingest (Vercel cron at 20:00 IST) fetches NSE `sec_bhavdata_full` and 
 - [ ] The nightly job runs unattended for 10 trading days; holidays produce no run and no warning.
 - [ ] Delivery % and flags match the exchange files for 20 sample stocks.
 - [ ] A stock that falls below the liquidity floor stays in history as inactive.
-- [ ] A broken source sends one Telegram alert and the other exchange still publishes.
+- [ ] When one exchange's source is broken, the run says so and the other exchange still publishes.
 
 ### Open items
 
@@ -591,6 +591,7 @@ Swing tab → Strategies: cards per strategy (mode, equity curve, drawdown, flag
 - [ ] A 10-year backtest completes and matches a hand-checked sample month.
 - [ ] Charge tests reproduce the check values.
 - [ ] Paper mode completes a full monthly cycle for momentum rotation.
+- [ ] A broken data source sends one Telegram alert (moved here from Phase 1).
 
 ### Open items
 

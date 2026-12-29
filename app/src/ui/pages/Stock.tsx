@@ -1,6 +1,7 @@
 import { lazy, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { STATUSES, type ShortlistStatus } from '../../db/db'
 import { boardWords, isSme } from '../../domain/board'
+import { circuitLock, lockWords } from '../../domain/circuit'
 import { STUDIES } from '../../domain/fields'
 import { isIntraday } from '../../domain/timeframes'
 import { sizePosition } from '../../domain/trade'
@@ -130,6 +131,7 @@ function StockView({ set }: { set: CandleSet }) {
   const plans = useMemo(() => judge(set, [settings.rr1, settings.rr2]), [set, settings.rr1, settings.rr2])
   const [picked, setPicked] = useState<string | null>(null)
   const plan = plans.find(p => p.strategyId === picked) ?? bestPlan(plans)!
+  const lock = circuitLock(set.candles)
   const { board, lot } = isSynthetic(set.source) ? {} : listingFor(id)
   const sizing = plan.riskPerShare > 0 ? sizePosition({ lot, capital: settings.capital, riskPct: settings.riskPct, entry: plan.entry, stop: plan.stop, maxPositionPct: settings.maxPositionPct, roundTripCostPct: settings.roundTripCostPct }) : null
 
@@ -147,7 +149,7 @@ function StockView({ set }: { set: CandleSet }) {
       <Bar id={id} />
       <Head name={company(set.instrument.name)} value={`₹${price(last.c)}`} change={(last.c / c[c.length - 2].c - 1) * 100} when={when}>
         <p className="mt-3 text-[19px] font-semibold leading-snug text-balance">{planHeadline(plan, plan.kind, c, now)}</p>
-        {boardWords(board, lot).map(w => <p key={w} className="mt-2 rounded-xl bg-hint p-3 text-sm">{w}</p>)}
+        {[...(lock ? [lockWords(lock)] : []), ...boardWords(board, lot)].map(w => <p key={w} className="mt-2 rounded-xl bg-hint p-3 text-sm">{w}</p>)}
         {plan.provisional && plan.state !== 'watching' && <p className="mt-1 text-sm text-warn">Not final until today&rsquo;s close.</p>}
       </Head>
       {/* Lines only when there is something to act on: drawn for a stock with no setup, they would read as a suggestion. */}

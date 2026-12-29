@@ -4,6 +4,8 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-29 | "Closed at its price limit" is worked out from the day's prices: a close at the high or low, within one price step of a 2, 5, 10 or 20% move. Texts say "looks", and scans leave such stocks in unless told otherwise | The daily files do not give the limits, and nothing extra has to be stored or downloaded. It can be wrong by chance, and has not been compared with the exchange's list yet | NSE's file of price bands, once a real copy is there |
+| 2026-12-29 | The Phase 1 check that a failed source sends a Telegram alert moves to Phase 10. That the other exchange still publishes stays in Phase 1 | Chosen by the owner. Phase 10 is the first phase that needs Telegram for something else | Keep Phase 1 open for it |
 | 2026-12-29 | Telegram alerts are delayed. Until then a failed run shows only under Data and jobs and in Vercel's log | Chosen by the owner. The Phase 1 check that needs an alert stays open | Build them next |
 | 2026-12-29 | SME and trade-for-trade come from the series (NSE: BE, SM, ST) and the group (BSE: T, XT, Z, M, MS, MT) in the daily files, stored as the days on which they changed | Point in time for backtests, at almost no size. The codes are from published guides, except that BSE's MS is taken as SME | A value for every day; only today's status |
 | 2026-12-29 | NSE's BZ and SZ series stay out | They are for companies that break the listing rules, and were not kept before | Keep them, marked |

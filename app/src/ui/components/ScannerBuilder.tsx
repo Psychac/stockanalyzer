@@ -125,7 +125,7 @@ export function ScannerBuilder({ initial, sectors, onSave, onCancel, isNew }: { 
               {sectors.map(s => <button key={s} className="pill" aria-pressed={draft.universe.sectors.includes(s)} onClick={() => toggleSector(s)}><span>{s}</span></button>)}
             </div>
             <p className="mt-1 text-[13px] text-mute">{draft.universe.sectors.length ? `${draft.universe.sectors.length} sector(s) selected. Stocks whose sector is not known are left out.` : 'All sectors'}</p>
-            {([['includeSme', 'Include SME stocks'], ['skipT2t', 'Leave out trade-for-trade stocks']] as const).map(([k, words]) => (
+            {([['includeSme', 'Include SME stocks'], ['skipT2t', 'Leave out trade-for-trade stocks'], ['skipLocked', 'Leave out stocks at a price limit']] as const).map(([k, words]) => (
               <label key={k} className="mt-1 flex min-h-11 items-center gap-2.5 text-sm">
                 <input type="checkbox" className="size-5 accent-ink" checked={!!draft.universe[k]} onChange={e => setDraft({ ...draft, universe: { ...draft.universe, [k]: e.target.checked } })} />
                 {words}

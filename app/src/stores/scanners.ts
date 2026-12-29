@@ -58,9 +58,9 @@ async function scan(cfg: ScannerConfig, o: Omit<LazyScan, 'cancelled'>, alsoCanc
   started.set(cfg.id, mine)
   const cancelled = () => started.get(cfg.id) !== mine || alsoCancelled()
   // The settings for every scan add to what the scanner itself asks for.
-  const { includeSme, skipT2t } = useConfig.getState().values.scanners
+  const { includeSme, skipT2t, skipLocked } = useConfig.getState().values.scanners
   const { universe } = cfg
-  const run = await runScannerLazy({ ...cfg, universe: { ...universe, includeSme: universe.includeSme || includeSme, skipT2t: universe.skipT2t || skipT2t } }, { ...o, cancelled })
+  const run = await runScannerLazy({ ...cfg, universe: { ...universe, includeSme: universe.includeSme || includeSme, skipT2t: universe.skipT2t || skipT2t, skipLocked: universe.skipLocked || skipLocked } }, { ...o, cancelled })
   if (!run || cancelled()) return
   set({ runs: { ...get().runs, [cfg.id]: run } })
   await db.scanRuns.put({ ...run, id: cfg.id })
