@@ -28,15 +28,15 @@ export function checkThrottle(state: ThrottleState | null, mode: IngestMode, now
 }
 
 /** "Fully successful": it reached the end of what the exchanges have published, with nothing failing along the way. */
-export const isFullSuccess = (r: { stopped?: string | null; metaError?: string }) =>
-  !r.metaError && (!r.stopped || /not published yet/.test(r.stopped))
+export const isFullSuccess = (r: { stopped?: string | null; metaError?: string; behind?: unknown[] }) =>
+  !r.metaError && !r.behind?.length && (!r.stopped || /not published yet/.test(r.stopped))
 
 /** A stop that needs attention (a failed download, changed file format), as opposed to running out of time or waiting for the exchanges. */
 export const isProblemStop = (r: { stopped?: string | null }) =>
-  !!r.stopped && !r.stopped.includes(BUDGET_STOP) && !/not published yet|only one exchange/.test(r.stopped)
+  !!r.stopped && !r.stopped.includes(BUDGET_STOP) && !/not published yet/.test(r.stopped)
 
 /** The state after a run that returned `r` for `mode`. */
-export function recordRun(state: ThrottleState | null, mode: IngestMode, r: { stopped?: string | null; metaError?: string }, now: number): ThrottleState {
+export function recordRun(state: ThrottleState | null, mode: IngestMode, r: { stopped?: string | null; metaError?: string; behind?: unknown[] }, now: number): ThrottleState {
   const next: ThrottleState = { done: { ...(state?.done ?? {}) } }
   if (r.stopped?.includes(BUDGET_STOP)) next.pending = true
   // A rebuild is spread over several calls and only its first carries the flag, so it counts as soon as it has started.

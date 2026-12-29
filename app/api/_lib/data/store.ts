@@ -1,6 +1,6 @@
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { del, list, put } from '@vercel/blob'
-import type { Part } from './history.js'
+import type { Exchange, Part } from './history.js'
 
 /** `rev` counts rewrites of the published files; a client whose cache has a lower rev downloads again even for the same date. */
 export interface FileRef { file: string; date: string; rev?: number }
@@ -11,7 +11,9 @@ export interface Manifest {
   dataVersion?: number
   /** Last session folded into the history, or null before the first run. */
   latestDate: string | null
-  /** One snapshot per exchange, and one of the inactive stocks, which only the server reads. All share `latestDate`. */
+  /** The last session of each exchange: one whose file is late or broken stays behind `latestDate` until it has caught up. */
+  latest?: Partial<Record<Exchange, string>>
+  /** One snapshot per exchange, and one of its inactive stocks, which only the server reads. Each has its own date. */
   snapshots: Partial<Record<Part, FileRef>>
   /** Single-day updates after the snapshots, oldest first, one file per part per day. */
   deltas: (FileRef & { ex: Part })[]

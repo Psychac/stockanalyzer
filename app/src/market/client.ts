@@ -2,11 +2,13 @@ import { applyDay, boardNow, type DayRow, type Exchange, type History } from '..
 import type { Board } from '../domain/board'
 import { UNCLASSIFIED, type Candle, type CandleSet, type Instrument } from '../domain/types'
 import { sessionOpen } from '../domain/time'
-import { REFRESH_COOLDOWN_MS, needsRefresh } from '../../api/_lib/data/refresh'
+import { REFRESH_COOLDOWN_MS, lagging, latestOf, needsRefresh } from '../../api/_lib/data/refresh'
 
 /** What `GET /api/data/manifest` returns. Mirrors the server's type (which cannot be imported: it pulls in Node modules). */
 export interface Manifest {
   latestDate: string | null
+  /** The last session of each exchange. */
+  latest?: Partial<Record<Exchange, string>>
   snapshots: Partial<Record<Exchange, { file: string; date: string; rev?: number }>>
   deltas: { file: string; date: string; ex: Exchange }[]
   indices: { file: string; date: string } | null
@@ -85,7 +87,8 @@ export async function syncExchange(
   ex: Exchange, m: Manifest, cache: MarketCache, net: Net, onBytes?: (loaded: number, total: number) => void,
 ): Promise<{ history: History; date: string; kind: SyncKind } | null> {
   const snap = m.snapshots[ex]
-  if (!snap || !m.latestDate) return null
+  const target = latestOf(m, ex)
+  if (!snap || !target) return null
   const cached = await cache.get(ex)
   const url = (file: string) => {
     const u = m.urls[file]
@@ -103,7 +106,7 @@ export async function syncExchange(
 
   // A snapshot rewritten with the same date (new metadata) has a higher rev: a cache built from an older rev must not be reused.
   const current = !!cached && (cached.rev ?? 0) >= (snap.rev ?? 0)
-  if (cached && current && cached.date === m.latestDate) return { history: cached.history, date: cached.date, kind: 'none' }
+  if (cached && current && cached.date === target) return { history: cached.history, date: cached.date, kind: 'none' }
   // Deltas continue from the snapshot, so a cache at or after the snapshot date can be brought forward with them alone.
   if (cached && current && cached.date >= snap.date) {
     const h = cached.history
@@ -117,6 +120,12 @@ export async function syncExchange(
   const date = h.dates[h.dates.length - 1] ?? snap.date
   await cache.put(ex, h, date, snap.rev ?? 0)
   return { history: h, date, kind: 'snapshot' }
+}
+
+/** Says so when one exchange's prices are older than the other's. Null when they are of the same day. */
+export function behindNote(m: Manifest, exs: readonly Exchange[] = ['NSE', 'BSE']): string | null {
+  const late = lagging(m).filter(ex => exs.includes(ex))
+  return late.length ? `${late.map(ex => `${ex} prices are still those of ${latestOf(m, ex) || 'no day yet'}`).join(', ')}: its newer file is late or could not be read. The rest is up to ${m.latestDate}.` : null
 }
 
 export async function fetchIndexBars(m: Manifest, net: Net = realNet): Promise<{ id: string; name: string; candles: Candle[] }[]> {

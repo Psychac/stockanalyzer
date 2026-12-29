@@ -27,6 +27,7 @@ export type IndexConfig = z.infer<typeof index>
 const market = z.strictObject({
   admitTurnover: z.number().nonnegative().default(5_000_000),
   keepTurnover: z.number().nonnegative().default(2_500_000),
+  waitDays: z.number().int().min(1).max(30).default(5),
   recentSessions: z.number().int().min(1).max(260).default(20),
   indices: z.array(index).min(1).default([
     { id: 'NSE:NIFTY50', name: 'Nifty 50', upstox: 'NSE_INDEX|Nifty 50' },

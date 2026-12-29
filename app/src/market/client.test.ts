@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyDay, emptyHistory, type DayRow, type Exchange, type History } from '../../api/_lib/data/history'
 import { runScannerLazy, newGroup, newRule, fieldOperand as f, valueOperand as val, type ScannerConfig } from '../domain/scanner'
-import { fetchIndexBars, syncExchange, toCandleSet, type Manifest, type MarketCache, type Net } from './client'
+import { behindNote, fetchIndexBars, syncExchange, toCandleSet, type Manifest, type MarketCache, type Net } from './client'
 
 const row = (ex: Exchange, sym: string, c: number, pc = c, v = 1_000_000): DayRow => ({ id: `${ex}:${sym}`, ex, sym, o: c, h: c, l: c, c, pc, v })
 const days = ['2026-10-23', '2026-10-26', '2026-10-27', '2026-10-28']
@@ -43,6 +43,21 @@ describe('candles from the published history', () => {
     applyDay(h, days[3], [row('NSE', 'AAA', 10000), row('NSE', 'NEW', 10000)])
     expect(toCandleSet(h, 'NSE:AAA')!.candles.map(c => [c.d, c.gap])).toEqual([[45, undefined], [undefined, 2]])
     expect(toCandleSet(h, 'NSE:NEW')!.candles[0].gap).toBeUndefined() // not listed before is not a gap
+  })
+})
+
+describe('an exchange that is behind', () => {
+  it('counts as current at its own last day, and is named', async () => {
+    const { manifest, net, fetched } = publish('BSE', '2026-10-26', '2026-10-27')
+    const m: Manifest = { ...manifest, latestDate: '2026-10-28', latest: { NSE: '2026-10-28', BSE: '2026-10-27' } }
+    const cache = memCache()
+    expect((await syncExchange('BSE', m, cache, net))!.date).toBe('2026-10-27')
+    const n = fetched.length
+    expect((await syncExchange('BSE', m, cache, net))!.kind).toBe('none')
+    expect(fetched).toHaveLength(n)
+    expect(behindNote(m)).toMatch(/^BSE prices are still those of 2026-10-27/)
+    expect(behindNote(m, ['NSE'])).toBeNull()
+    expect(behindNote(manifest)).toBeNull()
   })
 })
 

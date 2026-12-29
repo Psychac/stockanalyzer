@@ -23,6 +23,8 @@ market:
   admitTurnover: 5000000
   keepTurnover: 2500000
   recentSessions: 20
+  # When one exchange has a day and the other's file is missing, wait this many days for it before going on without.
+  waitDays: 5
   # Shown in this order. "upstox" is the name of the index at Upstox, where its prices come from.
   indices:
     - { id: "NSE:NIFTY50", name: Nifty 50, upstox: "NSE_INDEX|Nifty 50" }

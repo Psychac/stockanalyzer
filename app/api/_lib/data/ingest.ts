@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
-import { PARTS, admissible, applyDay, emptyHistory, mergeHistories, partOf, sliceOf, updateActive, type DayRow, type History } from './history.js'
-import { buildPulse } from './pulse.js'
-import { afterClose } from './refresh.js'
+import { EXCHANGES, admissible, applyDay, emptyHistory, lastDate, mergeHistories, partOf, partsOf, sliceOf, updateActive, type DayRow, type Exchange, type History } from './history.js'
+import { buildPulse, type Pulse } from './pulse.js'
+import { afterClose, latestOf } from './refresh.js'
 import { buildSearchIndex, enrichHistory, enrichRow, type Meta } from './meta.js'
 import { emptyManifest, type FileRef, type Manifest, type Store } from './store.js'
 import { holidayOn, isTradingDay, isWeekend } from '../../../src/domain/calendar.js'
@@ -13,7 +13,9 @@ import entries from '../sources/index.js'
 
 /**
  * Daily ingest. One routine serves both the nightly cron (one new day) and the first-time backfill (about a year of days):
- * it advances the stored history day by day from wherever it stopped, so an interrupted run simply continues next time.
+ * it advances the stored history day by day from wherever it stopped, so an interrupted run simply continues next time. Each
+ * exchange has a history and dates of its own: when one fails, the other goes on, and the late one catches up in order. A day is
+ * never filled in afterwards, because the days after it would by then be adjusted to the wrong previous close.
  *
  * Write budget on Vercel Hobby (2,000 uploads a month): a few new days are written as small delta files; a long catch-up, or a
  * week of deltas, is folded into one new snapshot. So a normal month costs roughly 40 uploads.
@@ -51,6 +53,9 @@ export interface Options {
   onDay?: (date: string) => void
 }
 
+/** An exchange that could not be brought up to date. `waiting`: its file is not there yet, which is no fault. */
+export interface Behind { ex: Exchange; latest: string; date: string; why: string; waiting: boolean }
+
 export interface Result {
   applied: string[]
   skipped: string[]
@@ -60,7 +65,10 @@ export interface Result {
   rebuilt?: boolean
   /** The holiday that closes the market today, if there is one. */
   holiday?: string
-  /** Days applied with one exchange's file missing (an older day, so not just late). Its stocks have no bar that day. */
+  behind?: Behind[]
+  /** The last session of each exchange. */
+  latest?: Partial<Record<Exchange, string>>
+  /** Days given up on for one exchange: the other has them, and the file did not come. Its stocks have no bar that day. */
   oneSided?: { date: string; missing: 'NSE' | 'BSE' }[]
   /** True when a rebuild is still catching up: its progress is saved, but the published data is unchanged. */
   staged?: boolean
@@ -105,22 +113,27 @@ const filesOf = (x: Manifest): string[] => [
   ...Object.values(x.snapshots).map(r => r?.file), ...x.deltas.map(d => d.file), x.search?.file, x.pulse?.file, x.indices?.file, x.meta?.file,
 ].filter((f): f is string => !!f)
 
-/** Rebuild history from the latest snapshot plus deltas. */
-async function load(store: Store, m: Manifest): Promise<History> {
-  const parts: History[] = []
-  for (const ex of PARTS) {
-    const ref = m.snapshots[ex]
-    const p = ref ? await store.getJson<History>(ref.file) : null
-    if (p) parts.push(p)
+type Histories = Record<Exchange, History>
+
+/** Rebuild the histories from the latest snapshots plus deltas. */
+async function load(store: Store, m: Manifest): Promise<Histories> {
+  const one = async (ex: Exchange): Promise<History> => {
+    const parts: History[] = []
+    for (const part of partsOf(ex)) {
+      const ref = m.snapshots[part]
+      const p = ref ? await store.getJson<History>(ref.file) : null
+      if (p) parts.push(p)
+    }
+    const out = parts.length ? mergeHistories(parts) : emptyHistory()
+    const deltas = m.deltas.filter(d => partsOf(ex).includes(d.ex))
+    for (const date of [...new Set(deltas.map(d => d.date))].sort()) {
+      const rows: DayRow[] = []
+      for (const d of deltas) if (d.date === date) rows.push(...((await store.getJson<DayRow[]>(d.file)) ?? []))
+      applyDay(out, date, rows)
+    }
+    return out
   }
-  const out = parts.length ? mergeHistories(parts) : emptyHistory()
-  const dates = [...new Set(m.deltas.map(d => d.date))].sort()
-  for (const date of dates) {
-    const rows: DayRow[] = []
-    for (const d of m.deltas) if (d.date === date) rows.push(...((await store.getJson<DayRow[]>(d.file)) ?? []))
-    applyDay(out, date, rows)
-  }
-  return out
+  return { NSE: await one('NSE'), BSE: await one('BSE') }
 }
 
 /** `old` fills in the industries of a list that failed this time. */
@@ -212,38 +225,61 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   const res: Result = { applied: [], skipped: [], stopped: null, latestDate: m.latestDate, wrote: [], ...(rebuild ? { rebuilt: true } : {}) }
   if (metaError.v) res.metaError = metaError.v
   if (industryIssues.length) res.industryIssues = industryIssues
-  const newDays: { date: string; rows: DayRow[] }[] = []
+  const newDays: { date: string; ex: Exchange; rows: DayRow[] }[] = []
+  const daysIn = (list: { date: string }[]) => new Set(list.map(x => x.date)).size
 
-  let d = m.latestDate ? addDays(m.latestDate, 1) : opts.startDate ?? addDays(today, -380)
-  for (; d <= today; d = addDays(d, 1)) {
+  const first = opts.startDate ?? addDays(today, -380)
+  const from: Record<Exchange, string> = { NSE: first, BSE: first }
+  for (const ex of EXCHANGES) if (lastDate(h[ex])) from[ex] = addDays(lastDate(h[ex]), 1)
+  /** Exchanges that go no further in this run, and why. `notOut`: nobody has published today yet. */
+  const held: Partial<Record<Exchange, { date: string; why: string; kind: 'error' | 'waiting' | 'notOut' }>> = {}
+
+  for (let d = EXCHANGES.map(ex => from[ex]).sort()[0]; d <= today; d = addDays(d, 1)) {
+    if (PRICES.every(s => held[s.exchange])) break
     // Special sessions can fall on a weekend. A past holiday is still asked for: the exchanges sometimes move one, and a day
     // left out here could not be added later.
     if (isWeekend(d) && !isTradingDay(d)) continue
     const holiday = d === today ? holidayOn(d) : null
     if (holiday) { res.holiday = holiday; break }
-    if (deps.now() - t0 > budget || newDays.length >= (opts.maxDays ?? 400)) { res.stopped = 'time budget reached; run again to continue'; break }
+    const pending = PRICES.filter(s => !held[s.exchange] && from[s.exchange] <= d)
+    if (!pending.length) continue
+    if (deps.now() - t0 > budget || daysIn(newDays) >= (opts.maxDays ?? 400)) { res.stopped = 'time budget reached; run again to continue'; break }
     opts.onDay?.(d)
-    const files = await Promise.all(PRICES.map(async source => ({ exchange: source.exchange, day: await fetchDay(deps, source, d, config) })))
-    const err = files.map(f => f.day).find(o => o.kind === 'error')
-    if (err) { res.stopped = `${d}: ${err.why}`; break }
-    const rows = files.flatMap(f => (f.day.kind === 'rows' ? f.day.rows : [])).map(r => enrichRow(r, meta))
-    const missing = files.filter(f => f.day.kind !== 'rows').map(f => f.exchange)
-    const recent = d >= addDays(today, -1)
-    if (!rows.length) {
-      // Both missing: a holiday if it is past, or simply not published yet if it is today.
-      if (d === today) { res.stopped = 'today is not published yet'; break }
-      res.skipped.push(d)
-      continue
+    const files = await Promise.all(pending.map(async source => ({ ex: source.exchange, day: await fetchDay(deps, source, d, config) })))
+    for (const { ex, day } of files) {
+      if (day.kind === 'error') held[ex] = { date: d, why: day.why, kind: 'error' }
+      if (day.kind !== 'rows') continue
+      const kept = admissible(h[ex], day.rows.map(r => enrichRow(r, meta)), config.admitTurnover)
+      applyDay(h[ex], d, kept)
+      newDays.push({ date: d, ex, rows: kept })
+      if (!res.applied.includes(d)) res.applied.push(d)
     }
-    if (missing.length && recent) { res.stopped = `${d}: only one exchange has published so far`; break }
-    // An older day with only one file is either a one-exchange holiday (rare, real) or a bad download. Blocking on it would stall
-    // every later day, so it is applied but reported, never silent.
-    for (const ex of missing) (res.oneSided ??= []).push({ date: d, missing: ex })
-    const kept = admissible(h, rows, config.admitTurnover)
-    applyDay(h, d, kept)
-    newDays.push({ date: d, rows: kept })
-    res.applied.push(d)
-    res.latestDate = d
+    const recent = d >= addDays(today, -config.waitDays)
+    for (const { ex, day } of files) {
+      if (day.kind !== 'missing') continue
+      const others = EXCHANGES.filter(x => x !== ex)
+      if (others.some(x => h[x].dates.includes(d))) {
+        // The other exchange has this day, so there was a session. Wait for the file; an old one that never came is given up on,
+        // and reported, or it would stall this exchange for good.
+        if (recent) held[ex] = { date: d, why: 'its file is not out yet', kind: 'waiting' }
+        else (res.oneSided ??= []).push({ date: d, missing: ex })
+      } else if (d === today) held[ex] = { date: d, why: 'not published yet', kind: 'notOut' }
+      // The other exchange cannot tell whether this was a holiday, so the calendar decides.
+      else if (recent && isTradingDay(d) && others.some(x => held[x])) held[ex] = { date: d, why: 'its file is not out yet', kind: 'waiting' }
+      else if (!res.skipped.includes(d)) res.skipped.push(d)
+    }
+  }
+  const latest: Partial<Record<Exchange, string>> = {}
+  for (const ex of EXCHANGES) if (lastDate(h[ex])) latest[ex] = lastDate(h[ex])
+  res.latest = latest
+  res.latestDate = EXCHANGES.map(ex => lastDate(h[ex])).sort().at(-1) || null
+  const holds = EXCHANGES.flatMap(ex => (held[ex] ? [{ ex, ...held[ex] }] : []))
+  const failed = holds.filter(x => x.kind === 'error')
+  if (failed.length === PRICES.length) res.stopped ??= `${failed[0].date}: ${failed[0].why}`
+  else {
+    if (holds.some(x => x.kind === 'notOut')) res.stopped ??= 'today is not published yet'
+    const behind = holds.filter(x => x.kind !== 'notOut').map(({ ex, date, why, kind }): Behind => ({ ex, latest: lastDate(h[ex]), date, why, waiting: kind === 'waiting' }))
+    if (behind.length) res.behind = behind
   }
 
   if (!newDays.length && !metaFresh) {
@@ -264,30 +300,34 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
     }
     return res
   }
-  // Published data is only replaced once the rebuild has reached the session the old data already had.
-  const publishing = !rebuild || (res.latestDate ?? '') >= (previous.latestDate ?? '')
+  // Published data is only replaced once the rebuild has reached the sessions the old data already had.
+  const publishing = !rebuild || EXCHANGES.every(ex => lastDate(h[ex]) >= latestOf(previous, ex))
   if (!publishing) res.staged = true
-  if (metaFresh && meta) enrichHistory(h, meta)
+  if (metaFresh && meta) for (const ex of EXCHANGES) enrichHistory(h[ex], meta)
 
   const urls = { ...m.urls }
   // Manifests written before revisions existed have no `rev`; treat that as 0 rather than producing NaN.
   const rev = (m.rev ?? 0) + 1
-  const next: Manifest = { ...m, dataVersion: DATA_VERSION, latestDate: res.latestDate, updatedAt: new Date(deps.now()).toISOString(), urls }
+  const next: Manifest = { ...m, dataVersion: DATA_VERSION, latestDate: res.latestDate, latest, updatedAt: new Date(deps.now()).toISOString(), urls }
   const stale: string[] = []
-  const foldIntoSnapshot = rebuild || metaFresh || !m.snapshots.NSE || newDays.length > 3 || new Set(m.deltas.map(x => x.date)).size + newDays.length > 7
+  const foldIntoSnapshot = rebuild || metaFresh || EXCHANGES.some(ex => latest[ex] && !m.snapshots[ex]) || daysIn(newDays) > 3 || daysIn(m.deltas) + daysIn(newDays) > 7
   if (foldIntoSnapshot) {
-    updateActive(h, config)
     next.snapshots = {}
-    for (const ex of PARTS) {
-      const slice = sliceOf(h, ex)
-      if (ex === 'INACTIVE' && !Object.keys(slice.stocks).length) continue
-      const file = `snapshot-${ex}-${res.latestDate}-r${rev}.json.gz`
-      urls[file] = await deps.store.putJson(file, slice)
-      res.wrote.push(file)
-      next.snapshots[ex] = { file, date: res.latestDate!, rev }
+    for (const ex of EXCHANGES) {
+      const date = latest[ex]
+      if (!date) continue
+      updateActive(h[ex], config)
+      for (const part of partsOf(ex)) {
+        const slice = sliceOf(h[ex], part)
+        if (part !== ex && !Object.keys(slice.stocks).length) continue
+        const file = `snapshot-${part}-${date}-r${rev}.json.gz`
+        urls[file] = await deps.store.putJson(file, slice)
+        res.wrote.push(file)
+        next.snapshots[part] = { file, date, rev }
+      }
     }
     const searchFile = `search-${res.latestDate}-r${rev}.json.gz`
-    urls[searchFile] = await deps.store.putJson(searchFile, buildSearchIndex(h))
+    urls[searchFile] = await deps.store.putJson(searchFile, buildSearchIndex({ version: 1, dates: [res.latestDate!], stocks: { ...h.NSE.stocks, ...h.BSE.stocks } }))
     res.wrote.push(searchFile)
     if (m.search) stale.push(m.search.file)
     next.search = { file: searchFile, date: res.latestDate!, rev }
@@ -307,8 +347,8 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   } else {
     next.deltas = [...m.deltas]
     for (const day of newDays) {
-      for (const ex of PARTS) {
-        const rows = day.rows.filter(r => partOf(h.stocks[r.id] ?? r) === ex)
+      for (const ex of partsOf(day.ex)) {
+        const rows = day.rows.filter(r => partOf(h[day.ex].stocks[r.id] ?? r) === ex)
         if (!rows.length) continue
         const file = `delta-${ex}-${day.date}.json.gz`
         urls[file] = await deps.store.putJson(file, rows)
@@ -319,8 +359,11 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   }
 
   if (newDays.length || metaFresh) {
-    const pulseFile = `pulse-${res.latestDate}-r${next.rev ?? rev}.json.gz`
-    urls[pulseFile] = await deps.store.putJson(pulseFile, buildPulse(h))
+    // Files are cached for a year, so one made while an exchange is behind is named after that too.
+    const late = EXCHANGES.filter(ex => latest[ex] !== res.latestDate).map(ex => `-${ex}-${latest[ex] ?? 'none'}`).join('')
+    const pulseFile = `pulse-${res.latestDate}${late}-r${next.rev ?? rev}.json.gz`
+    const pulse: Pulse = { ...buildPulse(h.NSE), ...buildPulse(h.BSE), date: res.latestDate! }
+    urls[pulseFile] = await deps.store.putJson(pulseFile, pulse)
     res.wrote.push(pulseFile)
     if (m.pulse && m.pulse.file !== pulseFile) stale.push(m.pulse.file)
     next.pulse = { file: pulseFile, date: res.latestDate!, rev: next.rev }

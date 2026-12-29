@@ -15,12 +15,12 @@ describe('ingest throttle', () => {
   it('treats "today is not published yet" as a success, but not a failure, a metadata error or a time-budget stop', () => {
     expect(isFullSuccess({ stopped: 'today is not published yet' })).toBe(true)
     expect(isFullSuccess({ stopped: '2026-10-28: HTTP 503 for https://x' })).toBe(false)
-    expect(isFullSuccess({ stopped: '2026-10-28: only one exchange has published so far' })).toBe(false)
+    expect(isFullSuccess({ stopped: null, behind: [{ ex: 'BSE' }] })).toBe(false)
     expect(isFullSuccess({ stopped: null, metaError: 'HTTP 503' })).toBe(false)
     expect(isFullSuccess(budget)).toBe(false)
   })
   it('does not start a cooldown after a partial run, so it can be retried straight away', () => {
-    const s = recordRun(null, 'update', { stopped: '2026-10-28: only one exchange has published so far' }, T)
+    const s = recordRun(null, 'update', { stopped: null, behind: [{ ex: 'BSE' }] }, T)
     expect(checkThrottle(s, 'update', T + 1000)).toEqual({ limited: false })
   })
   it('keeps kinds apart: a finished update does not block a company-info refresh', () => {

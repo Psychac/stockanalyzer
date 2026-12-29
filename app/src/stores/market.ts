@@ -3,7 +3,8 @@ import { boardNow, type Exchange, type History } from '../../api/_lib/data/histo
 import type { Board } from '../domain/board'
 import type { Candle, CandleSet } from '../domain/types'
 import { clearMarketCache, loadMarketMeta, marketCache, type MarketMeta } from '../db/db'
-import { MarketUnavailable, catchUp, fetchIndexBars, fetchManifest, fetchPulse, fetchSearchIndex, realNet, syncExchange, toCandleSet, type Pulse, type SearchItem } from '../market/client'
+import { latestOf } from '../../api/_lib/data/refresh'
+import { MarketUnavailable, behindNote, catchUp, fetchIndexBars, fetchManifest, fetchPulse, fetchSearchIndex, realNet, syncExchange, toCandleSet, type Pulse, type SearchItem } from '../market/client'
 import { loadMaster } from '../providers/breeze/master'
 import { clearProblem, errText, reportProblem } from './problems'
 
@@ -19,6 +20,8 @@ interface MarketState {
   indexHistory: ReadonlyMap<string, IndexHistory>
   /** Latest session the shared data covers, known as soon as the manifest is read. */
   publishedDate: string | null
+  /** Set when one exchange is behind the other. */
+  behind: string | null
   /** Recent closes per index, for the dashboard's sparkline. */
   indexSpark: Record<string, number[]>
   /** Whole-market summary; null until published. */
@@ -29,7 +32,7 @@ interface MarketState {
 
 export const useMarket = create<MarketState>(() => ({
   market: { status: 'idle', message: null, progress: null, date: null, counts: {} },
-  searchIndex: null, marketSectors: [], indexHistory: new Map(), indexSpark: {}, publishedDate: null, pulse: null, marketMeta: {},
+  searchIndex: null, marketSectors: [], indexHistory: new Map(), indexSpark: {}, publishedDate: null, behind: null, pulse: null, marketMeta: {},
 }))
 const get = useMarket.getState
 const set = useMarket.setState
@@ -100,13 +103,14 @@ export const loadMarketData = (exchanges: Exchange[]) => inTurn(async (): Promis
   try {
     const m = await fetchManifest()
     for (const ex of exchanges) {
-      if (histories[ex] && histories[ex].date === m.latestDate) continue
+      if (histories[ex] && histories[ex].date === latestOf(m, ex)) continue
       const r = await syncExchange(ex, m, marketCache, realNet, (loaded, total) => set({ market: { ...get().market, progress: { loaded, total } } }))
       if (!r) throw new MarketUnavailable(`${ex} market data has not been published.`)
       store(ex, r.history, r.date)
     }
     nseNames ??= await loadMaster().then(rows => new Map(rows.map(r => [r.symbol, r.name]))).catch(() => new Map<string, string>())
-    set({ market: { status: 'ready', message: null, progress: null, date: m.latestDate, counts: countsOf() } })
+    // The date is that of the exchange that is furthest behind, so nothing is taken for newer than it is.
+    set({ market: { status: 'ready', message: behindNote(m, exchanges), progress: null, date: exchanges.map(ex => latestOf(m, ex)).sort()[0] || null, counts: countsOf() } })
     void refreshMarketMeta()
     void loadSearchIndex()
     return true
@@ -153,7 +157,7 @@ const PULSE = 'Market summary'
 export async function loadIndices(askBackend = true) {
   try {
     const manifest = await fetchManifest()
-    set({ publishedDate: manifest.latestDate })
+    set({ publishedDate: manifest.latestDate, behind: behindNote(manifest) })
     if (askBackend) void catchUp(manifest).then(changed => {
       if (!changed) return
       void loadIndices(false)

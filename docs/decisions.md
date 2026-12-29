@@ -4,6 +4,7 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-29 | Each exchange has a history and a last day of its own. When one file is late or broken, the other is published, and the late one catches up in order. A file that never comes is given up on after 5 days (`market.waitDays`), and the run says so | A BSE outage used to freeze NSE too. Filling a hole in shared dates later would make the next day look like a split | Publish both or neither; fill the day in afterwards |
 | 2026-12-29 | "Closed at its price limit" is worked out from the day's prices: a close at the high or low, within one price step of a 2, 5, 10 or 20% move. Texts say "looks", and scans leave such stocks in unless told otherwise | The daily files do not give the limits, and nothing extra has to be stored or downloaded. It can be wrong by chance, and has not been compared with the exchange's list yet | NSE's file of price bands, once a real copy is there |
 | 2026-12-29 | The Phase 1 check that a failed source sends a Telegram alert moves to Phase 10. That the other exchange still publishes stays in Phase 1 | Chosen by the owner. Phase 10 is the first phase that needs Telegram for something else | Keep Phase 1 open for it |
 | 2026-12-29 | Telegram alerts are delayed. Until then a failed run shows only under Data and jobs and in Vercel's log | Chosen by the owner. The Phase 1 check that needs an alert stays open | Build them next |

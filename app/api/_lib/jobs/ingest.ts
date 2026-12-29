@@ -11,10 +11,11 @@ const NAMES = { update: 'an update', refreshMeta: 'a company info refresh', rebu
 
 /** What a run did, in words. */
 export function describe(r: Result): JobResult {
-  const upTo = r.latestDate ? `Data is up to ${r.latestDate}.` : 'Nothing is published yet.'
+  const { NSE, BSE } = r.latest ?? {}
+  const upTo = !r.latestDate ? 'Nothing is published yet.' : NSE && BSE && NSE !== BSE ? `NSE is up to ${NSE}, BSE up to ${BSE}.` : `Data is up to ${r.latestDate}.`
   const one = r.oneSided ?? []
   const warnings = [
-    ...(r.stopped && /only one exchange/.test(r.stopped) ? [r.stopped] : []),
+    ...(r.behind ?? []).map(b => `${b.ex} stays at ${b.latest || 'no data'}: ${b.why} (${b.date}). It catches up by itself once the file can be read.`),
     ...(one.length > 3 ? [`${one.length} days had a file from one exchange only, the last on ${one[one.length - 1].date}`] : one.map(d => `${d.date}: ${d.missing} had no file`)),
     ...(r.metaError ? [`Company info could not be refreshed: ${r.metaError}`] : []),
     ...(r.industryIssues?.length ? [`Industries could not all be read: ${r.industryIssues.join('; ')}`] : []),
@@ -22,6 +23,7 @@ export function describe(r: Result): JobResult {
   ]
   if (isProblemStop(r)) return { state: 'failed', summary: r.stopped!, warnings }
   if (r.stopped?.includes('time budget')) return { state: 'more', summary: `${r.rebuilt ? 'Rebuilding' : 'Catching up'}, now at ${r.latestDate ?? 'the start'}.`, warnings }
+  if (r.staged) return { state: 'failed', summary: `The rebuild waits for ${(r.behind ?? []).map(b => b.ex).join(' and ') || 'newer files'}. The app keeps showing the data from before it, and the next update goes on with it.`, warnings }
   const days = r.applied.length
   const did = r.rebuilt ? 'Rebuilt.' : days ? `Added ${days} day${days === 1 ? '' : 's'}.` : /not published yet/.test(r.stopped ?? '') ? "Today's exchange files are not out yet." : r.holiday ? `The market is closed today (${r.holiday}).` : 'Nothing new.'
   return { state: 'done', summary: `${did} ${upTo}`, warnings }

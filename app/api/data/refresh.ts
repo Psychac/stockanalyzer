@@ -27,7 +27,7 @@ export default async function handler(_req: IncomingMessage, res: ServerResponse
     const r = await runJob({ job: 'ingest', trigger: 'app', budgetMs: 35_000 })
     if (!r.ok) return send(res, 200, { ran: false, changed: false })
     const after = await store.getManifest()
-    const changed = after?.latestDate !== before.latestDate || after?.indices?.file !== before.indices?.file
+    const changed = after?.latestDate !== before.latestDate || JSON.stringify(after?.latest) !== JSON.stringify(before.latest) || after?.indices?.file !== before.indices?.file
     send(res, 200, { ran: true, changed })
   } catch (e) {
     send(res, 500, { error: e instanceof Error ? e.message : String(e) })

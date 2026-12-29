@@ -7,6 +7,8 @@ import { avgTurnover, boardNow, type Exchange, type History } from './history.js
  */
 export interface PulseMover { id: string; sym: string; name: string; c: number; chg: number; b?: Board }
 export interface ExchangePulse {
+  /** The session it is about. One exchange can be behind the other. */
+  date?: string
   /** Stocks that traded on the latest session. */
   total: number
   adv: number
@@ -62,7 +64,7 @@ export function buildPulse(h: History, opts: PulseOptions = {}): Pulse {
     movers.sort((x, y) => y.chg - x.chg)
     p.gainers = movers.filter(m => m.chg > 0).slice(0, top)
     p.losers = movers.filter(m => m.chg < 0).slice(-top).reverse()
-    pulse[ex] = p
+    pulse[ex] = { date: pulse.date, ...p }
   }
   return pulse
 }

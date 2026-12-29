@@ -60,11 +60,12 @@ function Indices() {
   const shown = all ? others : others.slice(0, 3)
   const nse = pulse?.NSE
   // One sentence about both only when both are from the same day.
-  const together = !demo && nse && main && !main.live && pulse?.date === istDate(main.at)
+  const together = !demo && nse && main && !main.live && (nse.date ?? pulse?.date) === istDate(main.at)
   const behind = useMarket(s => !!main && !demo && isBehind(main, s.publishedDate))
   const words = main && marketWords({ name: main.name, changePct: change(main), live: main.live, on: behind ? dayMonth(main.at) : null, breadth: together ? nse : null })
   const x = main ? change(main) : null
-  const stale = demo ? null : staleNote(pulse?.date)
+  const lateExchange = useMarket(s => s.behind)
+  const stale = demo ? null : staleNote(pulse?.date) ?? lateExchange
 
   return (
     <section aria-label="Market">
@@ -179,7 +180,7 @@ function WholeMarket() {
   const ex = exs.includes(pick) ? pick : exs[0]
   const p = ex && panels?.[ex]
   if (!p) return demo ? null : <section className="card mt-3"><h2 className="card-title">The whole market</h2><p className="mt-1 text-mute">This summary appears after the next daily update.</p></section>
-  const where = demo ? 'Demo stocks' : `${ex}, ${pulse?.date ? dayMonth(Date.parse(`${pulse.date}T12:00:00+05:30`)) : 'last session'}`
+  const where = demo ? 'Demo stocks' : `${ex}, ${p.date ?? pulse?.date ? dayMonth(Date.parse(`${p.date ?? pulse?.date}T12:00:00+05:30`)) : 'last session'}`
   return (
     <>
       {!demo && exs.length > 1 && <div className="mt-6"><Segmented label="Exchange" value={ex} onPick={setPick} options={exs.map(e => ({ key: e, label: `Whole ${e}` }))} /></div>}

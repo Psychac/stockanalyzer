@@ -24,6 +24,7 @@ These need the exchange sites or a broker login, which the work network blocks. 
 
 - **On a preview of `advofin-phase-1`, do not run jobs and do not save settings.** A preview shares the live app's data. Its jobs would make the two rebuild each other's market files, and the live app cannot read a config that has the new settings.
 - [ ] After merging to `main`: More → **Data and jobs** → **Rebuild all**, and leave it open until it says Done (a few minutes; the app shows the old data meanwhile). Without this, the nightly run does it, which may take two nights.
+- [ ] If one exchange's file is late one evening, Markets shows the other's new prices and says which one is behind. The next update fills it in. *(This may take a while to happen by itself.)*
 - [ ] An NSE stock's page has a **Delivery** card, and the percentage for five stocks matches NSE's site for that day. BSE stocks have no such card, as BSE's daily file has no figure.
 - [ ] After the rebuild, no warning says "Industries could not all be read". *(The Microcap 250 list has not been downloaded from here.)*
 - [ ] An NSE SME stock shows its company name, not only its symbol, and is marked SME in search and on its page. *(Names come from Upstox, whose codes for SME stocks are assumed.)*

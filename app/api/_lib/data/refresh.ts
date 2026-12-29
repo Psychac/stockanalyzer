@@ -20,14 +20,20 @@ export function afterClose(now: number): boolean {
   return isTradingDay(istDate(now)) && d.getUTCHours() * 60 + d.getUTCMinutes() >= CLOSE_MINUTES
 }
 
-export interface Published { latestDate: string | null; indices: { date: string } | null }
+export interface Published { latestDate: string | null; latest?: { NSE?: string; BSE?: string }; indices: { date: string } | null }
+
+/** The last published session of one exchange, or ''. Manifests from before each had its own only have the shared one. */
+export const latestOf = (m: Pick<Published, 'latestDate' | 'latest'>, ex: 'NSE' | 'BSE'): string => (m.latest ? m.latest[ex] : m.latestDate) ?? ''
+
+/** The exchanges that are behind the other one. */
+export const lagging = (m: Pick<Published, 'latestDate' | 'latest'>) => (['NSE', 'BSE'] as const).filter(ex => latestOf(m, ex) < (m.latestDate ?? ''))
 
 /**
- * After the close, anything published before today may have a newer version waiting. Indices that end before the stocks do are
- * known to be behind, so they are asked for at any hour.
+ * After the close, anything published before today may have a newer version waiting. Indices that end before the stocks do,
+ * and an exchange that is behind the other, are known to be late, so they are asked for at any hour.
  */
 export function needsRefresh(m: Published | null, now: number): boolean {
-  if (m?.latestDate && (m.indices?.date ?? '') < m.latestDate) return true
+  if (m?.latestDate && ((m.indices?.date ?? '') < m.latestDate || lagging(m).length)) return true
   if (!afterClose(now)) return false
   const today = istDate(now)
   return !m || (m.latestDate ?? '') < today || (m.indices?.date ?? '') < today

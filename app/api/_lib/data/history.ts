@@ -98,10 +98,13 @@ export function updateActive(h: History, f: Floors): { inactive: number; removed
   return n
 }
 
+export const EXCHANGES: readonly Exchange[] = ['NSE', 'BSE']
 /** History is published in parts: a device that only wants NSE does not download BSE, and none downloads the inactive stocks. */
-export type Part = Exchange | 'INACTIVE'
-export const PARTS: readonly Part[] = ['NSE', 'BSE', 'INACTIVE']
-export const partOf = (s: Pick<Stock, 'ex' | 'inactive'>): Part => (s.inactive ? 'INACTIVE' : s.ex)
+export type Part = Exchange | `${Exchange}-INACTIVE`
+export const partsOf = (ex: Exchange): Part[] => [ex, `${ex}-INACTIVE`]
+export const partOf = (s: Pick<Stock, 'ex' | 'inactive'>): Part => (s.inactive ? `${s.ex}-INACTIVE` : s.ex)
+/** The last session in a history, or '' when it is empty. */
+export const lastDate = (h: History): string => h.dates[h.dates.length - 1] ?? ''
 export const sliceOf = (h: History, part: Part): History => ({ version: 1, dates: h.dates, stocks: Object.fromEntries(Object.entries(h.stocks).filter(([, s]) => partOf(s) === part)) })
 
 export function mergeHistories(parts: History[]): History {

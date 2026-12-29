@@ -9,6 +9,7 @@ import { describe as describeRun, ingestJob } from '../jobs/ingest.js'
 import { buildSearchIndex, type Meta } from './meta.js'
 import { memoryStore } from './store.js'
 import { buildPulse } from './pulse.js'
+import { needsRefresh } from './refresh.js'
 
 const NSE_CSV = (date: string, rows: string[]) => `SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER\n${rows.map(r => r.replace('DATE', date)).join('\n')}`
 const BSE_HEAD = 'TradDt,BizDt,Sgmt,Src,FinInstrmTp,FinInstrmId,ISIN,TckrSymb,SctySrs,XpryDt,FininstrmActlXpryDt,StrkPric,OptnTp,FinInstrmNm,OpnPric,HghPric,LwPric,ClsPric,LastPric,PrvsClsgPric,UndrlygPric,SttlmPric,OpnIntrst,ChngInOpnIntrst,TtlTradgVol,TtlTrfVal,TtlNbOfTxsExctd,SsnId,NewBrdLotQty,Rmks,Rsvd1,Rsvd2,Rsvd3,Rsvd4'
@@ -121,7 +122,7 @@ describe('history', () => {
     expect(updateActive(quiet, FLOORS)).toEqual({ inactive: 1, removed: 0 }) // average now far below the keep threshold
     expect(quiet.stocks['NSE:X']).toMatchObject({ inactive: true, c: [10000, 10000, 10000] })
     expect(Object.keys(sliceOf(quiet, 'NSE').stocks)).toEqual([])
-    expect(Object.keys(sliceOf(quiet, 'INACTIVE').stocks)).toEqual(['NSE:X'])
+    expect(Object.keys(sliceOf(quiet, 'NSE-INACTIVE').stocks)).toEqual(['NSE:X'])
   })
   it('averages turnover over every session since the first bar, not only those with a trade', () => {
     const h = emptyHistory()
@@ -189,7 +190,7 @@ describe('history', () => {
 
 /** Fake exchanges: a map of date -> {nse, bse} availability, with a settable "now". */
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
-function world(opts: { today: string; metaFails?: boolean; htmlHolidays?: string[]; holidays?: string[]; nseOnly?: string[]; stale?: string[]; fail?: string[]; hour?: string; indexLast?: string; indexFails?: string[] }) {
+function world(opts: { today: string; metaFails?: boolean; htmlHolidays?: string[]; holidays?: string[]; nseOnly?: string[]; stale?: string[]; fail?: string[]; bseFails?: string[]; hour?: string; indexLast?: string; indexFails?: string[] }) {
   const calls: string[] = []
   const nowMs = Date.parse(`${opts.today}T${opts.hour ?? '14:30'}:00Z`)
   const dateOf = (url: string) => {
@@ -203,7 +204,7 @@ function world(opts: { today: string; metaFails?: boolean; htmlHolidays?: string
     }
     const d = dateOf(url)
     const isNse = url.includes('nsearchives')
-    if (opts.fail?.includes(d)) return { status: 503, text: '' }
+    if (opts.fail?.includes(d) || (!isNse && opts.bseFails?.includes(d))) return { status: 503, text: '' }
     if (opts.holidays?.includes(d)) return { status: 404, text: '' }
     if (opts.htmlHolidays?.includes(d) && !isNse) return { status: 200, text: '<!DOCTYPE html><html><body>Not found</body></html>' }
     if (!isNse && opts.nseOnly?.includes(d)) return { status: 404, text: '' }
@@ -335,13 +336,50 @@ describe('ingest', () => {
     expect(m.retired!.every(r => r.at === Date.parse('2026-10-15T14:30:00Z'))).toBe(true)
   })
 
-  it('does not file a day until both exchanges have published it', async () => {
+  it('publishes the exchange that is out, and adds the other when it comes', async () => {
     const store = memoryStore()
     const r = await advance({ store, ...world({ today: '2026-10-28', nseOnly: ['2026-10-28'] }) }, { startDate: '2026-10-27' })
-    expect(r.applied).toEqual(['2026-10-27'])
-    expect(r.stopped).toContain('only one exchange')
+    expect(r.latest).toEqual({ NSE: '2026-10-28', BSE: '2026-10-27' })
+    expect(r.behind).toEqual([{ ex: 'BSE', latest: '2026-10-27', date: '2026-10-28', why: 'its file is not out yet', waiting: true }])
+    expect(needsRefresh(store.manifest(), Date.parse('2026-10-29T03:00:00Z'))).toBe(true) // asked for again at any hour
+    const early = store.manifest()!.pulse!.file
     const later = await advance({ store, ...world({ today: '2026-10-28' }) })
-    expect(later.applied).toEqual(['2026-10-28'])
+    expect(later).toMatchObject({ applied: ['2026-10-28'], latest: { NSE: '2026-10-28', BSE: '2026-10-28' } })
+    expect(later.behind).toBeUndefined()
+    expect(store.manifest()!.pulse!.file).not.toBe(early) // same day, other content: never the same name
+  })
+
+  it('goes on with NSE while the BSE source is broken, then catches BSE up day by day to the same result', async () => {
+    const store = memoryStore()
+    const broken = ['2026-10-26', '2026-10-27', '2026-10-28']
+    await advance({ store, ...world({ today: '2026-10-23' }) }, { startDate: '2026-10-22' })
+    for (const today of broken) {
+      const r = await advance({ store, ...world({ today, bseFails: broken }) })
+      expect(r).toMatchObject({ applied: [today], stopped: null, latest: { NSE: today, BSE: '2026-10-23' }, behind: [{ ex: 'BSE', date: '2026-10-26', waiting: false }] })
+      expect(describeRun(r)).toMatchObject({ state: 'done', summary: `Added 1 day. NSE is up to ${today}, BSE up to 2026-10-23.`, warnings: [expect.stringMatching(/^BSE stays at 2026-10-23: .*503/)] })
+    }
+    const pulse = await store.getJson<{ NSE: { date: string }; BSE: { date: string } }>(store.manifest()!.pulse!.file)
+    expect([pulse!.NSE.date, pulse!.BSE.date]).toEqual(['2026-10-28', '2026-10-23'])
+    const back = await advance({ store, ...world({ today: '2026-10-29' }) }, { refreshMeta: true })
+    expect(back.latest).toEqual({ NSE: '2026-10-29', BSE: '2026-10-29' })
+    const whole = memoryStore()
+    await advance({ store: whole, ...world({ today: '2026-10-29' }) }, { startDate: '2026-10-22' })
+    for (const ex of ['NSE', 'BSE'] as const) {
+      const saved = (s: typeof store) => s.getJson<History>(s.manifest()!.snapshots[ex]!.file)
+      expect(await saved(store)).toEqual(await saved(whole))
+    }
+  })
+
+  it('does not replace the published data with a rebuild that lacks what one exchange already had', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-28' }) }, { startDate: '2026-10-26' })
+    const r = await advance({ store, ...world({ today: '2026-10-28', bseFails: ['2026-10-27'] }) }, { rebuild: true, startDate: '2026-10-26' })
+    expect(r.staged).toBe(true)
+    expect(describeRun(r)).toMatchObject({ state: 'failed', summary: expect.stringMatching(/^The rebuild waits for BSE\./) })
+    expect(store.manifest()!.latest).toEqual({ NSE: '2026-10-28', BSE: '2026-10-28' })
+    const done = await advance({ store, ...world({ today: '2026-10-28' }) })
+    expect(done.staged).toBeUndefined()
+    expect(store.manifest()!.staging).toBeUndefined()
   })
 
   it('accepts a one-exchange day once it is old enough to be a genuine exchange holiday', async () => {
@@ -425,13 +463,13 @@ describe('stocks that stop trading enough', () => {
     // Thirteen quiet sessions, in steps of at least four so that each run writes new snapshots.
     for (const today of ['2026-10-09', '2026-10-15', '2026-10-22']) await advance({ store, ...quiet(today, 10) })
     const m = store.manifest()!
-    expect(m.snapshots.INACTIVE).toBeDefined()
+    expect(m.snapshots['NSE-INACTIVE']).toBeDefined()
     expect(Object.keys((await store.getJson<History>(m.snapshots.NSE!.file))!.stocks)).toEqual([])
     expect((await store.getJson<{ items: string[][] }>(m.search!.file))!.items.map(i => i[0])).toEqual(['BSE:500001'])
     expect((await saved()).stocks['NSE:AAA']).toMatchObject({ inactive: true })
     // A single day goes into a daily file of its own, which the app does not read.
     await advance({ store, ...quiet('2026-10-23', 10) })
-    expect(store.manifest()!.deltas.map(d => d.ex).sort()).toEqual(['BSE', 'INACTIVE'])
+    expect(store.manifest()!.deltas.map(d => d.ex).sort()).toEqual(['BSE', 'NSE-INACTIVE'])
     // Trading picks up: it is published again, with every bar it had.
     for (const today of ['2026-10-29', '2026-11-05']) await advance({ store, ...quiet(today, 1_000_000) })
     const back = (await store.getJson<History>(store.manifest()!.snapshots.NSE!.file))!
