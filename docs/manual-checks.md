@@ -80,9 +80,11 @@ With ICICI Breeze connected, on a trading day:
 - [ ] Set your highest tax slab at the bottom of the report.
 - [ ] Before you rely on it for filing: have the rates and the order of losses confirmed by the income tax site or your accountant.
 
-# Phase 9: charges
+# Phase 9: charges, trade rules and market mood
 
 - [ ] Take a contract note of a delivery trade and compare its charges with More → Risk and sizing. Which broker will you use for swing trades? Its rates can be added next to Upstox's.
+- [ ] **Market mood on 3 past dates.** On another chart site, open Nifty 500 (daily) with its 50-day and 200-day simple averages. For the latest close, compare the three figures with Markets → How it is worked out. Then pick two past dates and note close, both averages and the 50-day average 10 sessions earlier, so they can be checked against the app's rule.
+- [ ] A stock with an open setup and a very small capital under Risk and sizing says "Do not take this one", with the reason. Put your capital back afterwards.
 
 # Manual checks
 

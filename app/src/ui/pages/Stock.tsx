@@ -4,14 +4,10 @@ import { boardWords, isSme } from '../../domain/board'
 import { circuitLock, lockWords } from '../../domain/circuit'
 import { itemKey, studyOf, whyNot, type ChartItem } from '../../domain/chartItems'
 import { isIntraday, rangesFor } from '../../domain/timeframes'
-import { planCosts } from '../../domain/charges'
-import { istDate } from '../../domain/time'
-import { sizePosition } from '../../domain/trade'
 import type { CandleSet } from '../../domain/types'
 import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords } from '../../domain/words'
 import { indexStats, isGauge } from '../../indices'
 import { averageOf } from '../../domain/holdings'
-import { useConfig, useSettings } from '../../stores/config'
 import { useHoldings } from '../../stores/holdings'
 import { layoutsFor, sameSetup, useLayouts } from '../../stores/layouts'
 import { useLive } from '../../stores/live'
@@ -31,7 +27,7 @@ import { LayoutSheet } from '../components/LayoutSheet'
 import { LazyPanel } from '../components/LazyPanel'
 import { TF_NAME, TimeframeBar, useTimeframeData } from '../components/timeframe'
 import { dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
-import { judge, useLiveSince, useWide, type Judged } from '../hooks'
+import { judge, useLiveSince, useRules, useWide, type Judged } from '../hooks'
 
 const PriceChart = lazy(() => import('../components/PriceChart'))
 
@@ -144,29 +140,30 @@ function Chart({ set, plan, cost }: { set: CandleSet; plan: Judged | null; /** W
 }
 
 function StockView({ set }: { set: CandleSet }) {
-  const settings = useSettings()
-  const charges = useConfig(s => s.values.charges)
+  const demo = isSynthetic(set.source)
+  const rules = useRules(demo)
+  const { charges, regime } = rules
   const feed = useLive(s => s.feed)
   const since = useLiveSince()
   const id = set.instrument.id
   const positions = useHoldings(s => s.positions)
   const watched = useWatchlist(s => s.shortlist.some(x => x.instrumentId === id))
-  const plans = useMemo(() => judge(set, [settings.rr1, settings.rr2]), [set, settings.rr1, settings.rr2])
+  const plans = useMemo(() => judge(set, rules), [set, rules])
   const [picked, setPicked] = useState<string | null>(null)
   const plan = plans.find(p => p.strategyId === picked) ?? bestPlan(plans)!
   const lock = circuitLock(set.candles)
-  const { board, lot } = isSynthetic(set.source) ? {} : listingFor(id)
-  const sizing = plan.riskPerShare > 0 ? sizePosition({ lot, capital: settings.capital, riskPct: settings.riskPct, entry: plan.entry, stop: plan.stop, maxPositionPct: settings.maxPositionPct }) : null
+  const { board, lot } = demo ? {} : listingFor(id)
 
   const now = Date.now()
   const c = set.candles
   const last = c[c.length - 1]
-  const demo = isSynthetic(set.source)
   const cost = demo ? null : averageOf(positions, id)
   const today = !last.closed && set.source !== 'market'
   const when = today && since ? <><span className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-up" />Live, {timeOnly(since)}</> : today && feed.mode === 'stale' && feed.updatedAt ? <span className="text-warn">Stale, last price at {timeOnly(feed.updatedAt)}</span> : `${last.closed ? 'Close' : 'Last price'} of ${dayLong(last.t)}${demo ? ', demo price' : ''}`
-  const costs = sizing && planCosts(plan, sizing.shares, exchangeOf(id), istDate(now), charges)
-  const words = planWords(plan, sizing, settings.riskPct, last.c, now, costs)
+  const { shares: sizing, costs, riskPct } = plan
+  const planned = planWords(plan, sizing, riskPct, last.c, now, costs)
+  const refusal = planned && plan.refusal
+  const words = refusal ? null : planned
   const brokerName = charges.brokers.find(b => b.id === charges.broker)?.name
   const hasLevels = plan.state !== 'data_insufficient' && plan.riskPerShare > 0
 
@@ -182,7 +179,7 @@ function StockView({ set }: { set: CandleSet }) {
       <Chart set={set} plan={words ? plan : null} cost={cost} />
       {!demo && <HoldingCard id={id} name={set.instrument.name} last={last.c} />}
 
-      <div className="mt-3"><Segmented label="Strategy" value={plan.strategyId} onPick={setPicked} options={plans.map(p => ({ key: p.strategyId, label: p.kind, hint: entryOpen(p, now) ? 'open' : p.state === 'setup_forming' ? 'forming' : p.state === 'missed_entry' ? 'missed' : 'no setup' }))} /></div>
+      <div className="mt-3"><Segmented label="Strategy" value={plan.strategyId} onPick={setPicked} options={plans.map(p => ({ key: p.strategyId, label: p.kind, hint: p.refusal && (entryOpen(p, now) || p.state === 'setup_forming') ? 'refused' : entryOpen(p, now) ? 'open' : p.state === 'setup_forming' ? 'forming' : p.state === 'missed_entry' ? 'missed' : 'no setup' }))} /></div>
 
       <div className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-3">
         <div>
@@ -194,6 +191,13 @@ function StockView({ set }: { set: CandleSet }) {
                   {words.first && `${words.first} `}{words.buy} Get out below <span className="text-down">{words.stop}</span>. Aim for <span className="text-up">{words.targets[0]}</span>{words.targets[1] ? `, then ${words.targets[1]}` : ''}.
                 </p>
                 <p className="mt-2.5 text-mute">{words.cost ?? `Your risk and position limits are too small for one ${lot ? `lot of ${lot.toLocaleString('en-IN')} shares` : 'share'} with this stop.`}{isSme(board) && !lot && ' Change the number of shares to whole lots before you order.'}</p>
+                {regime?.mood === 'caution' && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">The market is in Caution, so this plan risks {riskPct}% of your capital instead of {rules.sizing.riskPct}%.</p>}
+                {!regime && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">The market mood is not known, so this plan does not take it into account.</p>}
+              </>
+            ) : refusal ? (
+              <>
+                <h2 className="card-title">Do not take this one</h2>
+                <p className="mt-1.5">{refusal.why}</p>
               </>
             ) : (
               <>
@@ -203,14 +207,14 @@ function StockView({ set }: { set: CandleSet }) {
             )}
             {hasLevels && (
               <details className="mt-1.5">
-                <summary className="btn-text list-none">{words ? 'All the numbers' : 'Where it would trigger'}</summary>
+                <summary className="btn-text list-none">{planned ? 'All the numbers' : 'Where it would trigger'}</summary>
                 {!words && <p className="note">For reference only, not a signal to trade.</p>}
                 <Facts items={[
                   [plan.entry > last.c ? 'Trigger' : 'Entry', `₹${price(plan.entry)}`], ['Entry zone', `${price(plan.entryZone[0])} to ${price(plan.entryZone[1])}`],
                   ['Stop', `₹${price(plan.stop)}`, 'text-down'], ['Risk per share', `₹${price(plan.riskPerShare)}`],
                   ...plan.targets.map(t => [`Target, ${t.rr} times the risk`, `₹${price(t.price)}`, 'text-up'] as const),
                   sizing && ['Shares', sizing.shares.toLocaleString('en-IN')], sizing && ['Cost to buy', rupees(sizing.capitalNeeded)],
-                  sizing && ['Loss if stopped', rupees(sizing.plannedRisk), 'text-down'], sizing && ['Your risk limit', `${rupees(sizing.riskBudget)} (${settings.riskPct}%)`],
+                  sizing && ['Loss if stopped', rupees(sizing.plannedRisk), 'text-down'], sizing && ['Your risk limit', `${rupees(sizing.riskBudget)} (${riskPct}%)`],
                   costs && ['Charges if stopped', rupees(costs.stoppedPaise / 100)], costs && ['Loss with charges', rupees(costs.lossPaise / 100), 'text-down'],
                   ...(costs?.targets ?? []).map((t, i) => [`Target ${i + 1}, after charges`, `${rupees(t.gainPaise / 100)}, ${t.rr.toFixed(1)}× the loss`, tone(t.gainPaise)] as const),
                   sizing && ['Shares limited by', sizing.limitedBy === 'capital' ? 'Position size' : 'Risk limit'],

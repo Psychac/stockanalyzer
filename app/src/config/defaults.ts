@@ -9,6 +9,17 @@ sizing:
   maxPositionPct: 25 # of capital, in one stock
   rr1: 2 # first target, in multiples of the risk
   rr2: 3 # second target
+  minNetReward: 2 # a plan is refused when its second target earns less than this many times the loss, after charges
+
+# The market mood: Risk-on, Caution or Risk-off. Risk-off refuses every new trade.
+regime:
+  index: "NSE:NIFTY500" # one of the indices under market
+  # Below the slow average is Risk-off. Risk-on needs the fast one above the slow one and not falling. Anything else is Caution.
+  fastDays: 50
+  slowDays: 200
+  turnSessions: 10 # the fast average is falling when it is lower than this many sessions ago
+  holdSessions: 5 # sessions in a row before the mood changes
+  cautionRiskPct: 50 # percent of your usual risk per trade, in Caution
 
 # Work that runs by itself. The time (20:00 IST) is set in vercel.json.
 jobs:

@@ -94,12 +94,31 @@ Plan score is the share of weighted checks met (0 to 100). Targets are `entry + 
 
 ## 4.8 Position sizing
 
-`sizePosition` from capital, risk %, entry, stop, max position % and round-trip cost %:
+`sizePosition` from capital, risk %, entry, stop and max position %:
 
 - risk budget = capital x risk %
 - by risk = floor(risk budget / (entry - stop))
 - by capital = floor(capital x max position % / entry)
 - shares = max(0, min(by risk, by capital)); `limitedBy` reports `risk`, `capital`, or `invalid` (stop not below entry)
-- also returns planned risk (excludes costs and gaps), capital needed, and estimated costs
+- also returns planned risk (excludes costs and gaps) and capital needed
 
 Defaults come from the config (`sizing`), editable under More, Risk and sizing: capital Rs 5,00,000, risk 1%, max position 25%, targets 2R and 3R. Charges are worked out item by item (`src/domain/charges.ts`) from the rates in the config (`charges`): per broker and for all brokers, each with the date they count from. A plan shows the charges and the loss when stopped, and what each target leaves after charges as a multiple of that loss. Slippage and a gap past the stop are not counted.
+
+## 4.9 Market mood
+
+`marketRegime` (`src/domain/regime.ts`) reads the daily closes of the index in `regime.index` (Nifty 500). Demo prices use the demo index, never the real one. Each closed session is:
+
+- **Risk-off**: the close is below the 200-day average.
+- **Risk-on**: not that, the 50-day average is above the 200-day one, and it is not lower than 10 sessions ago.
+- **Caution**: anything else.
+
+The first session with all the averages sets the mood. After that it changes only when 5 sessions in a row are on the same side of it (all better, or all worse), and then to the one nearest to it among those five. All these numbers are in the config (`regime`). About 270 sessions are published, so the mood is known for about the last 60; when no change falls in them it says "since at least".
+
+## 4.10 Trade rules
+
+`applyRules` (`src/domain/rules.ts`) sizes a plan and decides whether it may be taken. An open or forming setup is refused, with the reason, when:
+
+1. the market is Risk-off, or
+2. its last target earns less than `sizing.minNetReward` (2) times the loss, both after charges.
+
+In Caution the risk per trade is `regime.cautionRiskPct` (50%) of the usual. A refused plan has no buy sentence and no lines on the chart, and never appears under Needs you. When the mood is not known, only the second rule applies and the plan says so. When not even one share fits there are no charges to judge, and the plan says the limits are too small.

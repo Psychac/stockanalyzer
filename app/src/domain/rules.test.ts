@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_CONFIG } from '../config/schema'
+import type { Mood, Regime } from './regime'
+import { applyRules, type RuleInput } from './rules'
+import type { TradePlan } from './trade'
+import { bestPlan, planHeadline, stockNote } from './words'
+
+const NOW = Date.parse('2026-12-24T18:00:00+05:30')
+const DAY = '2026-12-24'
+const at = { exchange: 'NSE', day: DAY } as const
+const plan = (over: Partial<TradePlan> = {}): TradePlan => ({
+  strategyId: 's', strategyVersion: 1, state: 'entry_eligible', entry: 100, entryZone: [99, 101], stop: 95, targets: [{ rr: 2, price: 110 }, { rr: 3, price: 115 }],
+  riskPerShare: 5, rewardRisk: 2, score: 80, checks: [{ label: 'a', pass: true, detail: '', weight: 1 }],
+  summary: '', level: null, provisional: false, asOf: NOW, timeframe: '1D', holding: '', validBars: 2, validUntil: NOW + 2 * 86_400_000, ...over,
+})
+const regime = (mood: Mood): Regime => ({ mood, since: 0, sinceStart: false, latest: mood, waiting: 0, asOf: 0, close: 1, fast: 1, slow: 1, falling: false })
+const rules = (capital: number, mood: Mood | null = 'on', over = {}): RuleInput => ({
+  sizing: { ...DEFAULT_CONFIG.sizing, capital, maxPositionPct: 100, ...over }, charges: DEFAULT_CONFIG.charges, regimeRules: DEFAULT_CONFIG.regime, regime: mood && regime(mood),
+})
+
+describe('trade rules', () => {
+  it('allows a plan whose second target earns twice the loss after charges', () => {
+    // 1% of 5 lakh over ₹5 a share: 1,000 shares.
+    const r = applyRules(plan(), at, rules(500_000))
+    expect(r.shares?.shares).toBe(1000)
+    // The first target is 2 times the risk before charges, so it is below 2 after them. It must not decide.
+    expect(r.costs!.targets[0].rr).toBeLessThan(2)
+    expect(r.costs!.targets[1].rr).toBeGreaterThan(2)
+    expect(r.refusal).toBeNull()
+  })
+  it('refuses a trade too small for its charges, matching a calculation by hand', () => {
+    // 1% of ₹10,000 is ₹100: 20 shares, bought for ₹2,000, sold at ₹1,900 (stop) or ₹2,300 (second target).
+    // Buying: 20 + STT 2.00 + exchange 0.06 + stamp 0.30 + SEBI 0 + GST on 20.06 = 3.61: ₹25.97.
+    // Stop: 20 + 1.90 + 0.06 + DP 20 + GST on 40.06 = 7.21: ₹49.17. So ₹75.14 of charges, and ₹175.14 lost.
+    // Target: 20 + 2.30 + 0.07 + 20 + GST on 40.07 = 7.21: ₹49.58. So 300 - 75.55 = ₹224.45, 1.28 times the loss.
+    const r = applyRules(plan(), at, rules(10_000))
+    expect(r.costs).toMatchObject({ stoppedPaise: 7514, lossPaise: 17_514 })
+    expect(r.costs!.targets[1].gainPaise).toBe(22_445)
+    expect(r.refusal).toEqual({
+      rule: 'reward', short: 'charges take too much of it',
+      why: 'After charges, its last target earns only 1.2 times what you would lose. Your least is 2. The trade is too small for its charges, about ₹75 if stopped.',
+    })
+  })
+  it('says so when the target itself is too near, or the trade would lose money', () => {
+    const near = applyRules(plan({ targets: [{ rr: 1, price: 105 }, { rr: 1.5, price: 107.5 }] }), at, rules(500_000))
+    expect(near.refusal).toMatchObject({ rule: 'reward', short: 'it earns too little for its risk' })
+    expect(applyRules(plan(), at, rules(1000)).refusal?.why).toMatch(/^After charges, even its last target would lose money\./)
+  })
+  it('never prints the least itself for a plan that falls just short of it', () => {
+    const { costs } = applyRules(plan(), at, rules(500_000))
+    const least = costs!.targets[1].rr + 0.001
+    expect(applyRules(plan(), at, rules(500_000, 'on', { minNetReward: least })).refusal?.why).toContain(`${(Math.floor(costs!.targets[1].rr * 10) / 10).toFixed(1)} times`)
+    expect(applyRules(plan(), at, rules(10_000, 'on', { minNetReward: 0 })).refusal).toBeNull()
+  })
+  it('refuses every new trade in Risk-off, forming ones too, for that reason first', () => {
+    for (const state of ['entry_eligible', 'setup_forming'] as const) {
+      expect(applyRules(plan({ state }), at, rules(10_000, 'off')).refusal).toMatchObject({ rule: 'regime', why: 'The market is Risk-off, so your rules allow no new trades.' })
+    }
+    expect(applyRules(plan({ state: 'watching' }), at, rules(500_000, 'off')).refusal).toBeNull()
+  })
+  it('halves the risk in Caution', () => {
+    const r = applyRules(plan(), at, rules(500_000, 'caution'))
+    expect(r).toMatchObject({ riskPct: 0.5, shares: { shares: 500, plannedRisk: 2500 }, refusal: null })
+  })
+  it('refuses nothing for a mood that is not known', () => {
+    expect(applyRules(plan(), at, rules(500_000, null))).toMatchObject({ riskPct: 1, refusal: null })
+  })
+  it('has nothing to judge when not one share fits', () => {
+    expect(applyRules(plan(), at, rules(100))).toMatchObject({ shares: { shares: 0 }, costs: null, refusal: null })
+  })
+})
+
+describe('a refused plan in words', () => {
+  const refusal = { rule: 'regime', short: 'the market is Risk-off', why: '' } as const
+  it('says why beside the setup, but not once the entry has expired', () => {
+    expect(stockNote({ ...plan(), refusal }, 'Breakout', [], NOW)).toBe('Breakout entry is open, but the market is Risk-off')
+    expect(planHeadline({ ...plan(), refusal }, 'Breakout', [], NOW)).toBe('Breakout entry is open, but the market is Risk-off. 1 of 1 checks pass.')
+    expect(stockNote({ ...plan({ validUntil: NOW - 2 * 86_400_000 }), refusal }, 'Breakout', [], NOW)).toBe('Breakout entry has expired')
+  })
+  it('shows an allowed plan before a refused one in the same state', () => {
+    const best = bestPlan([{ ...plan({ score: 95, strategyId: 'a' }), refusal }, { ...plan({ score: 60, strategyId: 'b' }), refusal: null }])
+    expect(best?.strategyId).toBe('b')
+  })
+})

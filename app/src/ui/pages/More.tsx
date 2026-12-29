@@ -169,7 +169,7 @@ function SizingCard() {
   const { draft, patch } = form
   return (
     <section className="card mt-3 space-y-4">
-      <p className="note">Every trade plan buys only as many shares as keep the loss at your stop within this risk.</p>
+      <p className="note">Every trade plan buys only as many shares as keep the loss at your stop within this risk. A plan is refused when its second target earns less than your least reward after charges.</p>
       <DraftForm form={form}>
         <div className="grid grid-cols-2 items-end gap-3">
           <NumField name="capital" value={draft.capital} onChange={n => patch({ capital: n })} suffix="₹" />
@@ -177,6 +177,7 @@ function SizingCard() {
           <NumField name="maxPositionPct" value={draft.maxPositionPct} onChange={n => patch({ maxPositionPct: n })} suffix="%" max={100} />
           <NumField name="rr1" value={draft.rr1} onChange={n => patch({ rr1: n })} suffix="×" />
           <NumField name="rr2" value={draft.rr2} onChange={n => patch({ rr2: n })} suffix="×" />
+          <NumField name="minNetReward" value={draft.minNetReward} onChange={n => patch({ minNetReward: n })} suffix="×" max={20} />
         </div>
       </DraftForm>
       <Charges />

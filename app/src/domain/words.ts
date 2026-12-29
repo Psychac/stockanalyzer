@@ -1,5 +1,6 @@
 import type { PlanCosts } from './charges'
 import type { Candle } from './types'
+import type { Refusal } from './rules'
 import type { Sizing, TradePlan } from './trade'
 
 /** What the numbers say, in plain words. Every sentence is built from fixed rules, so the same data always reads the same. */
@@ -43,15 +44,20 @@ export function breadthWords(adv: number, total: number): string {
 }
 
 const RANK: Record<TradePlan['state'], number> = { entry_eligible: 4, setup_forming: 3, missed_entry: 2, watching: 1, data_insufficient: 0 }
-/** The plan worth showing first: an open entry, then one that is forming, then the best score. */
-export const bestPlan = <P extends Pick<TradePlan, 'state' | 'score'>>(plans: P[]): P | undefined =>
-  [...plans].sort((a, b) => RANK[b.state] - RANK[a.state] || b.score - a.score)[0]
+/** The plan worth showing first: an open entry, then one that is forming, then one your rules allow, then the best score. */
+export const bestPlan = <P extends Pick<TradePlan, 'state' | 'score'> & { refusal?: Refusal | null }>(plans: P[]): P | undefined =>
+  [...plans].sort((a, b) => RANK[b.state] - RANK[a.state] || Number(!!a.refusal) - Number(!!b.refusal) || b.score - a.score)[0]
 
 /** An entry that is open now. A signal whose days have run out (old data) is not. */
 export const entryOpen = (p: Pick<TradePlan, 'state' | 'validUntil'>, now: number) => p.state === 'entry_eligible' && now < p.validUntil + 86_400_000
 
-/** One line about a watched stock. `kind` is the strategy's short name, e.g. Breakout. */
-export function stockNote(plan: TradePlan | undefined, kind: string, candles: Candle[], now: number): string {
+type Refusable = TradePlan & { refusal?: Refusal | null }
+/** One line about a watched stock, and why its setup must not be taken, if so. `kind` is the strategy's short name, e.g. Breakout. */
+export function stockNote(plan: Refusable | undefined, kind: string, candles: Candle[], now: number): string {
+  const note = setupNote(plan, kind, candles, now)
+  return plan?.refusal && (entryOpen(plan, now) || plan.state === 'setup_forming') ? `${note}, but ${plan.refusal.short}` : note
+}
+function setupNote(plan: TradePlan | undefined, kind: string, candles: Candle[], now: number): string {
   if (!plan || plan.state === 'data_insufficient') return 'Not enough history yet'
   if (plan.state === 'entry_eligible') return entryOpen(plan, now) ? `${kind} entry is open` : `${kind} entry has expired`
   const last = candles[candles.length - 1].c
@@ -65,7 +71,7 @@ export function stockNote(plan: TradePlan | undefined, kind: string, candles: Ca
 }
 
 /** The headline of a stock page: what the strategy sees, and how many of its checks pass. */
-export function planHeadline(plan: TradePlan, kind: string, candles: Candle[], now: number): string {
+export function planHeadline(plan: Refusable, kind: string, candles: Candle[], now: number): string {
   if (plan.state === 'data_insufficient') return 'Not enough history to check this stock.'
   const pass = plan.checks.filter(c => c.pass).length
   const note = plan.state === 'watching' ? `No ${kind.toLowerCase()} setup right now` : stockNote(plan, kind, candles, now)

@@ -15,6 +15,7 @@ import { listingFor, useMarket } from '../../stores/market'
 import { go } from '../../stores/nav'
 import { openChart, openIndex, openMarketStock } from '../../stores/stocks'
 import { AreaLine, Change, Disclaimer, Empty, Icon, NoData, Segmented, Skeleton, Sparkline, exchangeOf } from '../components/bits'
+import { MoodCard } from '../components/MoodCard'
 import { dayMonth, pct, price, timeOnly, tone } from '../format'
 import { useGroup, useLiveSince, useWatchRows, type WatchRow } from '../hooks'
 
@@ -30,6 +31,7 @@ export function MarketsPage() {
     <>
       <Indices />
       <NeedsYou rows={rows.filter(r => r.needsYou)} />
+      <MoodCard />
       <Watchlist rows={rows} />
       <WholeMarket />
       <Disclaimer />

@@ -13,6 +13,7 @@ import { allScanners, deleteScanner, runMarketScan, runWatchlistScan, saveScanne
 import { openChart } from '../../stores/stocks'
 import { useWatchlist } from '../../stores/watchlist'
 import { Change, Disclaimer, Icon, PageTitle, Pass, Progress, Score, Segmented, StarButton } from '../components/bits'
+import { MoodCard } from '../components/MoodCard'
 import { ScannerBuilder } from '../components/ScannerBuilder'
 import { dateTime, dayLong, price } from '../format'
 import { useWide } from '../hooks'
@@ -90,6 +91,7 @@ export function SwingPage() {
   return (
     <>
       <PageTitle title={title}>{run ? sel.description : 'Pick a scanner and run it to see which stocks fit.'}</PageTitle>
+      <MoodCard />
       <div className="wide:grid wide:grid-cols-[340px_1fr] wide:items-start wide:gap-4">
         <div>
           <div role="group" aria-label="Scanners" className="mt-4 grid grid-cols-2 gap-2.5">

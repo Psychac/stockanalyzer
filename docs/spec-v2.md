@@ -515,13 +515,13 @@ Adds are suggested in steps of at most a third of the gap to the cap. A Trim or 
 
 ## Phase 9 — Swing planning
 
-*Exception to the build order, 29 Dec 2026: the charges, reward after costs and the market regime may be built before the earlier phases are closed. Built so far: the charges, and reward after costs as a figure. Refusing a plan because of it, and the regime, are still to do.*
+*Exception to the build order, 29 Dec 2026: the charges, reward after costs and the market regime may be built before the earlier phases are closed. Built: the charges, refusing a plan whose second target earns less than 2 times the loss after charges, and the regime. The regime's hand check on 3 past dates with real index data is still to do.*
 
 Phase 9 puts the existing scanner and trade planner inside the risk framework from `v2-proposal.md`, and starts a journal that records whether its calls work. Capital preservation comes first; “no trade” is a valid answer.
 
 ### Already built
 
-The scanner (typed rule tree, 7 presets, your own scanners, a plain-language checklist for every match, ranking), trade plans (entry, ATR stop, 2R and 3R targets) and position sizing (fixed fraction with a cap). Costs are a flat 0.3% and are not subtracted from reward-to-risk.
+The scanner (typed rule tree, 7 presets, your own scanners, a plain-language checklist for every match, ranking), trade plans (entry, ATR stop, 2R and 3R targets) and position sizing (fixed fraction with a cap). Costs were a flat 0.3%; since 29 Dec 2026 they are real charges, and reward-to-risk is after them.
 
 ### Changes
 
@@ -530,7 +530,7 @@ The scanner (typed rule tree, 7 presets, your own scanners, a plain-language che
 | Risk rules | In config and enforced, not suggested: satellite size, risk per trade (0.5% of satellite), open positions (3–5), total open risk (2%), position cap (20–25%), monthly loss stop (3%: no new entries that month), drawdown pause (10%: stop until a written review), minimum trade size (costs under 0.5% of the position). A plan that breaks a rule is refused with the reason |
 | Market regime | Risk-on, Caution or Risk-off from Nifty 500 vs its 200-day and 50-day averages, held for a set number of sessions before switching. Caution halves risk per trade; Risk-off allows no new entries. Shown on Markets and Swing with its evidence |
 | Swing universe | Top stocks by 6-month average turnover, main-board EQ only, excluding T2T, ASM/GSM, circuit-locked stocks and results within a few sessions (Phase 1 flags) |
-| Trade plan | A limit range for the next session and a skip rule if it opens above; real charges from the charges config instead of a flat 0.3%; net reward-to-risk after costs must be at least 2; the loss if it gaps through the stop is shown beside the planned loss; an order ticket to copy into your broker |
+| Trade plan | A limit range for the next session and a skip rule if it opens above; real charges from the charges config instead of a flat 0.3%; net reward-to-risk after costs must be at least 2, measured on the second target; the loss if it gaps through the stop is shown beside the planned loss; an order ticket to copy into your broker |
 | Signal tracking | Every scanner match is stored; the nightly job marks it triggered, stopped, target hit or expired from end-of-day bars. No trading needed |
 | Journal | Trades you take by hand (paper or real): entry, stop, exit, fees, R multiple, strategy version, notes. Win rate, average R and expectancy with confidence ranges, always against just holding the index |
 | Portfolio risk | Open risk, sector concentration and effective number of independent bets across swing positions |

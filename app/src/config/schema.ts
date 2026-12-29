@@ -16,6 +16,7 @@ const sizing = z.preprocess(without('roundTripCostPct'), z.strictObject({
   maxPositionPct: pct.default(25),
   rr1: z.number().nonnegative().default(2),
   rr2: z.number().nonnegative().default(3),
+  minNetReward: z.number().min(0).max(20).default(2),
 }))
 export type Sizing = z.infer<typeof sizing>
 
@@ -98,11 +99,24 @@ const charges = z.strictObject({
 })
 export type ChargesConfig = z.infer<typeof charges>
 
+const sessions = z.number().int().min(1)
+const regime = z.strictObject({
+  index: z.string().min(1).default('NSE:NIFTY500'),
+  fastDays: sessions.max(200).default(50),
+  slowDays: sessions.max(250).default(200),
+  turnSessions: sessions.max(60).default(10),
+  holdSessions: sessions.max(30).default(5),
+  cautionRiskPct: pct.default(50),
+}).superRefine((r, ctx) => {
+  if (r.fastDays >= r.slowDays) ctx.addIssue({ code: 'custom', path: ['fastDays'], message: 'must be below slowDays' })
+})
+export type RegimeConfig = z.infer<typeof regime>
+
 const jobs = z.strictObject({
   nightly: z.array(z.string()).refine(ids => new Set(ids).size === ids.length, 'a job is listed twice').default(['ingest']),
 })
 
-export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}) })
+export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}), regime: regime.prefault({}) })
 export type Config = z.infer<typeof configSchema>
 
 export const DEFAULT_CONFIG: Config = configSchema.parse({})

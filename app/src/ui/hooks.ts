@@ -5,10 +5,13 @@ import type { CandleSet } from '../domain/types'
 import { isMarketOpen, marketPhase, type Phase } from '../domain/time'
 import { STRATEGIES, type Strategy, type TradePlan } from '../domain/trade'
 import { makeContext } from '../domain/scanner'
+import { istDate } from '../domain/time'
+import { marketRegime, type Regime } from '../domain/regime'
+import { applyRules, type RuleInput, type Ruled } from '../domain/rules'
 import { bestPlan, entryOpen, stockNote } from '../domain/words'
-import { useSettings } from '../stores/config'
+import { useConfig } from '../stores/config'
 import { useLive } from '../stores/live'
-import { marketSet, useMarket } from '../stores/market'
+import { listingFor, marketSet, useMarket } from '../stores/market'
 import { isSynthetic } from '../providers/registry'
 import { setFor } from '../stores/stocks'
 import { useWatchlist } from '../stores/watchlist'
@@ -44,11 +47,32 @@ export function heldSet(id: string): CandleSet | undefined {
 /** The group shown in the watchlist. Outside the screen, so it survives opening a stock and coming back. */
 export const useGroup = create<{ group: ShortlistStatus | 'all' }>(() => ({ group: 'all' }))
 
-export type Judged = TradePlan & { kind: string }
-/** Every strategy's view of one stock. */
-export function judge(set: CandleSet, rr: [number, number]): Judged[] {
+/** The market mood and the index it is from. Demo prices have a mood of their own, from the demo index. */
+export function useRegime(demo: boolean): { regime: Regime | null; name: string } {
+  const cfg = useConfig(s => s.values.regime)
+  const listed = useConfig(s => s.values.market.indices.find(i => i.id === cfg.index)?.name)
+  const shared = useMarket(s => s.indexHistory.get(cfg.index))
+  const made = useLive(s => (s.benchmark && isSynthetic(s.benchmark.source) ? s.benchmark.candles : undefined))
+  const candles = demo ? made : shared?.candles
+  const regime = useMemo(() => (candles ? marketRegime(candles, cfg) : null), [candles, cfg])
+  return { regime, name: demo ? 'The demo index' : shared?.name ?? listed ?? cfg.index }
+}
+
+/** Your rules and the market mood that goes with these prices. */
+export function useRules(demo: boolean): RuleInput {
+  const { sizing, charges, regime: regimeRules } = useConfig(s => s.values)
+  const { regime } = useRegime(demo)
+  return useMemo(() => ({ sizing, charges, regimeRules, regime }), [sizing, charges, regimeRules, regime])
+}
+
+export type Judged = TradePlan & Ruled & { kind: string }
+/** Every strategy's view of one stock, and whether your rules allow it. */
+export function judge(set: CandleSet, rules: RuleInput): Judged[] {
   const ctx = makeContext(set, null)
-  return STRATEGIES.map((st: Strategy) => ({ ...st.evaluate(set, { rr }, ctx), kind: st.kind }))
+  const { id, exchange } = set.instrument
+  const at = { lot: isSynthetic(set.source) ? undefined : listingFor(id).lot, exchange, day: istDate(Date.now()) }
+  const rr: [number, number] = [rules.sizing.rr1, rules.sizing.rr2]
+  return STRATEGIES.map((st: Strategy) => { const plan = st.evaluate(set, { rr }, ctx); return { ...plan, ...applyRules(plan, at, rules), kind: st.kind } })
 }
 
 export interface WatchRow {
@@ -60,7 +84,7 @@ export interface WatchRow {
   spark: number[]
   plan: Judged | undefined
   note: string
-  /** An entry is open now, on a stock you have not rejected. */
+  /** An entry is open now that your rules allow, on a stock you have not rejected. */
   needsYou: boolean
 }
 
@@ -70,23 +94,24 @@ export function useWatchRows(): WatchRow[] {
   const sets = useLive(s => s.sets)
   const extras = useLive(s => s.extras)
   const counts = useMarket(s => s.market.counts)
-  const { rr1, rr2 } = useSettings()
+  const real = useRules(false)
+  const demo = useRules(true)
   return useMemo(() => {
     const now = Date.now()
     const rows = items.map((item): WatchRow => {
       const set = setFor(item.instrumentId)
       const c = set?.candles
       if (!set || !c || c.length < 2) return { item, set: undefined, last: 0, changePct: 0, spark: [], plan: undefined, note: '', needsYou: false }
-      const plan = bestPlan(judge(set, [rr1, rr2]))
+      const plan = bestPlan(judge(set, isSynthetic(set.source) ? demo : real))
       const last = c[c.length - 1].c
       return {
         item, set, last, plan, changePct: (last / c[c.length - 2].c - 1) * 100, spark: c.slice(-30).map(x => x.c),
-        note: stockNote(plan, plan?.kind ?? '', c, now), needsYou: !!plan && item.status !== 'rejected' && entryOpen(plan, now),
+        note: stockNote(plan, plan?.kind ?? '', c, now), needsYou: !!plan && item.status !== 'rejected' && !plan.refusal && entryOpen(plan, now),
       }
     })
     const rank = (r: WatchRow) => (r.item.status === 'rejected' ? 3 : r.needsYou ? 0 : r.plan?.state === 'setup_forming' ? 1 : 2)
     return rows.sort((a, b) => rank(a) - rank(b))
     // sets, extras and counts are what setFor reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, sets, extras, counts, rr1, rr2])
+  }, [items, sets, extras, counts, real, demo])
 }
