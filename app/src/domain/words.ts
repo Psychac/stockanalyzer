@@ -1,3 +1,4 @@
+import type { PlanCosts } from './charges'
 import type { Candle } from './types'
 import type { Sizing, TradePlan } from './trade'
 
@@ -82,7 +83,7 @@ export interface PlanWords {
   cost: string | null
 }
 /** The plan as sentences. Null when there is no setup to plan for, or its entry has expired. */
-export function planWords(plan: TradePlan, sizing: Sizing | null, riskPct: number, last: number, now: number): PlanWords | null {
+export function planWords(plan: TradePlan, sizing: Sizing | null, riskPct: number, last: number, now: number, costs: PlanCosts | null = null): PlanWords | null {
   const open = entryOpen(plan, now)
   if ((!open && plan.state !== 'setup_forming') || plan.riskPerShare <= 0 || !sizing) return null
   const n = sizing.shares
@@ -94,7 +95,7 @@ export function planWords(plan: TradePlan, sizing: Sizing | null, riskPct: numbe
     stop: say(plan.stop),
     targets: plan.targets.map(t => say(t.price)),
     cost: n > 0
-      ? `Costs about ${rupees(sizing.capitalNeeded)}. You would lose about ${rupees(sizing.plannedRisk)} if stopped${sizing.limitedBy === 'risk' ? `, ${riskPct}% of your capital` : ''}.`
+      ? `Costs about ${rupees(sizing.capitalNeeded)}. You would lose about ${rupees(sizing.plannedRisk)} if stopped${sizing.limitedBy === 'risk' ? `, ${riskPct}% of your capital` : ''}.${costs ? ` Charges add about ${rupees(costs.stoppedPaise / 100)}.` : ''}`
       : null,
   }
 }

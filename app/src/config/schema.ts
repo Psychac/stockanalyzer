@@ -7,14 +7,16 @@ import { z } from 'zod'
  */
 const pct = z.number().min(0).max(100)
 
-const sizing = z.strictObject({
+/** Settings that no longer exist are dropped, so a config or backup saved with them stays valid. */
+const without = (...gone: string[]) => (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k]) => !gone.includes(k))) : v)
+
+const sizing = z.preprocess(without('roundTripCostPct'), z.strictObject({
   capital: z.number().nonnegative().default(500_000),
   riskPct: pct.default(1),
   maxPositionPct: pct.default(25),
-  roundTripCostPct: pct.default(0.3),
   rr1: z.number().nonnegative().default(2),
   rr2: z.number().nonnegative().default(3),
-})
+}))
 export type Sizing = z.infer<typeof sizing>
 
 const index = z.strictObject({
@@ -80,11 +82,27 @@ const tax = z.strictObject({
 })
 export type TaxConfig = z.infer<typeof tax>
 
+const day = z.iso.date()
+const fee = z.number().nonnegative()
+const charges = z.strictObject({
+  broker: z.string().default('upstox'),
+  brokers: z.array(z.strictObject({ id: z.string().min(1), name: z.string().min(1), from: day, brokeragePct: pct, brokerageMin: fee, brokerageMax: fee, dpPerSale: fee })).min(1).default([
+    { id: 'upstox', name: 'Upstox', from: '2026-03-01', brokeragePct: 0, brokerageMin: 20, brokerageMax: 20, dpPerSale: 20 },
+  ]),
+  common: z.array(z.strictObject({ from: day, sttPct: pct, nsePct: pct, bsePct: pct, stampPct: pct, sebiPerCrore: fee, gstPct: pct })).min(1).default([
+    { from: '2026-03-01', sttPct: 0.1, nsePct: 0.00307, bsePct: 0.00375, stampPct: 0.015, sebiPerCrore: 10, gstPct: 18 },
+  ]),
+}).superRefine((c, ctx) => {
+  if (!c.brokers.some(b => b.id === c.broker)) ctx.addIssue({ code: 'custom', path: ['broker'], message: `there are no rates for "${c.broker}" under brokers` })
+  c.brokers.forEach((b, i) => { if (b.brokerageMin > b.brokerageMax) ctx.addIssue({ code: 'custom', path: ['brokers', i, 'brokerageMin'], message: 'must not be above brokerageMax' }) })
+})
+export type ChargesConfig = z.infer<typeof charges>
+
 const jobs = z.strictObject({
   nightly: z.array(z.string()).refine(ids => new Set(ids).size === ids.length, 'a job is listed twice').default(['ingest']),
 })
 
-export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}) })
+export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}) })
 export type Config = z.infer<typeof configSchema>
 
 export const DEFAULT_CONFIG: Config = configSchema.parse({})

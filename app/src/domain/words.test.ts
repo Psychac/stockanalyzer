@@ -71,13 +71,16 @@ describe('stock note', () => {
 })
 
 describe('plan in words', () => {
-  const size = (capital: number, maxPositionPct = 100) => sizePosition({ capital, riskPct: 1, entry: 392, stop: 374, maxPositionPct, roundTripCostPct: 0.3 })
+  const size = (capital: number, maxPositionPct = 100) => sizePosition({ capital, riskPct: 1, entry: 392, stop: 374, maxPositionPct })
   it('reads as it was designed', () => {
     // 1% of 5,00,000 is 5,000; 5,000 / 18 = 277 shares; 277 × 392 = 1,08,584; 277 × 18 = 4,986.
     expect(planWords(plan(), size(500_000), 1, 391.2, NOW)).toEqual({
       title: 'If you take it', first: null, buy: 'Buy 277 shares near ₹392.', stop: '₹374', targets: ['₹428', '₹446'],
       cost: 'Costs about ₹1,08,584. You would lose about ₹4,986 if stopped, 1% of your capital.',
     })
+  })
+  it('adds the charges', () => {
+    expect(planWords(plan(), size(500_000), 1, 391.2, NOW, { stoppedPaise: 30_449, lossPaise: 0, targets: [] })?.cost).toMatch(/1% of your capital\. Charges add about ₹304\.$/)
   })
   it('does not claim the full risk when the position size is the limit', () => {
     expect(planWords(plan(), size(500_000, 10), 1, 391.2, NOW)?.cost).toBe('Costs about ₹49,784. You would lose about ₹2,286 if stopped.')

@@ -4,7 +4,7 @@ import { fieldOperand, newGroup, newRule } from '../domain/scanner'
 import { parseBackup } from './backup'
 
 const item = { instrumentId: 'NSE:RELIANCE', status: 'watching', note: 'n', addedAt: 1_790_000_000_000, source: 'Search' }
-const settings = { capital: 500000, riskPct: 1, maxPositionPct: 25, roundTripCostPct: 0.3, rr1: 2, rr2: 3 }
+const settings = { capital: 500000, riskPct: 1, maxPositionPct: 25, rr1: 2, rr2: 3 }
 const file = (over: object = {}) => JSON.parse(JSON.stringify({ app: 'stock-analyzer', schema: 1, exportedAt: 'x', scanners: [], shortlist: [item], settings, ...over })) as unknown
 
 describe('parseBackup', () => {
@@ -15,6 +15,9 @@ describe('parseBackup', () => {
   })
   it('accepts a file with sections left out', () => {
     expect(parseBackup({ app: 'stock-analyzer', schema: 1 })).toEqual({ scanners: [], shortlist: [], layouts: [] })
+  })
+  it('leaves out a setting that no longer exists', () => {
+    expect(parseBackup(file({ settings: { ...settings, roundTripCostPct: 0.3 } })).settings).toEqual(settings)
   })
   it('refuses other files and unknown versions', () => {
     for (const bad of [null, 'text', [], {}, { app: 'other', schema: 1 }]) expect(() => parseBackup(bad)).toThrow('Not an Advofin backup')

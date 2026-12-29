@@ -22,6 +22,13 @@ describe('config document', () => {
     expect(error('market:\n  admitTurnover: 1\n  keepTurnover: 2\n')).toBe('Line 3: market.keepTurnover: must not be above admitTurnover')
     expect(error('')).toBe('The config is empty.')
   })
+  it('still reads a config that has a setting from before', () => {
+    expect(parseConfig('sizing:\n  riskPct: 2\n  roundTripCostPct: 0.3\n')).toEqual(parseConfig('sizing:\n  riskPct: 2\n'))
+    expect(error('sizing:\n  roundTripCostPct: 0.3\n  capital: x\n')).toMatch(/^Line 3: sizing\.capital: /)
+  })
+  it('refuses a broker without rates', () => {
+    expect(error('charges:\n  broker: nobody\n')).toBe('Line 2: charges.broker: there are no rates for "nobody" under brokers')
+  })
   it('refuses an index listed twice', () => {
     expect(error('market:\n  indices:\n    - { id: "NSE:A", name: A, upstox: x }\n    - { id: "NSE:A", name: B, upstox: y }\n')).toMatch(/^Line 4: .*listed twice/)
   })

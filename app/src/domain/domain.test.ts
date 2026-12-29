@@ -102,7 +102,7 @@ describe('trade plan maths', () => {
     expect(buildTargets(100, 95, [2, 3])).toEqual([{ rr: 2, price: 110 }, { rr: 3, price: 115 }])
   })
   it('sizes by risk budget, floored, and caps by capital', () => {
-    const base = { capital: 500_000, riskPct: 1, entry: 100, stop: 95, maxPositionPct: 100, roundTripCostPct: 0.3 }
+    const base = { capital: 500_000, riskPct: 1, entry: 100, stop: 95, maxPositionPct: 100 }
     const a = sizePosition(base)
     expect(a).toMatchObject({ shares: 1000, plannedRisk: 5000, limitedBy: 'risk' })
     const b = sizePosition({ ...base, maxPositionPct: 10 })

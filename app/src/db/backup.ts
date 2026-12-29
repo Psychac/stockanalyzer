@@ -14,7 +14,7 @@ const scanner = scannerSchema.superRefine((s, ctx) => {
 })
 
 const settings = z.object({
-  capital: z.number().nonnegative(), riskPct: pct, maxPositionPct: pct, roundTripCostPct: pct,
+  capital: z.number().nonnegative(), riskPct: pct, maxPositionPct: pct,
   rr1: z.number().nonnegative(), rr2: z.number().nonnegative(),
 }).partial()
 

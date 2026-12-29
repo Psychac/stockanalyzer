@@ -194,7 +194,7 @@ export const trendPullback: Strategy = {
 
 export const STRATEGIES: Strategy[] = [swingBreakout, trendPullback]
 
-/* ── Position sizing & costs ────────────────────────────────────── */
+/* ── Position sizing ────────────────────────────────────────────── */
 
 export interface SizingInput {
   capital: number
@@ -203,8 +203,6 @@ export interface SizingInput {
   stop: number
   /** Cap a single position at this % of capital. */
   maxPositionPct: number
-  /** Estimated round-trip charges + slippage as % of traded value. */
-  roundTripCostPct: number
   /** Shares are bought in multiples of this. */
   lot?: number
 }
@@ -215,7 +213,6 @@ export interface Sizing {
   plannedRisk: number
   riskBudget: number
   capitalNeeded: number
-  estCosts: number
   limitedBy: 'risk' | 'capital' | 'invalid'
 }
 
@@ -223,14 +220,13 @@ export interface Sizing {
 export function sizePosition(i: SizingInput): Sizing {
   const riskPerShare = i.entry - i.stop
   const riskBudget = (i.capital * i.riskPct) / 100
-  if (!(riskPerShare > 0) || !(i.entry > 0)) return { shares: 0, plannedRisk: 0, riskBudget, capitalNeeded: 0, estCosts: 0, limitedBy: 'invalid' }
+  if (!(riskPerShare > 0) || !(i.entry > 0)) return { shares: 0, plannedRisk: 0, riskBudget, capitalNeeded: 0, limitedBy: 'invalid' }
   const byRisk = Math.floor(riskBudget / riskPerShare)
   const byCapital = Math.floor((i.capital * i.maxPositionPct) / 100 / i.entry)
   const lot = i.lot ?? 1
   const shares = Math.max(0, Math.floor(Math.min(byRisk, byCapital) / lot) * lot)
   const capitalNeeded = shares * i.entry
   return {
-    shares, riskBudget, plannedRisk: shares * riskPerShare, capitalNeeded,
-    estCosts: capitalNeeded * (i.roundTripCostPct / 100), limitedBy: byCapital < byRisk ? 'capital' : 'risk',
+    shares, riskBudget, plannedRisk: shares * riskPerShare, capitalNeeded, limitedBy: byCapital < byRisk ? 'capital' : 'risk',
   }
 }

@@ -80,6 +80,10 @@ With ICICI Breeze connected, on a trading day:
 - [ ] Set your highest tax slab at the bottom of the report.
 - [ ] Before you rely on it for filing: have the rates and the order of losses confirmed by the income tax site or your accountant.
 
+# Phase 9: charges
+
+- [ ] Take a contract note of a delivery trade and compare its charges with More → Risk and sizing. Which broker will you use for swing trades? Its rates can be added next to Upstox's.
+
 # Manual checks
 
 Work from the top; tick a box when what you see matches. If something does not, note what you saw next to it.

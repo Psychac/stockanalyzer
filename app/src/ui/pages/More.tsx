@@ -1,9 +1,11 @@
 import { lazy, useRef, useState, type ReactNode } from 'react'
 import { db, exportData } from '../../db/db'
+import { roundTrip } from '../../domain/charges'
+import { istDate } from '../../domain/time'
 import { useAuth } from '../../market/auth'
 import { PROVIDERS } from '../../providers/registry'
 import { importBackup, removeMarketData, setSource } from '../../stores/app'
-import { setSettings, useConfig, useSettings } from '../../stores/config'
+import { saveSection, setSettings, useConfig, useSettings } from '../../stores/config'
 import { useConnection } from '../../stores/connection'
 import { useLive } from '../../stores/live'
 import { loadMarketData, useMarket } from '../../stores/market'
@@ -173,13 +175,29 @@ function SizingCard() {
           <NumField name="capital" value={draft.capital} onChange={n => patch({ capital: n })} suffix="₹" />
           <NumField name="riskPct" value={draft.riskPct} onChange={n => patch({ riskPct: n })} suffix="%" max={100} />
           <NumField name="maxPositionPct" value={draft.maxPositionPct} onChange={n => patch({ maxPositionPct: n })} suffix="%" max={100} />
-          <NumField name="roundTripCostPct" value={draft.roundTripCostPct} onChange={n => patch({ roundTripCostPct: n })} suffix="%" max={100} />
           <NumField name="rr1" value={draft.rr1} onChange={n => patch({ rr1: n })} suffix="×" />
           <NumField name="rr2" value={draft.rr2} onChange={n => patch({ rr2: n })} suffix="×" />
         </div>
       </DraftForm>
-      <p className="note">Charges are an estimate of brokerage, taxes, exchange fees and slippage. Check your broker&rsquo;s contract note.</p>
+      <Charges />
     </section>
+  )
+}
+
+/** Whose charges trade plans use, with an example to compare with a contract note. */
+function Charges() {
+  const cfg = useConfig(s => s.values.charges)
+  const brokers = [...new Map(cfg.brokers.map(b => [b.id, b.name]))]
+  const [error, setError] = useState<string | null>(null)
+  const day = istDate(Date.now())
+  const example = (n: number) => rupees(roundTrip(n * 100, n * 100, 'NSE', day, cfg) / 100)
+  return (
+    <div>
+      <h2 className="font-semibold">Charges</h2>
+      {brokers.length > 1 && <div className="mt-2"><Segmented label="Broker for charges" value={cfg.broker} onPick={broker => void saveSection('charges', { broker }).then(setError)} options={brokers.map(([key, label]) => ({ key, label }))} /></div>}
+      <p className="note mt-1">Trade plans count {cfg.brokers.find(b => b.id === cfg.broker)?.name}&rsquo;s delivery charges, taxes and exchange fees. Buying and selling {rupees(10_000)} of a stock costs about {example(10_000)}, {rupees(50_000)} about {example(50_000)} and {rupees(100_000)} about {example(100_000)}. Check it with your broker&rsquo;s contract note.</p>
+      {error && <p role="status" className="mt-1 text-sm text-down">Not saved: {error}</p>}
+    </div>
   )
 }
 

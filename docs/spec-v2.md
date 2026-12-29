@@ -515,6 +515,8 @@ Adds are suggested in steps of at most a third of the gap to the cap. A Trim or 
 
 ## Phase 9 — Swing planning
 
+*Exception to the build order, 29 Dec 2026: the charges, reward after costs and the market regime may be built before the earlier phases are closed. Built so far: the charges, and reward after costs as a figure. Refusing a plan because of it, and the regime, are still to do.*
+
 Phase 9 puts the existing scanner and trade planner inside the risk framework from `v2-proposal.md`, and starts a journal that records whether its calls work. Capital preservation comes first; “no trade” is a valid answer.
 
 ### Already built

@@ -40,7 +40,7 @@ describe('SME and trade-for-trade stocks', () => {
 })
 
 describe('sizing in lots', () => {
-  const base = { capital: 500_000, riskPct: 1, entry: 100, stop: 95, maxPositionPct: 100, roundTripCostPct: 0.3 }
+  const base = { capital: 500_000, riskPct: 1, entry: 100, stop: 95, maxPositionPct: 100 }
   it('rounds down to whole lots', () => {
     expect(sizePosition({ ...base, lot: 300 })).toMatchObject({ shares: 900, plannedRisk: 4500 })
   })

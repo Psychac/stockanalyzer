@@ -4,12 +4,14 @@ import { boardWords, isSme } from '../../domain/board'
 import { circuitLock, lockWords } from '../../domain/circuit'
 import { itemKey, studyOf, whyNot, type ChartItem } from '../../domain/chartItems'
 import { isIntraday, rangesFor } from '../../domain/timeframes'
+import { planCosts } from '../../domain/charges'
+import { istDate } from '../../domain/time'
 import { sizePosition } from '../../domain/trade'
 import type { CandleSet } from '../../domain/types'
 import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords } from '../../domain/words'
 import { indexStats, isGauge } from '../../indices'
 import { averageOf } from '../../domain/holdings'
-import { useSettings } from '../../stores/config'
+import { useConfig, useSettings } from '../../stores/config'
 import { useHoldings } from '../../stores/holdings'
 import { layoutsFor, sameSetup, useLayouts } from '../../stores/layouts'
 import { useLive } from '../../stores/live'
@@ -143,6 +145,7 @@ function Chart({ set, plan, cost }: { set: CandleSet; plan: Judged | null; /** W
 
 function StockView({ set }: { set: CandleSet }) {
   const settings = useSettings()
+  const charges = useConfig(s => s.values.charges)
   const feed = useLive(s => s.feed)
   const since = useLiveSince()
   const id = set.instrument.id
@@ -153,7 +156,7 @@ function StockView({ set }: { set: CandleSet }) {
   const plan = plans.find(p => p.strategyId === picked) ?? bestPlan(plans)!
   const lock = circuitLock(set.candles)
   const { board, lot } = isSynthetic(set.source) ? {} : listingFor(id)
-  const sizing = plan.riskPerShare > 0 ? sizePosition({ lot, capital: settings.capital, riskPct: settings.riskPct, entry: plan.entry, stop: plan.stop, maxPositionPct: settings.maxPositionPct, roundTripCostPct: settings.roundTripCostPct }) : null
+  const sizing = plan.riskPerShare > 0 ? sizePosition({ lot, capital: settings.capital, riskPct: settings.riskPct, entry: plan.entry, stop: plan.stop, maxPositionPct: settings.maxPositionPct }) : null
 
   const now = Date.now()
   const c = set.candles
@@ -162,7 +165,9 @@ function StockView({ set }: { set: CandleSet }) {
   const cost = demo ? null : averageOf(positions, id)
   const today = !last.closed && set.source !== 'market'
   const when = today && since ? <><span className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-up" />Live, {timeOnly(since)}</> : today && feed.mode === 'stale' && feed.updatedAt ? <span className="text-warn">Stale, last price at {timeOnly(feed.updatedAt)}</span> : `${last.closed ? 'Close' : 'Last price'} of ${dayLong(last.t)}${demo ? ', demo price' : ''}`
-  const words = planWords(plan, sizing, settings.riskPct, last.c, now)
+  const costs = sizing && planCosts(plan, sizing.shares, exchangeOf(id), istDate(now), charges)
+  const words = planWords(plan, sizing, settings.riskPct, last.c, now, costs)
+  const brokerName = charges.brokers.find(b => b.id === charges.broker)?.name
   const hasLevels = plan.state !== 'data_insufficient' && plan.riskPerShare > 0
 
   return (
@@ -206,10 +211,12 @@ function StockView({ set }: { set: CandleSet }) {
                   ...plan.targets.map(t => [`Target, ${t.rr} times the risk`, `₹${price(t.price)}`, 'text-up'] as const),
                   sizing && ['Shares', sizing.shares.toLocaleString('en-IN')], sizing && ['Cost to buy', rupees(sizing.capitalNeeded)],
                   sizing && ['Loss if stopped', rupees(sizing.plannedRisk), 'text-down'], sizing && ['Your risk limit', `${rupees(sizing.riskBudget)} (${settings.riskPct}%)`],
-                  sizing && ['Charges, estimated', rupees(sizing.estCosts)], sizing && ['Shares limited by', sizing.limitedBy === 'capital' ? 'Position size' : 'Risk limit'],
+                  costs && ['Charges if stopped', rupees(costs.stoppedPaise / 100)], costs && ['Loss with charges', rupees(costs.lossPaise / 100), 'text-down'],
+                  ...(costs?.targets ?? []).map((t, i) => [`Target ${i + 1}, after charges`, `${rupees(t.gainPaise / 100)}, ${t.rr.toFixed(1)}× the loss`, tone(t.gainPaise)] as const),
+                  sizing && ['Shares limited by', sizing.limitedBy === 'capital' ? 'Position size' : 'Risk limit'],
                   ['Usually held', plan.holding], ['Signal from', dateOnly(plan.asOf)], ['Entry valid until about', dateOnly(plan.validUntil)], ['Candles', plan.timeframe === '1D' ? 'Daily' : plan.timeframe],
                 ]} />
-                <p className="note mt-3">The loss leaves out charges and a price that jumps past the stop. Change your capital and risk under More, Risk and sizing.</p>
+                <p className="note mt-3">Charges are {brokerName}&rsquo;s rates for buying and selling once. A price that jumps past the stop costs more. Change your capital and risk under More, Risk and sizing.</p>
               </details>
             )}
           </section>

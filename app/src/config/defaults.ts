@@ -7,7 +7,6 @@ sizing:
   capital: 500000 # rupees
   riskPct: 1 # of capital, risked per trade
   maxPositionPct: 25 # of capital, in one stock
-  roundTripCostPct: 0.3 # buying and selling together
   rr1: 2 # first target, in multiples of the risk
   rr2: 3 # second target
 
@@ -41,6 +40,16 @@ market:
 # Prices from a broker, while the market is open
 live:
   staleSec: 30 # without a new price for this many seconds, prices are marked as stale
+
+# What a delivery trade costs. Each line of rates counts from its date until the next one.
+charges:
+  broker: upstox # whose rates trade plans use
+  brokers:
+    # brokerage is a percentage of the order, never below Min or above Max rupees. dpPerSale: rupees for each stock sold in a day
+    - { id: upstox, name: Upstox, from: "2026-03-01", brokeragePct: 0, brokerageMin: 20, brokerageMax: 20, dpPerSale: 20 }
+  common:
+    # the same at every broker. Stamp duty is on buying only
+    - { from: "2026-03-01", sttPct: 0.1, nsePct: 0.00307, bsePct: 0.00375, stampPct: 0.015, sebiPerCrore: 10, gstPct: 18 }
 
 # Tax on what you sell
 tax:
