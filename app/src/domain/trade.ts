@@ -205,6 +205,8 @@ export interface SizingInput {
   maxPositionPct: number
   /** Estimated round-trip charges + slippage as % of traded value. */
   roundTripCostPct: number
+  /** Shares are bought in multiples of this. */
+  lot?: number
 }
 
 export interface Sizing {
@@ -217,14 +219,15 @@ export interface Sizing {
   limitedBy: 'risk' | 'capital' | 'invalid'
 }
 
-/** shares = floor(risk budget / risk per share), capped by position size and capital. */
+/** shares = floor(risk budget / risk per share), capped by position size and capital, in whole lots. */
 export function sizePosition(i: SizingInput): Sizing {
   const riskPerShare = i.entry - i.stop
   const riskBudget = (i.capital * i.riskPct) / 100
   if (!(riskPerShare > 0) || !(i.entry > 0)) return { shares: 0, plannedRisk: 0, riskBudget, capitalNeeded: 0, estCosts: 0, limitedBy: 'invalid' }
   const byRisk = Math.floor(riskBudget / riskPerShare)
   const byCapital = Math.floor((i.capital * i.maxPositionPct) / 100 / i.entry)
-  const shares = Math.max(0, Math.min(byRisk, byCapital))
+  const lot = i.lot ?? 1
+  const shares = Math.max(0, Math.floor(Math.min(byRisk, byCapital) / lot) * lot)
   const capitalNeeded = shares * i.entry
   return {
     shares, riskBudget, plannedRisk: shares * riskPerShare, capitalNeeded,

@@ -88,7 +88,7 @@ Each source is an adapter in the sources registry. Sources marked verify are tes
 | --- | --- | --- | --- |
 | Daily prices, delivery % | NSE `sec_bhavdata_full`, BSE UDiFF bhavcopy | Breeze daily candles (NSE) | Built and verified from Vercel. Delivery % is stored for NSE; BSE's file has none |
 | Universe and search | Exchange files, Upstox instrument master, Breeze security master | — | Built for liquid stocks |
-| Sector | Nifty Total Market, Microcap 250 and IPO lists, matched to both exchanges by ISIN | Shown as unknown | Total Market built (about a third of stocks); the other two are Phase 1 |
+| Sector | Nifty Total Market, Microcap 250 and IPO lists, matched to both exchanges by ISIN | Shown as unknown | Total Market and Microcap 250 built; the address of the IPO list is still to be found |
 | Surveillance (ASM, GSM) | NSE `REG1_IND<ddmmyy>.csv` in `nsearchives.nseindia.com/content/cm/`, matched to BSE by ISIN | Shown as unknown | Opened and checked on 26 Dec 2026, not yet from Vercel. In it 100 means not flagged and 0 is a real GSM stage |
 | Index levels | NSE index closing file | Upstox index candles (also gives Sensex, BSE 500, Bankex) | Upstox built; undocumented endpoint, may close |
 | Corporate actions | Previous-close ratio in the daily files | Exchange corporate-action files | Built; no real split fixture yet |
@@ -211,7 +211,7 @@ The daily ingest (Vercel cron at 20:00 IST) fetches NSE `sec_bhavdata_full` and 
 | SME stocks kept on BSE but dropped on NSE | Kept on both, above the same liquidity floors, and marked SME wherever they appear. Scans leave them out unless a config setting or the scanner includes them. They trade in fixed lots, so a trade plan rounds to whole lots |
 | Dropped stocks disappear from history | Kept with an inactive flag, so later backtests see them, in a file the app does not download |
 | NSE indices only from Upstox (undocumented) | NSE index closing file first; Upstox stays the fallback and the only source for BSE indices |
-| Silent failures | Telegram alert on any failed or one-sided day (alerts registry, first entry) |
+| Silent failures | Telegram alert on any failed or one-sided day (alerts registry, first entry). Delayed on 29 Dec 2026, to be built later |
 | One fixed cron | Ingest, calendar and later jobs are registered; config decides which run each day; Run now takes a job and date range |
 
 ### Screens

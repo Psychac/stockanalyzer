@@ -1,10 +1,11 @@
-import { avgTurnover, type Exchange, type History } from './history.js'
+import type { Board } from '../../../src/domain/board.js'
+import { avgTurnover, boardNow, type Exchange, type History } from './history.js'
 
 /**
  * A tiny market summary computed once per day from the full history, so the dashboard can show whole-market breadth and the
  * biggest movers without downloading any price data. Prices are integer paise, changes are percent.
  */
-export interface PulseMover { id: string; sym: string; name: string; c: number; chg: number }
+export interface PulseMover { id: string; sym: string; name: string; c: number; chg: number; b?: Board }
 export interface ExchangePulse {
   /** Stocks that traded on the latest session. */
   total: number
@@ -53,7 +54,7 @@ export function buildPulse(h: History, opts: PulseOptions = {}): Pulse {
       if (last >= Math.max(...closes)) a.p.highs++
       if (last <= Math.min(...closes)) a.p.lows++
     }
-    if (avgTurnover(s, 20) >= minAvg) a.movers.push({ id: s.id, sym: s.sym, name: s.name ?? s.sym, c: last, chg: Math.round((last / prev - 1) * 10_000) / 100 })
+    if (avgTurnover(s, 20) >= minAvg) a.movers.push({ id: s.id, sym: s.sym, name: s.name ?? s.sym, c: last, chg: Math.round((last / prev - 1) * 10_000) / 100, b: boardNow(s) })
   }
   for (const ex of EXCHANGES) {
     const { p, movers } = acc[ex]

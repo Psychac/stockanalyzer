@@ -1,3 +1,5 @@
+import type { Board } from './board'
+
 /** Chart timeframes. Scanners and the live-price providers still work on daily bars (`1D`) only. */
 export type Timeframe = '1m' | '5m' | '15m' | '30m' | '1h' | '1D' | '1W' | '1M'
 
@@ -11,7 +13,14 @@ export interface Instrument {
   name: string
   sector: string
   kind: 'equity' | 'index'
+  /** SME or trade-for-trade, when it is. */
+  board?: Board
+  /** Shares in one lot, for an SME stock when known. */
+  lot?: number
 }
+
+/** The sector of a stock that none of the free industry lists has. */
+export const UNCLASSIFIED = 'Unclassified'
 
 /** A provider's id (see providers/registry.ts), or `market`: end-of-day data from the shared backend (NSE and BSE bhavcopy). */
 export type DataSource = string

@@ -66,6 +66,8 @@ export interface Result {
   staged?: boolean
   /** Set when metadata could not be refreshed; prices are unaffected. */
   metaError?: string
+  /** Industry lists that could not be read. Companies on them keep the industry they had. */
+  industryIssues?: string[]
   /** Indices that failed to load or end before the stocks do. They keep their last known bars, under their own date. */
   indexIssues?: string[]
   latestDate: string | null
@@ -121,14 +123,18 @@ async function load(store: Store, m: Manifest): Promise<History> {
   return out
 }
 
-async function fetchMeta(deps: Deps, date: string, config: MarketConfig): Promise<Meta> {
+/** `old` fills in the industries of a list that failed this time. */
+async function fetchMeta(deps: Deps, date: string, config: MarketConfig, old: Meta | null): Promise<{ meta: Meta; problems: string[] }> {
   const meta: Meta = { date, nse: {}, sector: {} }
+  const problems: string[] = []
   for (const source of COMPANIES) {
-    const { nse, sector } = source.parse(await source.fetch(deps, date, config))
+    const { nse, sector, problems: missing = [] } = source.parse(await source.fetch(deps, date, config))
+    problems.push(...missing)
     Object.assign(meta.nse, nse)
     Object.assign(meta.sector, sector)
   }
-  return meta
+  if (problems.length) meta.sector = { ...old?.sector, ...meta.sector }
+  return { meta, problems }
 }
 
 const lastDay = (i: IndexFile['items'][number] | undefined) => i?.bars[i.bars.length - 1]?.[0] ?? ''
@@ -199,11 +205,13 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   let metaFresh = false
   const metaAgeDays = meta ? (t0 - Date.parse(`${meta.date}T00:00:00Z`)) / DAY : Infinity
   const metaError: { v?: string } = {}
+  let industryIssues: string[] = []
   if (opts.refreshMeta || metaAgeDays > 7) {
-    try { meta = await fetchMeta(deps, today, config); metaFresh = true } catch (e) { metaError.v = e instanceof Error ? e.message : String(e) }
+    try { ({ meta, problems: industryIssues } = await fetchMeta(deps, today, config, meta)); metaFresh = true } catch (e) { metaError.v = e instanceof Error ? e.message : String(e) }
   }
   const res: Result = { applied: [], skipped: [], stopped: null, latestDate: m.latestDate, wrote: [], ...(rebuild ? { rebuilt: true } : {}) }
   if (metaError.v) res.metaError = metaError.v
+  if (industryIssues.length) res.industryIssues = industryIssues
   const newDays: { date: string; rows: DayRow[] }[] = []
 
   let d = m.latestDate ? addDays(m.latestDate, 1) : opts.startDate ?? addDays(today, -380)

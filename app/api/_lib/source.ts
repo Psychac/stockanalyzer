@@ -33,8 +33,11 @@ export interface IndexBars { id: string; name: string; bars: Bar[] }
 /** Index history up to a day: bars or a problem for each index, so one bad index never loses the others. */
 export type IndexSource<Raw = unknown> = Base<'indices', Raw, (IndexBars | { id: string; name: string; problem: string })[]>
 
-/** ISIN, names and industries. `parse` throws when the file is unusable, so what was published before is kept. */
-export type CompanySource<Raw = unknown> = Base<'companies', Raw, Omit<Meta, 'date'>>
+/**
+ * ISIN, names and industries. `parse` throws when the file is unusable, so what was published before is kept. `problems` names
+ * the parts that are missing while the rest is fine.
+ */
+export type CompanySource<Raw = unknown> = Base<'companies', Raw, Omit<Meta, 'date'> & { problems?: string[] }>
 
 /** Where published market data comes from. Each file in `sources/` default-exports one. */
 export type Source = PriceSource | IndexSource | CompanySource

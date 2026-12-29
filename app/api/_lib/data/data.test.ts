@@ -6,6 +6,7 @@ import { bseUrl } from '../sources/bse.js'
 import { nseUrl } from '../sources/nse.js'
 import { DEFAULT_CONFIG } from '../../../src/config/schema.js'
 import { describe as describeRun, ingestJob } from '../jobs/ingest.js'
+import { buildSearchIndex, type Meta } from './meta.js'
 import { memoryStore } from './store.js'
 import { buildPulse } from './pulse.js'
 
@@ -21,17 +22,22 @@ describe('parsers', () => {
   it('splits quoted CSV fields', () => {
     expect(splitCsv('a, "b, c" ,d,"e ""q"""')).toEqual(['a', 'b, c', 'd', 'e "q"'])
   })
-  it('parses the NSE file: keeps EQ and BE, drops other series and bad rows, converts to paise', () => {
+  it('parses the NSE file: keeps shares and marks SME and trade-for-trade, drops other series and bad rows, converts to paise', () => {
     const p = parseNse(NSE_CSV('27-Oct-2026', [
       'ABC, EQ, DATE, 100.00, 101.50, 105.25, 99.00, 104, 104.10, 103, 5000, 5.0, 10, 100, 50.0',
       'XYZ, BE, DATE, 10.00, 10.00, 10.50, 9.90, 10, 10.20, 10, 700, 1.0, 5, 1, 1',
       'SME, SM, DATE, 50, 50, 51, 49, 50, 50, 50, 10, 1, 1, 1, 1',
+      'SMT, ST, DATE, 50, 50, 51, 49, 50, 50, 50, 10, 1, 1, 1, 1',
+      'BOND, N1, DATE, 50, 50, 51, 49, 50, 50, 50, 10, 1, 1, 1, 1',
+      'LATE, BZ, DATE, 50, 50, 51, 49, 50, 50, 50, 10, 1, 1, 1, 1',
       'BAD, EQ, DATE, 5, -, 6, 4, 5, 5, 5, 10, 1, 1, 1, 1',
     ]))!
     expect(p.date).toBe('2026-10-27')
     expect(p.rows).toEqual([
       { id: 'NSE:ABC', ex: 'NSE', sym: 'ABC', o: 10150, h: 10525, l: 9900, c: 10410, pc: 10000, v: 5000, d: 50 },
-      { id: 'NSE:XYZ', ex: 'NSE', sym: 'XYZ', o: 1000, h: 1050, l: 990, c: 1020, pc: 1000, v: 700, d: 1 },
+      { id: 'NSE:XYZ', ex: 'NSE', sym: 'XYZ', o: 1000, h: 1050, l: 990, c: 1020, pc: 1000, v: 700, d: 1, b: 'T' },
+      { id: 'NSE:SME', ex: 'NSE', sym: 'SME', o: 5000, h: 5100, l: 4900, c: 5000, pc: 5000, v: 10, d: 1, b: 'S' },
+      { id: 'NSE:SMT', ex: 'NSE', sym: 'SMT', o: 5000, h: 5100, l: 4900, c: 5000, pc: 5000, v: 10, d: 1, b: 'ST' },
     ])
     expect(nseDate('1-Jan-2026')).toBe('2026-01-01')
     expect(nseDate('garbage')).toBeNull()
@@ -51,7 +57,7 @@ describe('parsers', () => {
       r('1', 'SHARE', 'A', 'INE117A01022'), r('2', 'SME', 'MT', 'INE0AAA01010'), r('3', 'TTRADE', 'T', 'INE222B01015'),
       r('4', 'ETF', 'B', 'INF740KA1EU7'), r('5', 'BOND', 'F', 'INE652X07100'), r('6', 'GSEC', 'G', 'IN0020230010'), r('7', 'INFRA', 'IF', 'INE333C01010'),
     ].join('\n'))!
-    expect(p.rows.map(x => x.sym)).toEqual(['SHARE', 'SME', 'TTRADE'])
+    expect(p.rows.map(x => [x.sym, x.b])).toEqual([['SHARE', undefined], ['SME', 'ST'], ['TTRADE', 'T']])
   })
   it('parses the BSE file keyed by scrip code, equity only', () => {
     const p = parseBse([BSE_HEAD, bseRow('2026-10-27', '500002', 'ABB', 'ABB INDIA LIMITED', 6371.5, 6542, 6340.65, 6542, 6350, 9990), bseRow('2026-10-27', '800001', 'DEBT', 'A BOND', 100, 100, 100, 100, 100, 5, 'DBT')].join('\n'))!
@@ -140,6 +146,18 @@ describe('history', () => {
     const thin = emptyHistory()
     applyDay(thin, '2026-10-27', [row('NSE:T', 10000, 10000, 100)])
     expect(updateActive(thin, FLOORS)).toEqual({ inactive: 0, removed: 1 })
+  })
+  it('takes the lot size of BSE SME stocks only', () => {
+    const r = (id: string, series: string) => bseRow('2026-10-27', id, `S${id}`, 'X', 100, 101, 99, 100, 100, 10).replace(',A,', `,${series},`).replace(',F1,1,', ',F1,1200,')
+    expect(parseBse([BSE_HEAD, r('1', 'M'), r('2', 'A')].join('\n'))!.rows.map(x => [x.b, x.lot])).toEqual([['S', 1200], [undefined, undefined]])
+  })
+  it('remembers from when a stock was SME or trade-for-trade', () => {
+    const h = emptyHistory()
+    const b = (date: string, board?: 'S' | 'T') => applyDay(h, date, [{ ...row('NSE:A', 10000, 10000), ...(board && { b: board }) }, row('NSE:M', 10000, 10000)])
+    b('2026-10-23', 'S'); b('2026-10-26', 'S'); b('2026-10-27'); b('2026-10-28', 'T')
+    expect(h.stocks['NSE:A'].board).toEqual([['2026-10-23', 'S'], ['2026-10-27', ''], ['2026-10-28', 'T']])
+    expect(h.stocks['NSE:M'].board).toBeUndefined()
+    expect(buildSearchIndex(h).items.map(i => i[5])).toEqual(['T', undefined])
   })
   it('keeps delivery in line with the dates, whatever is missing', () => {
     const h = emptyHistory()
@@ -378,6 +396,19 @@ describe('ingest', () => {
   it('uses the documented file URLs', () => {
     expect(nseUrl('2026-10-27')).toBe('https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_27102026.csv')
     expect(bseUrl('2026-10-27')).toBe('https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_20261027_F_0000.CSV')
+  })
+})
+
+describe('industry lists', () => {
+  it('one that cannot be read is reported, and its companies keep the industry they had', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-27' }) }, { startDate: '2026-10-27' })
+    const w = world({ today: '2026-10-28' })
+    const page = { status: 200, text: '<html>Not found</html>' }
+    const r = await advance({ store, ...w, fetchText: url => (url.includes('niftyindices') ? Promise.resolve(page) : w.fetchText(url)) }, { refreshMeta: true })
+    expect(r.metaError).toBeUndefined()
+    expect(describeRun(r).warnings).toEqual(['Industries could not all be read: Nifty Microcap 250: unexpected columns; Nifty Total Market: unexpected columns'])
+    expect((await store.getJson<Meta>(store.manifest()!.meta!.file))!.sector).toEqual({ INE000A01000: 'Capital Goods' })
   })
 })
 

@@ -1,5 +1,6 @@
-import { applyDay, type DayRow, type Exchange, type History } from '../../api/_lib/data/history'
-import type { Candle, CandleSet, Instrument } from '../domain/types'
+import { applyDay, boardNow, type DayRow, type Exchange, type History } from '../../api/_lib/data/history'
+import type { Board } from '../domain/board'
+import { UNCLASSIFIED, type Candle, type CandleSet, type Instrument } from '../domain/types'
 import { sessionOpen } from '../domain/time'
 import { REFRESH_COOLDOWN_MS, needsRefresh } from '../../api/_lib/data/refresh'
 
@@ -133,7 +134,7 @@ export async function fetchPulse(m: Manifest, net: Net = realNet): Promise<Pulse
   return f && m.urls[f] ? net.gz<Pulse>(m.urls[f]) : null
 }
 
-export type SearchItem = [id: string, symbol: string, name: string, isin: string, sector: string]
+export type SearchItem = [id: string, symbol: string, name: string, isin: string, sector: string, board?: Board]
 export interface SearchIndex { date: string; items: SearchItem[] }
 
 /** The list of every market stock (a few tens of KB). Null when the backend has not published one. */
@@ -157,12 +158,9 @@ export function toCandleSet(h: History, id: string, names?: Map<string, string>)
     gap = 0
   }
   if (!candles.length) return null
-  const inst: Instrument = { id, exchange: s.ex, symbol: s.sym, name: s.name ?? names?.get(s.sym) ?? s.sym, sector: s.sector ?? UNCLASSIFIED, kind: 'equity' }
+  const inst: Instrument = { id, exchange: s.ex, symbol: s.sym, name: s.name ?? names?.get(s.sym) ?? s.sym, sector: s.sector ?? UNCLASSIFIED, kind: 'equity', board: boardNow(s), lot: s.lot }
   return { instrument: inst, timeframe: '1D', candles, source: 'market', asOf: candles[candles.length - 1].t }
 }
 
 /** The broad index each exchange's stocks are measured against for relative strength. */
-/** The free industry list covers only about a third of liquid stocks; the rest are shown as this. */
-export const UNCLASSIFIED = 'Unclassified'
-
 export const BENCHMARK_FOR: Record<Exchange, string> = { NSE: 'NSE:NIFTY500', BSE: 'BSE:BSE500' }

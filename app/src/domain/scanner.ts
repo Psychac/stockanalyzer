@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import type { Candle, CandleSet, Series, Timeframe } from './types'
+import { isSme, isT2t } from './board'
+import { UNCLASSIFIED, type Candle, type CandleSet, type Instrument, type Series, type Timeframe } from './types'
 import { FIELDS } from './fields'
 import type { EvalContext } from './indicator'
 import { istDate } from './time'
@@ -59,6 +60,10 @@ export const scannerSchema = z.object({
     /** Minimum 20-bar average traded value in ₹ crore. */
     minAvgTradedValueCr: z.number().nullable(),
     sectors: z.array(z.string()),
+    /** SME stocks are left out unless this is on. */
+    includeSme: z.boolean().optional(),
+    /** Leave out trade-for-trade stocks. */
+    skipT2t: z.boolean().optional(),
   }),
   root: groupSchema,
   ranking: z.object({ trend: z.number(), relStrength: z.number(), volume: z.number(), momentum: z.number() }),
@@ -266,6 +271,9 @@ export function combineScore(factors: Factor[]): number | null {
 
 /* ───────────────────────── Running a scan ───────────────────────── */
 
+/** Left out for what kind of stock it is, or because that is not known: worth a mention, unlike a price outside the range. */
+export type LeftOut = 'sector' | 'sme' | 't2t'
+
 export interface ScanResult {
   instrumentId: string
   symbol: string
@@ -273,8 +281,11 @@ export interface ScanResult {
   sector: string
   close: number
   changePct: number
+  board?: Instrument['board']
   matched: boolean
   excludedBy: string | null
+  /** Set when the stock fits otherwise, and was left out for one of the reasons a run counts. */
+  leftOut?: LeftOut
   score: number | null
   factors: Factor[]
   tree: GroupResult | null
@@ -294,6 +305,7 @@ export interface ScanRun {
   universe?: string
   /** Large scans keep only the matches, so the saved run stays small. */
   matchesOnly?: boolean
+  leftOut?: Partial<Record<LeftOut, number>>
   results: ScanResult[]
 }
 
@@ -305,19 +317,23 @@ export function scanStock(config: ScannerConfig, set: CandleSet, benchmark: Cand
   const ctx = makeContext(set, benchmark)
   const close = ctx.closes[n - 1]
   const base = {
-    instrumentId: inst.id, symbol: inst.symbol, name: inst.name, sector: inst.sector, close,
+    instrumentId: inst.id, symbol: inst.symbol, name: inst.name, sector: inst.sector, board: inst.board, close,
     changePct: (close / ctx.closes[n - 2] - 1) * 100, asOf: set.asOf,
   }
   const u = config.universe
   const avgTv = last(series(ctx, 'avgTradedValue', { period: 20 }))
   let excludedBy: string | null = null
+  let leftOut: LeftOut | undefined
   if (u.minPrice !== null && close < u.minPrice) excludedBy = `Price below ₹${u.minPrice}`
   else if (u.maxPrice !== null && close > u.maxPrice) excludedBy = `Price above ₹${u.maxPrice}`
-  else if (u.sectors.length && !u.sectors.includes(inst.sector)) excludedBy = `Sector ${inst.sector} not selected`
   else if (u.minAvgTradedValueCr !== null && (avgTv === null || avgTv / 1e7 < u.minAvgTradedValueCr)) {
     excludedBy = avgTv === null ? 'Liquidity unknown' : `Avg traded value ₹${(avgTv / 1e7).toFixed(1)} Cr below minimum`
-  }
-  if (excludedBy) return { ...base, matched: false, excludedBy, score: null, factors: [], tree: null, warnings: [] }
+  } else if (u.sectors.length && !u.sectors.includes(inst.sector)) {
+    excludedBy = inst.sector === UNCLASSIFIED ? 'Sector not known' : `Sector ${inst.sector} not selected`
+    if (inst.sector === UNCLASSIFIED) leftOut = 'sector'
+  } else if (isSme(inst.board) && !u.includeSme) { excludedBy = 'SME stock'; leftOut = 'sme' }
+  else if (isT2t(inst.board) && u.skipT2t) { excludedBy = 'Trade-for-trade stock'; leftOut = 't2t' }
+  if (excludedBy) return { ...base, matched: false, excludedBy, leftOut, score: null, factors: [], tree: null, warnings: [] }
 
   const tree = evalNode(ctx, config.root) as GroupResult
   const factors = rankFactors(ctx, config.ranking)
@@ -333,16 +349,26 @@ export function scanStock(config: ScannerConfig, set: CandleSet, benchmark: Cand
 
 const byRank = (a: ScanResult, b: ScanResult) => Number(b.matched) - Number(a.matched) || (b.score ?? -1) - (a.score ?? -1)
 
+const count = (n: NonNullable<ScanRun['leftOut']>, r: ScanResult | null) => { if (r?.leftOut) n[r.leftOut] = (n[r.leftOut] ?? 0) + 1 }
+
+/** "Left out: 12 whose sector is not known, 34 SME." Null when there is nothing to say. */
+export function leftOutWords(n: ScanRun['leftOut']): string | null {
+  const parts = ([['sector', 'whose sector is not known'], ['sme', 'SME'], ['t2t', 'trade-for-trade']] as const).flatMap(([k, words]) => (n?.[k] ? [`${n[k].toLocaleString('en-IN')} ${words}`] : []))
+  return parts.length ? `Left out: ${parts.join(', ')}.` : null
+}
+
 export function runScanner(config: ScannerConfig, universe: CandleSet[], benchmark: CandleSet | null): ScanRun {
   const results: ScanResult[] = []
+  const leftOut: ScanRun['leftOut'] = {}
   for (const set of universe) {
     const r = scanStock(config, set, benchmark)
+    count(leftOut, r)
     if (r) results.push(r)
   }
   results.sort(byRank)
   return {
     scannerId: config.id, scannerName: config.name, scannerVersion: config.version, ranAt: Date.now(),
-    universeSize: universe.length, source: universe[0]?.source ?? 'demo', results,
+    universeSize: universe.length, source: universe[0]?.source ?? 'demo', leftOut, results,
   }
 }
 
@@ -363,6 +389,7 @@ export interface LazyScan {
 /** Same result as `runScanner`, but yields to the browser between chunks and keeps only matches (a big scan's non-matches are noise). */
 export async function runScannerLazy(config: ScannerConfig, o: LazyScan, chunk = 120): Promise<ScanRun | null> {
   const results: ScanResult[] = []
+  const leftOut: ScanRun['leftOut'] = {}
   let looked = 0
   for (let i = 0; i < o.ids.length; i += chunk) {
     if (o.cancelled?.()) return null
@@ -371,6 +398,7 @@ export async function runScannerLazy(config: ScannerConfig, o: LazyScan, chunk =
       if (!set) continue
       const r = scanStock(config, set, o.benchmarkFor(set))
       looked++
+      count(leftOut, r)
       if (r && (r.matched || o.keepAll)) results.push(r)
     }
     o.onProgress?.(Math.min(i + chunk, o.ids.length), o.ids.length)
@@ -379,6 +407,6 @@ export async function runScannerLazy(config: ScannerConfig, o: LazyScan, chunk =
   results.sort(byRank)
   return {
     scannerId: config.id, scannerName: config.name, scannerVersion: config.version, ranAt: Date.now(),
-    universeSize: looked, source: o.source, universe: o.label, matchesOnly: !o.keepAll, results,
+    universeSize: looked, source: o.source, universe: o.label, matchesOnly: !o.keepAll, leftOut, results,
   }
 }

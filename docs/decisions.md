@@ -4,6 +4,13 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-29 | Telegram alerts are delayed. Until then a failed run shows only under Data and jobs and in Vercel's log | Chosen by the owner. The Phase 1 check that needs an alert stays open | Build them next |
+| 2026-12-29 | SME and trade-for-trade come from the series (NSE: BE, SM, ST) and the group (BSE: T, XT, Z, M, MS, MT) in the daily files, stored as the days on which they changed | Point in time for backtests, at almost no size. The codes are from published guides, except that BSE's MS is taken as SME | A value for every day; only today's status |
+| 2026-12-29 | NSE's BZ and SZ series stay out | They are for companies that break the listing rules, and were not kept before | Keep them, marked |
+| 2026-12-29 | Trade-for-trade stocks stay in scans, marked, with a setting to leave them out | They were in scans before, and can be held for days like any other. The plan leaves the choice open until Phase 9 | Leave them out unless asked for |
+| 2026-12-29 | A setting for all scans adds to what a scanner asks for; it never overrides it | One rule for built-in scanners and your own | Copy the setting into each scanner |
+| 2026-12-29 | Lot sizes are known for BSE's SME stocks only. For an NSE one the page says to check it with the broker | NSE's daily file has none, and the source is still open | Guess from past volumes |
+| 2026-12-29 | An industry list that fails is a warning on the run, and its companies keep their industry | It used to be skipped without a word | Fail the refresh |
 | 2026-12-29 | Delivery is stored as a whole percent, for NSE only | Adds about 0.6 MB to the NSE download, against 1.0 MB with a decimal (estimated on made-up values). BSE's daily file has no delivery figure | One decimal; BSE's separate delivery file |
 | 2026-12-29 | Stocks that no longer trade enough stay in history as inactive, in a file of their own that only the server reads. They are still updated every day | Backtests need to see them, and prices after they were dropped; phones should not download them. About 25 more uploads a month | Flag them inside the files the app downloads; stop updating them |
 | 2026-12-29 | An inactive stock is removed once no day in the stored year was good enough to be admitted | By then nothing is left from when it was active, and the file would only grow | Keep it for ever |

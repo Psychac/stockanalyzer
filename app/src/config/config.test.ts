@@ -44,6 +44,7 @@ describe('what a save changed', () => {
     expect(changesBetween(sizing, { ...sizing, riskPct: 2, capital: 600_000 })).toBe('Capital for trading 5,00,000 to 6,00,000; Risk per trade 1 to 2')
     expect(changesBetween(scanners, { ...scanners, ranking: { ...scanners.ranking, volume: 0 } })).toBe('Volume confirmation 2 to 0')
     expect(changesBetween(market, { indices: market.indices.slice(1) })).toBe('Indices')
+    expect(changesBetween(scanners, { ...scanners, includeSme: true })).toBe('Include SME stocks off to on')
     expect(changesBetween(sizing, sizing)).toBe('')
   })
   it('has a name for every setting', () => {

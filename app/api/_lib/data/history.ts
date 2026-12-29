@@ -6,6 +6,8 @@
  * Exchange files carry unadjusted prices, so each day's previous close is used to detect splits, bonuses and similar actions
  * and back-adjust older bars; otherwise an event looks like a crash.
  */
+import type { Board } from '../../../src/domain/board.js'
+
 export type Exchange = 'NSE' | 'BSE'
 
 export interface DayRow {
@@ -22,6 +24,10 @@ export interface DayRow {
   v: number
   /** Share of the volume that was delivered, whole percent. Left out when the exchange gives none (BSE never does). */
   d?: number
+  /** Left out for an ordinary main-board stock. */
+  b?: Board
+  /** Shares in one lot, for an SME stock whose exchange gives it. */
+  lot?: number
 }
 
 export interface Stock {
@@ -36,7 +42,13 @@ export interface Stock {
   d?: number[]
   /** Not traded enough: still recorded every day, but kept out of the files the app downloads (see `updateActive`). */
   inactive?: true
+  /** From which day it was SME or trade-for-trade, and '' from when it was neither. Only on stocks that have been one. */
+  board?: [date: string, board: Board | ''][]
+  lot?: number
 }
+
+/** How the stock trades now. */
+export const boardNow = (s: Pick<Stock, 'board'>): Board | undefined => s.board?.at(-1)?.[1] || undefined
 
 export interface History {
   version: 1
@@ -137,6 +149,8 @@ export function applyDay(h: History, date: string, rows: DayRow[]): boolean {
       }
     }
     s.o.push(r.o); s.h.push(r.h); s.l.push(r.l); s.c.push(r.c); s.v.push(r.v)
+    if ((r.b ?? '') !== (boardNow(s) ?? '')) (s.board ??= []).push([date, r.b ?? ''])
+    if (r.lot) s.lot = r.lot
     if (r.d !== undefined) (s.d ??= new Array(n).fill(-1)).push(r.d)
     else s.d?.push(-1)
   }

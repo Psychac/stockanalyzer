@@ -15,13 +15,18 @@ These need the exchange sites or a broker login, which the work network blocks. 
 - [ ] **Holiday list.** Open [nseindia.com](https://www.nseindia.com) first, then `https://www.nseindia.com/api/holiday-master?type=trading`. Save the text it shows as `docs/samples/nse-holidays.json`. If it does not open, note what you saw here. *(For the job that keeps the trading calendar current.)*
 - [ ] **Index closing file.** Save `https://nsearchives.nseindia.com/content/indices/ind_close_all_24122026.csv` as `docs/samples/ind_close_all_24122026.csv`. *(For taking NSE index levels from NSE itself.)*
 - [ ] **NSE daily file.** Save `https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_24122026.csv` as `docs/samples/sec_bhavdata_full_24122026.csv`. *(To test delivery % on a real file.)*
+- [ ] **Surveillance file.** Save `https://nsearchives.nseindia.com/content/cm/REG1_IND241226.csv` as `docs/samples/REG1_IND241226.csv`. *(For marking stocks the exchange is watching, ASM and GSM.)*
+- [ ] **Address of the Nifty IPO list.** On [niftyindices.com](https://www.niftyindices.com), open the Nifty IPO index and copy the link of its constituents download (it ends in `.csv`) here: ______ *(For the sectors of about 100 more companies.)*
 - [ ] **Breeze with the browser console open.** See "Security policy" under part 2.
 
 # Phase 1: when it goes live
 
-- **On a preview of `advofin-phase-1`, do not run jobs and do not save settings.** A preview shares the live app's data. Its jobs would make the two rebuild each other's market files, and the live app cannot read a config that has the new "Recent sessions" setting.
+- **On a preview of `advofin-phase-1`, do not run jobs and do not save settings.** A preview shares the live app's data. Its jobs would make the two rebuild each other's market files, and the live app cannot read a config that has the new settings.
 - [ ] After merging to `main`: More → **Data and jobs** → **Rebuild all**, and leave it open until it says Done (a few minutes; the app shows the old data meanwhile). Without this, the nightly run does it, which may take two nights.
 - [ ] An NSE stock's page has a **Delivery** card, and the percentage for five stocks matches NSE's site for that day. BSE stocks have no such card, as BSE's daily file has no figure.
+- [ ] After the rebuild, no warning says "Industries could not all be read". *(The Microcap 250 list has not been downloaded from here.)*
+- [ ] An NSE SME stock shows its company name, not only its symbol, and is marked SME in search and on its page. *(Names come from Upstox, whose codes for SME stocks are assumed.)*
+- [ ] Under More → **Scanners and market**, turn on **Include SME stocks** and run a scan on BSE: SME stocks can appear, marked. Turn it off again if you do not want them.
 - [ ] The number of stocks per exchange, under Data and jobs, is somewhat lower than before, not wildly different. *(Quiet days now count against a stock.)*
 
 # Manual checks

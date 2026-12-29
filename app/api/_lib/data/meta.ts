@@ -1,10 +1,11 @@
 import { splitCsv } from './parse.js'
-import type { DayRow, History } from './history.js'
+import type { Board } from '../../../src/domain/board.js'
+import { boardNow, type DayRow, type History } from './history.js'
 
 /**
  * Company metadata that the exchange price files do not carry: NSE ISIN codes and full names (from Upstox's public instrument
- * master) and an industry per ISIN (from the Nifty Total Market list, about 750 companies). BSE files already carry ISIN and name.
- * ISIN is what links an NSE listing to its BSE twin, and the only free industry list covers roughly a third of liquid stocks.
+ * master) and an industry per ISIN (from Nifty index lists, see sources/companies.ts). BSE files already carry ISIN and name.
+ * ISIN is what links an NSE listing to its BSE twin.
  */
 export interface Meta {
   date: string
@@ -14,14 +15,15 @@ export interface Meta {
   sector: Record<string, string>
 }
 
-/** Equity rows only: the NSE_EQ segment also holds bonds, G-secs and ETFs. EQ wins over BE if a symbol is in both. */
+/** Shares only: the NSE_EQ segment also holds bonds, G-secs and ETFs. The higher rank wins if a symbol is listed twice. */
+const SHARE_RANK: Record<string, number> = { EQ: 4, BE: 3, SM: 2, ST: 1 }
 export function parseUpstoxNse(rows: unknown): Meta['nse'] {
   const out: Meta['nse'] = {}
   if (!Array.isArray(rows)) return out
   const rank: Record<string, number> = {}
   for (const r of rows as { segment?: string; instrument_type?: string; trading_symbol?: string; isin?: string; name?: string }[]) {
-    if (r?.segment !== 'NSE_EQ' || (r.instrument_type !== 'EQ' && r.instrument_type !== 'BE') || !r.trading_symbol || !r.isin) continue
-    const rk = r.instrument_type === 'EQ' ? 2 : 1
+    if (r?.segment !== 'NSE_EQ' || !(r.instrument_type && r.instrument_type in SHARE_RANK) || !r.trading_symbol || !r.isin) continue
+    const rk = SHARE_RANK[r.instrument_type]
     if ((rank[r.trading_symbol] ?? 0) >= rk) continue
     rank[r.trading_symbol] = rk
     out[r.trading_symbol] = [r.isin, r.name ?? r.trading_symbol]
@@ -73,12 +75,17 @@ export function enrichHistory(h: History, meta: Meta): number {
   return n
 }
 
-export type SearchItem = [id: string, symbol: string, name: string, isin: string, sector: string]
+export type SearchItem = [id: string, symbol: string, name: string, isin: string, sector: string, board?: Board]
 export interface SearchIndex { date: string; items: SearchItem[] }
 
 /** Tiny list of every active stock, so a device can search without downloading any price data. */
 export function buildSearchIndex(h: History): SearchIndex {
-  const items = Object.values(h.stocks).filter(s => !s.inactive).map((s): SearchItem => [s.id, s.sym, s.name ?? '', s.isin ?? '', s.sector ?? ''])
+  const items = Object.values(h.stocks).filter(s => !s.inactive).map((s): SearchItem => {
+    const board = boardNow(s)
+    const item: SearchItem = [s.id, s.sym, s.name ?? '', s.isin ?? '', s.sector ?? '']
+    if (board) item.push(board)
+    return item
+  })
   items.sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]))
   return { date: h.dates[h.dates.length - 1] ?? '', items }
 }

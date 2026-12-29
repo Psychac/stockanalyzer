@@ -17,6 +17,7 @@ export function describe(r: Result): JobResult {
     ...(r.stopped && /only one exchange/.test(r.stopped) ? [r.stopped] : []),
     ...(one.length > 3 ? [`${one.length} days had a file from one exchange only, the last on ${one[one.length - 1].date}`] : one.map(d => `${d.date}: ${d.missing} had no file`)),
     ...(r.metaError ? [`Company info could not be refreshed: ${r.metaError}`] : []),
+    ...(r.industryIssues?.length ? [`Industries could not all be read: ${r.industryIssues.join('; ')}`] : []),
     ...(r.indexIssues?.length ? [`Indices behind: ${r.indexIssues.join('; ')}`] : []),
   ]
   if (isProblemStop(r)) return { state: 'failed', summary: r.stopped!, warnings }

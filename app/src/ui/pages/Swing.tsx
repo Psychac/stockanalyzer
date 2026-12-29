@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { REQUIRES_LABEL, blankScanner, duplicateScanner, isPreset } from '../../domain/presets'
-import { fmtNum, ruleLabel, scannerSchema, type Group, type Node, type NodeResult, type ScanResult, type ScannerConfig } from '../../domain/scanner'
+import { marks } from '../../domain/board'
+import { fmtNum, leftOutWords, ruleLabel, scannerSchema, type Group, type Node, type NodeResult, type ScanResult, type ScannerConfig } from '../../domain/scanner'
 import { company } from '../../domain/words'
 import { staleNote } from '../../market/freshness'
 import { isSynthetic } from '../../providers/registry'
@@ -10,7 +11,7 @@ import { useMarket } from '../../stores/market'
 import { allScanners, deleteScanner, runMarketScan, runWatchlistScan, saveScanner, useScanners } from '../../stores/scanners'
 import { openChart } from '../../stores/stocks'
 import { useWatchlist } from '../../stores/watchlist'
-import { Change, Disclaimer, Icon, PageTitle, Pass, Progress, Score, Segmented, StarButton, exchangeOf } from '../components/bits'
+import { Change, Disclaimer, Icon, PageTitle, Pass, Progress, Score, Segmented, StarButton } from '../components/bits'
 import { ScannerBuilder } from '../components/ScannerBuilder'
 import { dateTime, dayLong, price } from '../format'
 import { useWide } from '../hooks'
@@ -133,7 +134,7 @@ export function SwingPage() {
           {run && (
             <>
               <p className="note mt-3">
-                {run.universe ?? 'All stocks'}{run.results[0] ? `, on the prices of ${dayLong(Math.max(...run.results.map(r => r.asOf)))}` : ''}{isSynthetic(run.source) ? ' (demo)' : ''}. Ran {dateTime(run.ranAt)}.
+                {run.universe ?? 'All stocks'}{run.results[0] ? `, on the prices of ${dayLong(Math.max(...run.results.map(r => r.asOf)))}` : ''}{isSynthetic(run.source) ? ' (demo)' : ''}. Ran {dateTime(run.ranAt)}. {leftOutWords(run.leftOut)}
                 {run.scannerVersion !== sel.version && <span className="text-warn"> The scanner has changed since. Run it again.</span>}
               </p>
               {shown.length === 0 && <p className="mt-4 mb-1 text-mute">Nothing fits right now. Try another scanner{marketScan ? '' : ', or look across NSE or BSE'}.</p>}
@@ -150,7 +151,7 @@ export function SwingPage() {
             <p className="text-sm">{sel.description}</p>
             <ul className="mt-2"><Rules n={sel.root as Group} /></ul>
             <p className="note mt-2">
-              Looks at {sel.universe.sectors.length ? sel.universe.sectors.join(', ') : 'all sectors'}{sel.universe.minPrice !== null && `, from ₹${sel.universe.minPrice}`}{sel.universe.maxPrice !== null && `, up to ₹${sel.universe.maxPrice}`}{sel.universe.minAvgTradedValueCr !== null && `, trading at least ₹${sel.universe.minAvgTradedValueCr} crore a day`}. Version {sel.version}.
+              Looks at {sel.universe.sectors.length ? sel.universe.sectors.join(', ') : 'all sectors'}{sel.universe.minPrice !== null && `, from ₹${sel.universe.minPrice}`}{sel.universe.maxPrice !== null && `, up to ₹${sel.universe.maxPrice}`}{sel.universe.minAvgTradedValueCr !== null && `, trading at least ₹${sel.universe.minAvgTradedValueCr} crore a day`}{(sel.universe.includeSme || defaults.includeSme) && ', SME stocks included'}{(sel.universe.skipT2t || defaults.skipT2t) && ', without trade-for-trade stocks'}. Version {sel.version}.
             </p>
             {marketScan && <Coverage />}
             <div className="mt-2 flex flex-wrap gap-2">
@@ -179,7 +180,7 @@ function Result({ r, source }: { r: ScanResult; source: string }) {
       <div className="flex items-center gap-1">
         <button className="row min-w-0 flex-1 py-2" onClick={() => openChart(r.instrumentId)}>
           <Score value={r.matched ? r.score : null} />
-          <span className="min-w-0 flex-1"><span className="line-clamp-2 text-base font-semibold leading-snug">{company(r.name || r.symbol)}</span><span className="note block">{r.excludedBy ? `Left out: ${r.excludedBy}` : reason(r) ?? r.sector}{exchangeOf(r.instrumentId) === 'BSE' ? ' · BSE' : ''}</span></span>
+          <span className="min-w-0 flex-1"><span className="line-clamp-2 text-base font-semibold leading-snug">{company(r.name || r.symbol)}</span><span className="note block">{r.excludedBy ? `Left out: ${r.excludedBy}` : reason(r) ?? r.sector}{marks(r.instrumentId, r.board)}</span></span>
           <span className="w-[72px] shrink-0 text-right"><span className="block font-semibold">{price(r.close)}</span><Change value={r.changePct} /></span>
         </button>
         <button className="icon-btn -mr-3" aria-expanded={open} aria-label={`Why ${r.symbol}`} onClick={() => setOpen(!open)}><Icon name="next" className={`size-5 transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} /></button>

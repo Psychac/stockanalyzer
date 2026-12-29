@@ -3,14 +3,14 @@ import type { Config } from './schema'
 /** What each value is called on screen, in the forms and in the history. */
 export const NAMES = {
   capital: 'Capital for trading', riskPct: 'Risk per trade', maxPositionPct: 'Most in one stock', roundTripCostPct: 'Charges, buy and sell', rr1: 'First target, times risk', rr2: 'Second target, times risk',
-  minPrice: 'Lowest share price', minAvgTradedValueCr: 'Least traded a day',
+  minPrice: 'Lowest share price', minAvgTradedValueCr: 'Least traded a day', includeSme: 'Include SME stocks', skipT2t: 'Leave out trade-for-trade stocks',
   trend: 'Trend alignment', relStrength: 'Relative strength', volume: 'Volume confirmation', momentum: 'Momentum',
   admitTurnover: 'Add a stock at', keepTurnover: 'Drop a stock below', recentSessions: 'Recent sessions', indices: 'Indices', nightly: 'Nightly jobs',
 } as const
 export type SettingName = keyof typeof NAMES
 export const RANKING = ['trend', 'relStrength', 'volume', 'momentum'] as const satisfies readonly (keyof Config['scanners']['ranking'])[]
 
-const show = (v: unknown) => (typeof v === 'number' ? v.toLocaleString('en-IN') : 'none')
+const show = (v: unknown) => (typeof v === 'number' ? v.toLocaleString('en-IN') : typeof v === 'boolean' ? (v ? 'on' : 'off') : 'none')
 
 /** What a save changed, in words, for the history: "Risk per trade 1 to 2". */
 export function changesBetween(before: object, after: object): string {

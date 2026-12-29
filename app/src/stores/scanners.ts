@@ -5,9 +5,11 @@ import { isPreset, presetsWith } from '../domain/presets'
 import { runScannerLazy, scannerSchema, type LazyScan, type ScannerConfig, type ScanRun } from '../domain/scanner'
 import { db, record } from '../db/db'
 import { toCandleSet } from '../market/client'
+import { isSynthetic } from '../providers/registry'
+import { useConfig } from './config'
 import { useConnection } from './connection'
 import { benchmarkFor } from './live'
-import { historyOf, loadMarketData, nseNamesNow } from './market'
+import { historyOf, listingFor, loadMarketData, nseNamesNow } from './market'
 import { setFor } from './stocks'
 import { useWatchlist } from './watchlist'
 
@@ -55,7 +57,10 @@ async function scan(cfg: ScannerConfig, o: Omit<LazyScan, 'cancelled'>, alsoCanc
   const mine = Symbol(cfg.id)
   started.set(cfg.id, mine)
   const cancelled = () => started.get(cfg.id) !== mine || alsoCancelled()
-  const run = await runScannerLazy(cfg, { ...o, cancelled })
+  // The settings for every scan add to what the scanner itself asks for.
+  const { includeSme, skipT2t } = useConfig.getState().values.scanners
+  const { universe } = cfg
+  const run = await runScannerLazy({ ...cfg, universe: { ...universe, includeSme: universe.includeSme || includeSme, skipT2t: universe.skipT2t || skipT2t } }, { ...o, cancelled })
   if (!run || cancelled()) return
   set({ runs: { ...get().runs, [cfg.id]: run } })
   await db.scanRuns.put({ ...run, id: cfg.id })
@@ -66,7 +71,11 @@ export async function runWatchlistScan(cfg: ScannerConfig) {
   const { source } = useConnection.getState()
   await scan(cfg, {
     ids: useWatchlist.getState().shortlist.map(s => s.instrumentId), label: 'My stocks', keepAll: true, source,
-    make: id => setFor(id) ?? null, benchmarkFor,
+    make: id => {
+      const s = setFor(id)
+      return s ? (isSynthetic(source) ? s : { ...s, instrument: { ...s.instrument, ...listingFor(id) } }) : null
+    },
+    benchmarkFor,
   }, () => useConnection.getState().source !== source)
 }
 

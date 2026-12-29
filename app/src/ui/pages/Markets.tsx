@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react'
 import { STATUSES } from '../../db/db'
+import { marks } from '../../domain/board'
 import { breadthWords, company, marketWords, say } from '../../domain/words'
 import { istDate } from '../../domain/time'
 import { isBehind, isGauge, type IndexLevel } from '../../indices'
 import { pulseFromSets } from '../../market/pulse'
 import type { ExchangePulse, PulseMover } from '../../market/client'
 import { staleNote } from '../../market/freshness'
+import { isSynthetic } from '../../providers/registry'
 import { useCurrentEntry } from '../../stores/connection'
 import { useLive } from '../../stores/live'
-import { useMarket } from '../../stores/market'
+import { listingFor, useMarket } from '../../stores/market'
 import { go } from '../../stores/nav'
 import { openChart, openIndex, openMarketStock } from '../../stores/stocks'
 import { AreaLine, Change, Disclaimer, Empty, Icon, NoData, Segmented, Skeleton, Sparkline, exchangeOf } from '../components/bits'
@@ -153,7 +155,7 @@ function Watchlist({ rows }: { rows: WatchRow[] }) {
             <button className="row" onClick={() => openStock(r.item.instrumentId)}>
               <span className="min-w-0 flex-1 py-2">
                 <span className="line-clamp-2 text-base font-semibold leading-snug">{r.set ? company(r.set.instrument.name) : r.item.instrumentId.slice(4)}</span>
-                <span className={r.needsYou ? 'block text-[13px] font-semibold leading-snug' : 'note block'}>{r.set ? r.note : loading ? 'Loading prices…' : 'Tap to load its prices'}{exchangeOf(r.item.instrumentId) === 'BSE' ? ' · BSE' : ''}</span>
+                <span className={r.needsYou ? 'block text-[13px] font-semibold leading-snug' : 'note block'}>{r.set ? r.note : loading ? 'Loading prices…' : 'Tap to load its prices'}{marks(r.item.instrumentId, isSynthetic(r.set?.source ?? 'market') ? undefined : r.set?.instrument.board ?? listingFor(r.item.instrumentId).board)}</span>
               </span>
               {r.set && <><Sparkline values={r.spark} /><span className="w-[76px] shrink-0 text-right"><span className="block text-base font-semibold">{price(r.last)}</span><Change value={r.changePct} /></span></>}
             </button>
@@ -200,7 +202,7 @@ const Movers = ({ list, none }: { list: PulseMover[]; none: string }) => (list.l
     {list.slice(0, 5).map(m => (
       <li key={m.id}>
         <button className="flex min-h-12 w-full items-center justify-between gap-2 text-left text-sm" onClick={() => openStock(m.id)} title={m.name}>
-          <span className="min-w-0"><span className="block truncate font-medium">{m.sym}</span><span className="block text-[13px] text-mute">{price(m.c / 100)}</span></span>
+          <span className="min-w-0"><span className="block truncate font-medium">{m.sym}</span><span className="block text-[13px] text-mute">{price(m.c / 100)}{m.b && marks('', m.b)}</span></span>
           <span className={`font-semibold ${tone(m.chg)}`}>{pct(m.chg, 1)}</span>
         </button>
       </li>
