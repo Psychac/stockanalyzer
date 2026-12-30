@@ -32,7 +32,7 @@ The private endpoints answer 503 when no database is set up and 502 when it cann
 
 ## 5.2 Ingest behaviour
 
-Source files (public, per session): NSE `sec_bhavdata_full_DDMMYYYY.csv` and BSE `BhavCopy_BSE_CM_0_0_0_YYYYMMDD_F_0000.CSV`. Index levels from Upstox daily candles; NSE metadata from Upstox's instrument master; industries from the Nifty Total Market and Microcap 250 lists. Each is a module in `api/_lib/sources`.
+Source files (public, per session): NSE `sec_bhavdata_full_DDMMYYYY.csv` and BSE `BhavCopy_BSE_CM_0_0_0_YYYYMMDD_F_0000.CSV`. Index levels from Upstox daily candles; NSE metadata from Upstox's instrument master; industries from the Nifty Total Market, Microcap 250 and IPO lists. Each is a module in `api/_lib/sources`.
 
 The liquidity floors and the index list come from the config. If the private database cannot be read within 5 s, the run uses the built-in values and says so in its warnings.
 

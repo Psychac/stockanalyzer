@@ -44,7 +44,7 @@ Merge only `advofin-phase-2-indicators`. It has everything built so far, all of 
 
 - [ ] If one exchange's file is late one evening, Markets shows the other's new prices and says which one is behind. The next update fills it in. *(This may take a while to happen by itself.)*
 - [ ] An NSE stock's page has a **Delivery** card, and the percentage for five stocks matches NSE's site for that day. BSE stocks have no such card, as BSE's daily file has no figure.
-- [ ] After the rebuild, no warning says "Industries could not all be read". *(The Microcap 250 list has not been downloaded from here.)*
+- [ ] After the rebuild, no warning says "Industries could not all be read". *(The Microcap 250 and IPO lists were downloaded from the home PC, but not yet from Vercel.)* A-One Steels, a recent listing, shows Capital Goods as its sector.
 - [ ] An NSE SME stock shows its company name, not only its symbol, and is marked SME in search and on its page. *(Names come from Upstox, whose codes for SME stocks are assumed.)*
 - [ ] Under More → **Scanners and market**, turn on **Include SME stocks** and run a scan on BSE: SME stocks can appear, marked. Turn it off again if you do not want them.
 - [ ] **Surveillance.** After the nightly run, More → Data and jobs says the NSE surveillance list is Working. *(It was only downloaded from the home PC, not yet from Vercel.)* A stock on NSE's ASM list says so on its page, with the stage and the day of the list, and has the mark ASM in Your stocks.

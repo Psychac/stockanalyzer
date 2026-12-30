@@ -88,7 +88,7 @@ Each source is an adapter in the sources registry. Sources marked verify are tes
 | --- | --- | --- | --- |
 | Daily prices, delivery % | NSE `sec_bhavdata_full`, BSE UDiFF bhavcopy | Breeze daily candles (NSE) | Built and verified from Vercel. Delivery % is stored for NSE; BSE's file has none |
 | Universe and search | Exchange files, Upstox instrument master, Breeze security master | — | Built for liquid stocks |
-| Sector | Nifty Total Market, Microcap 250 and IPO lists, matched to both exchanges by ISIN | Shown as unknown | Total Market and Microcap 250 built; the IPO list is at `https://www.niftyindices.com/IndexConstituent/ind_niftyIPO_list.csv`, not yet used |
+| Sector | Nifty Total Market, Microcap 250 and IPO lists, matched to both exchanges by ISIN | Shown as unknown | Built, all three: 869 companies on 31 Dec 2026 |
 | Surveillance (ASM, GSM) | NSE `REG1_IND<ddmmyy>.csv` in `nsearchives.nseindia.com/content/cm/`, matched to BSE by ISIN | Shown as unknown | Built on 31 Dec 2026 and tried on real files; not yet downloaded from Vercel. ESM, for very small companies, is read from it too. In it 100 means not flagged and 0 is a real GSM stage |
 | Index levels | NSE index closing file | Upstox index candles (also gives Sensex, BSE 500, Bankex) | Upstox built; undocumented endpoint, may close |
 | Corporate actions | Previous-close ratio in the daily files | Exchange corporate-action files | Built; no real split fixture yet |

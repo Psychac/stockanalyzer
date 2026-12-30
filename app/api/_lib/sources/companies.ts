@@ -4,6 +4,7 @@ import type { CompanySource, Fetched, FetchedJson } from '../source.js'
 const UPSTOX_NSE_MASTER = 'https://assets.upstox.com/market-quote/instruments/exchange/NSE.json.gz'
 /** Index member lists that carry an industry. Where two name the same company, the later one counts. */
 const INDUSTRY_LISTS = [
+  { name: 'Nifty IPO', url: 'https://www.niftyindices.com/IndexConstituent/ind_niftyIPO_list.csv' },
   { name: 'Nifty Microcap 250', url: 'https://www.niftyindices.com/IndexConstituent/ind_niftymicrocap250_list.csv' },
   { name: 'Nifty Total Market', url: 'https://www.niftyindices.com/IndexConstituent/ind_niftytotalmarket_list.csv' },
 ]

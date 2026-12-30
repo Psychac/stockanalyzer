@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { MAX_SESSIONS, admissible, applyDay, avgTurnover, candlesOf, cutFrom, emptyHistory, mergeHistories, sliceOf, updateActive, type DayRow, type Exchange, type History } from './history.js'
 import { nseDate, parseBse, parseNse, splitCsv } from './parse.js'
@@ -6,7 +8,7 @@ import { bseUrl } from '../sources/bse.js'
 import { nseUrl } from '../sources/nse.js'
 import { DEFAULT_CONFIG } from '../../../src/config/schema.js'
 import { describe as describeRun, ingestJob } from '../jobs/ingest.js'
-import { buildSearchIndex, type Meta } from './meta.js'
+import { buildSearchIndex, parseIndustryCsv, type Meta } from './meta.js'
 import { memoryStore } from './store.js'
 import type { Surveillance } from '../../../src/domain/surveillance.js'
 import { buildPulse } from './pulse.js'
@@ -462,6 +464,11 @@ describe('ingest', () => {
 })
 
 describe('industry lists', () => {
+  it('reads the real Nifty IPO list', () => {
+    const sector = parseIndustryCsv(readFileSync(fileURLToPath(new URL('../../../../docs/samples/ind_niftyIPO_list.csv', import.meta.url)), 'utf8'))!
+    expect(Object.keys(sector)).toHaveLength(147)
+    expect(sector.INE0OTC01025).toBe('Capital Goods')
+  })
   it('one that cannot be read is reported, and its companies keep the industry they had', async () => {
     const store = memoryStore()
     await advance({ store, ...world({ today: '2026-10-27' }) }, { startDate: '2026-10-27' })
@@ -469,7 +476,7 @@ describe('industry lists', () => {
     const page = { status: 200, text: '<html>Not found</html>' }
     const r = await advance({ store, ...w, fetchText: url => (url.includes('niftyindices') ? Promise.resolve(page) : w.fetchText(url)) }, { refreshMeta: true })
     expect(r.metaError).toBeUndefined()
-    expect(describeRun(r).warnings).toEqual(['Industries could not all be read: Nifty Microcap 250: unexpected columns; Nifty Total Market: unexpected columns'])
+    expect(describeRun(r).warnings).toEqual(['Industries could not all be read: Nifty IPO: unexpected columns; Nifty Microcap 250: unexpected columns; Nifty Total Market: unexpected columns'])
     expect((await store.getJson<Meta>(store.manifest()!.meta!.file))!.sector).toEqual({ INE000A01000: 'Capital Goods' })
   })
 })

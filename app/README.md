@@ -80,8 +80,8 @@ work with any data source, including none. A scan of My stocks keeps non-matches
   loads that exchange's data once. BSE listings show as BSE, and a company on both exchanges appears as two entries.
 - **Both** has a "show a company listed on both only once" option (on by default): a BSE listing is skipped when the same company (same ISIN) is
   on NSE. On real data this removed about 1,600 of 4,600 stocks.
-- **Sectors** come from the free Nifty Total Market list (about 750 companies), matched by ISIN, so only about a third of stocks
-  have an industry. The rest are Unclassified, and choosing a sector leaves them out.
+- **Sectors** come from the free Nifty Total Market, Microcap 250 and IPO lists (869 companies), matched by ISIN, so only about 4 in 10
+  NSE stocks have an industry. The rest are Unclassified, and choosing a sector leaves them out.
 - The backend filters BSE to real shares (series A, B, T, X, XT, Z and SME, ISIN starting INE), dropping ETFs, funds and bonds.
 - **Index charts:** tap any index on Markets.
   An index chart shows candles, moving averages, range, returns and trend, and deliberately no trade plan, because an index cannot be
