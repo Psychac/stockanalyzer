@@ -4,6 +4,9 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-30 | The tax in "What if I sell?" is the year's estimate with the sale less the estimate without it | It then counts losses, the free part and sales in other accounts, with the same rules as the tax report | The rate times the gain |
+| 2026-12-30 | Waiting is shown only when it lowers the tax, for the day with the least, at the same price, with the fall that would use up the saving | A saving in tax alone could make a falling stock look worth keeping | Always show the long-term day |
+| 2026-12-30 | "What if I sell?" leaves the transaction tax out for funds, and uses the configured broker's charges for every account | Funds pay 0.001% or none. Only Upstox's rates are in the config, and the sheet says so | Ask for the charges |
 | 2026-12-30 | Signing out needs the server. Without it you stay signed in, are told so, and nothing is removed | Only the server can remove the sign-in cookie, so the next sync would bring the holdings back | Clear the device anyway |
 | 2026-12-30 | An import says so when it would remove the past sales of a stock you had sold completely and hold again | Those sales are needed for the tax report. Keeping them beside an undated import would match them with the wrong shares | Remove them unsaid; keep both |
 | 2026-12-30 | On share funds the transaction tax is not taken out of the charges | It is 0.001% of a sale there, not 0.1% | A second rate in the config |

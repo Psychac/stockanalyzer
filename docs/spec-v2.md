@@ -377,6 +377,7 @@ Phase 5 turns holdings into a portfolio view, adds a watchlist, and produces the
 - Weights by stock, sector, pool and broker; lots with holding period and days to 12 months.
 - Watchlist: add any stock or index from search or the stock page; swipe to remove; live prices for visible rows.
 - Tax report per financial year: realised short- and long-term gains from sells and lots, estimated tax, CSV export.
+- What if I sell: on a holding, the gain, charges and estimated tax of a sale, and what waiting until it is long-term would save. Built 30 Dec 2026.
 
 ### Screens
 

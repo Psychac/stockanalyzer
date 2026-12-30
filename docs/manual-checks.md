@@ -79,6 +79,7 @@ With ICICI Breeze connected, on a trading day:
 - [ ] **Tax report.** Enter last year's sales of one account with their purchases, then compare More → Tax report for 2025-26 with that broker's own tax report: long-term, short-term and intraday gains. Small differences come from charges.
 - [ ] Sell or look up a gold ETF there: it says "Taxed as income" or "Gold and other funds", not "Shares".
 - [ ] Set your highest tax slab at the bottom of the report.
+- [ ] **What if I sell?** On a stock you hold, compare the sale value and gain with your broker's app, and the charges with a contract note of a sale. They are Upstox's rates, so Groww and ICICI will differ. Do not note amounts here.
 - [ ] Before you rely on it for filing: have the rates and the order of losses confirmed by the income tax site or your accountant.
 
 # Phase 9: charges, trade rules, market mood and journal

@@ -10,6 +10,7 @@ import { dateMs, dateOnly, pct, price, rupees, tone } from '../format'
 import { AskDate } from './AskDate'
 import { Facts, Segmented } from './bits'
 import { EntrySheet } from './EntrySheet'
+import { SellSheet } from './SellSheet'
 
 const DID: Record<Entry['side'], string> = { buy: 'Bought', sell: 'Sold', held: 'Held' }
 export const POOLS: { key: Pool; label: string }[] = [{ key: 'long', label: 'Long-term' }, { key: 'swing', label: 'Swing' }]
@@ -53,6 +54,7 @@ function Held({ p, last }: { p: Position; last: number }) {
   const [error, setError] = useState<string | null>(null)
   const pool = useHoldings(s => poolOf(s.pools, p.account, p.instrumentId))
   const [unsaved, setUnsaved] = useState<string | null>(null)
+  const [selling, setSelling] = useState(false)
   const w = worthOf(p, last)
   const remove = (e: Entry) => {
     if (confirm(`Remove "${DID[e.side]} ${e.quantity.toLocaleString('en-IN')}" from ${p.account}, on all your devices?`)) removeEntry(e.id).then(() => setError(null), x => setError(errText(x)))
@@ -62,6 +64,8 @@ function Held({ p, last }: { p: Position; last: number }) {
       <div className="flex items-baseline justify-between gap-3"><h2 className="card-title">{p.quantity ? `You hold ${p.quantity.toLocaleString('en-IN')}` : 'Sold'}</h2><span className="shrink-0 text-[13px] text-mute">{p.account}</span></div>
       {p.short > 0 && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{missingWords(p.short)}</p>}
       {p.quantity > 0 && <Facts items={[['Average price', `₹${price(p.costPaise / 100 / p.quantity)}`], ['Paid', rupees(p.costPaise / 100)], ['Worth now', rupees(w.valuePaise / 100)], [w.gainPaise < 0 ? 'Loss' : 'Gain', `${rupees(Math.abs(w.gainPaise) / 100)}${w.gainPct === null ? '' : `, ${pct(w.gainPct)}`}`, tone(w.gainPaise)]]} />}
+      {p.quantity > 0 && <button className="btn mt-3" onClick={() => setSelling(true)}>What if I sell?</button>}
+      {selling && p.quantity > 0 && <SellSheet p={p} last={last} onClose={() => setSelling(false)} />}
       {p.quantity > 0 && (
         <div className="mt-3">
           <Segmented label="What it is for" value={pool} options={POOLS} onPick={k => void setPool(p.account, p.instrumentId, k).then(() => setUnsaved(null), x => setUnsaved(errText(x)))} />
