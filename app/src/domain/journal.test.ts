@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from '../config/schema'
-import { indexResult, resultOf, riskOf, splitTrades, statsOf, statsWords, tradeAlert, tradeProblem, winRange, type Trade, type TradeExit } from './journal'
+import { bookOf, indexResult, resultOf, riskOf, splitTrades, statsOf, statsWords, tradeAlert, tradeProblem, winRange, type Trade, type TradeExit } from './journal'
 import type { Candle } from './types'
 
 /** 100 shares at ₹100 with ₹50 of charges and a stop at ₹95. 1 R is ₹600. */
@@ -58,6 +58,24 @@ describe('one trade', () => {
     expect(indexResult(t, index.slice(1))).toBeNull()
     expect(indexResult(t, index.slice(0, 2))).toBeNull()
     expect(indexResult(t, [])).toBeNull()
+  })
+})
+
+describe('what the trades leave room for', () => {
+  it('counts open real trades, their way to the stop, and what was sold this month', () => {
+    const book = bookOf([
+      // 100 shares, ₹5 each to the stop: ₹500.
+      trade(),
+      // Half sold on 5 Dec at ₹90: 4,500 - 50 - half of 10,050 = -₹575. The other half risks ₹250.
+      trade({ exits: [exit('2026-12-05', 50, 90)] }),
+      // Finished in November and in December: only December counts, 5,500 - 50 - 5,025 = ₹425.
+      trade({ opened: '2026-11-02', exits: [exit('2026-11-20', 50, 80), exit('2026-12-02', 50, 110)] }),
+      trade({ account: 'paper', exits: [exit('2026-12-05', 50, 50)] }),
+    ], '2026-12-29')
+    expect(book).toEqual({ open: 2, openRiskPaise: 75_000, monthPaise: -15_000 })
+  })
+  it('starts a new month at nothing', () => {
+    expect(bookOf([ended(-1)], '2027-01-01')).toEqual({ open: 0, openRiskPaise: 0, monthPaise: 0 })
   })
 })
 

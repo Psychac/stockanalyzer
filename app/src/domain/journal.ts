@@ -39,6 +39,26 @@ export function resultOf(t: Trade): Result {
   return { left, closed: left === 0 ? last : null, netPaise, r: left === 0 ? netPaise / t.riskPaise : null }
 }
 
+/** What the trades taken so far leave room for. */
+export interface Book {
+  open: number
+  /** Lost if every open trade ends at its stop, without charges, as the size of a plan is worked out too. */
+  openRiskPaise: number
+  /** Made or lost on the shares sold this month, after charges. */
+  monthPaise: number
+}
+/** Trades with real money only: a paper trade never takes up room. `today` is YYYY-MM-DD. */
+export function bookOf(trades: Trade[], today: string): Book {
+  const book: Book = { open: 0, openRiskPaise: 0, monthPaise: 0 }
+  for (const t of trades) {
+    if (t.account !== 'real') continue
+    const { left } = resultOf(t)
+    if (left > 0) { book.open++; book.openRiskPaise += Math.round((t.amountPaise * left) / t.quantity) - left * t.stopPaise }
+    for (const x of t.exits) if (x.date.slice(0, 7) === today.slice(0, 7)) book.monthPaise += x.amountPaise - x.chargesPaise - Math.round(((t.amountPaise + t.chargesPaise) * x.quantity) / t.quantity)
+  }
+  return book
+}
+
 /** Why this trade cannot be saved, or null. */
 export function tradeProblem(t: Trade, today: string): string | null {
   if (t.opened > today) return 'The date is in the future.'

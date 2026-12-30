@@ -13,6 +13,7 @@ import { Locked } from '../components/Locked'
 import { TradeCard } from '../components/TradeCard'
 import { TradeSheet } from '../components/TradeSheet'
 import { rupees, tone } from '../format'
+import { useBook } from '../hooks'
 
 /** Finished trades shown before asking for the rest. */
 const FEW = 10
@@ -50,7 +51,7 @@ export function JournalPage() {
       {!mine.length ? <div className="mt-3"><Empty title={trades.length ? 'None of this kind yet' : 'Record your first trade'}>When you take a trade, tap &ldquo;I took this trade&rdquo; on its plan, or add it here. Paper trades cost nothing and count the same way.{add}</Empty></div> : (
         <>
           <div className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-3">
-            <div>{lists.open.map(t => <TradeCard key={t.id} t={t} />)}</div>
+            <div>{account === 'real' && <Room />}{lists.open.map(t => <TradeCard key={t.id} t={t} />)}</div>
             <div>{stats && <StatsCard s={stats} index={index?.name ?? 'the index'} />}</div>
           </div>
           {add}
@@ -66,6 +67,26 @@ export function JournalPage() {
       {adding && <TradeSheet onClose={() => setAdding(false)} />}
       <Disclaimer />
     </>
+  )
+}
+
+/** How much of your limits is used. */
+function Room() {
+  const book = useBook()
+  const { limits, sizing } = useConfig(s => s.values)
+  if (!book || !sizing.capital) return null
+  const of = (paise: number) => `${(paise / sizing.capital).toFixed(1)}%`
+  const lost = Math.max(0, -book.monthPaise)
+  const full = book.open >= limits.maxOpen || book.openRiskPaise >= sizing.capital * limits.maxOpenRiskPct || (lost > 0 && lost >= sizing.capital * limits.maxMonthLossPct)
+  return (
+    <section className="card mt-3" aria-label="Your limits">
+      <h2 className="card-title">{full ? 'No room for a new trade' : 'Your limits'}</h2>
+      <Facts items={[
+        ['Open trades', `${book.open} of ${limits.maxOpen}`], ['Capital at risk', `${of(book.openRiskPaise)} of ${limits.maxOpenRiskPct}%`],
+        ['Lost this month', `${of(lost)} of ${limits.maxMonthLossPct}%`], ['Result this month', money(book.monthPaise), tone(book.monthPaise)],
+      ]} />
+      <p className="note mt-3">At risk is what you lose if every open trade ends at its stop, before charges. The month counts what you sold, after charges. Change the limits under More, Risk and sizing.</p>
+    </section>
   )
 }
 

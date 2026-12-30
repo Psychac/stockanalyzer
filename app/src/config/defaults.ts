@@ -11,6 +11,12 @@ sizing:
   rr2: 3 # second target
   minNetReward: 2 # a plan is refused when its second target earns less than this many times the loss, after charges
 
+# When a new trade is refused because of the trades you already took with real money, as kept under Your trades
+limits:
+  maxOpen: 5 # trades at the same time
+  maxOpenRiskPct: 2 # of capital, lost if every open trade and the new one end at their stops
+  maxMonthLossPct: 3 # of capital, lost on what was sold this month; no new trades until the next one
+
 # The market mood: Risk-on, Caution or Risk-off. Risk-off refuses every new trade.
 regime:
   index: "NSE:NIFTY500" # one of the indices under market

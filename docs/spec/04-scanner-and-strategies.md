@@ -119,9 +119,12 @@ The first session with all the averages sets the mood. After that it changes onl
 `applyRules` (`src/domain/rules.ts`) sizes a plan and decides whether it may be taken. An open or forming setup is refused, with the reason, when:
 
 1. the market is Risk-off, or
-2. its last target earns less than `sizing.minNetReward` (2) times the loss, both after charges.
+2. what you sold this calendar month lost `limits.maxMonthLossPct` (3%) of the capital or more, after charges, or
+3. `limits.maxOpen` (5) trades are open, or
+4. the open trades and this one would together lose more than `limits.maxOpenRiskPct` (2%) of the capital at their stops, before charges, or
+5. its last target earns less than `sizing.minNetReward` (2) times the loss, both after charges.
 
-In Caution the risk per trade is `regime.cautionRiskPct` (50%) of the usual. A refused plan has no buy sentence and no lines on the chart, and never appears under Needs you. When the mood is not known, only the second rule applies and the plan says so. When not even one share fits there are no charges to judge, and the plan says the limits are too small.
+In Caution the risk per trade is `regime.cautionRiskPct` (50%) of the usual. A refused plan has no buy sentence and no lines on the chart, and never appears under Needs you. The first reason that applies is the one shown. Rules 2 to 4 count the real-money trades in the journal (`bookOf`), and are not checked for demo prices. When the mood or your trades are not known, the rules that need them are left out and the plan says so. When not even one share fits there are no charges to judge, and the plan says the limits are too small.
 
 ## 4.11 Trade journal
 

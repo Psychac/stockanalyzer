@@ -7,9 +7,12 @@ import { STRATEGIES, type Strategy, type TradePlan } from '../domain/trade'
 import { makeContext } from '../domain/scanner'
 import { istDate } from '../domain/time'
 import { marketRegime, type Regime } from '../domain/regime'
+import { bookOf, type Book } from '../domain/journal'
 import { applyRules, type RuleInput, type Ruled } from '../domain/rules'
 import { bestPlan, entryOpen, stockNote } from '../domain/words'
 import { useConfig } from '../stores/config'
+import { useHoldings } from '../stores/holdings'
+import { useJournal } from '../stores/journal'
 import { useLive } from '../stores/live'
 import { listingFor, marketSet, useMarket } from '../stores/market'
 import { isSynthetic } from '../providers/registry'
@@ -58,11 +61,21 @@ export function useRegime(demo: boolean): { regime: Regime | null; name: string 
   return { regime, name: demo ? 'The demo index' : shared?.name ?? listed ?? cfg.index }
 }
 
-/** Your rules and the market mood that goes with these prices. */
+/** What the trades you took leave room for. Null when they are not known on this device. */
+export function useBook(): Book | null {
+  const trades = useJournal(s => s.trades)
+  const known = useHoldings(s => s.open === true) || trades.length > 0
+  const today = istDate(Date.now())
+  return useMemo(() => (known ? bookOf(trades, today) : null), [known, trades, today])
+}
+
+/** Your rules, and the market mood and trades that go with these prices. Demo prices know nothing of your real trades. */
 export function useRules(demo: boolean): RuleInput {
-  const { sizing, charges, regime: regimeRules } = useConfig(s => s.values)
+  const { sizing, charges, limits, regime: regimeRules } = useConfig(s => s.values)
+  const own = useBook()
+  const book = demo ? null : own
   const { regime } = useRegime(demo)
-  return useMemo(() => ({ sizing, charges, regimeRules, regime }), [sizing, charges, regimeRules, regime])
+  return useMemo(() => ({ sizing, charges, regimeRules, regime, limits, book }), [sizing, charges, regimeRules, regime, limits, book])
 }
 
 export type Judged = TradePlan & Ruled & { kind: string }

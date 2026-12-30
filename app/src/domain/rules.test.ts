@@ -15,7 +15,7 @@ const plan = (over: Partial<TradePlan> = {}): TradePlan => ({
 })
 const regime = (mood: Mood): Regime => ({ mood, since: 0, sinceStart: false, latest: mood, waiting: 0, asOf: 0, close: 1, fast: 1, slow: 1, falling: false })
 const rules = (capital: number, mood: Mood | null = 'on', over = {}): RuleInput => ({
-  sizing: { ...DEFAULT_CONFIG.sizing, capital, maxPositionPct: 100, ...over }, charges: DEFAULT_CONFIG.charges, regimeRules: DEFAULT_CONFIG.regime, regime: mood && regime(mood),
+  sizing: { ...DEFAULT_CONFIG.sizing, capital, maxPositionPct: 100, ...over }, charges: DEFAULT_CONFIG.charges, regimeRules: DEFAULT_CONFIG.regime, regime: mood && regime(mood), limits: DEFAULT_CONFIG.limits, book: null,
 })
 
 describe('trade rules', () => {
@@ -67,6 +67,28 @@ describe('trade rules', () => {
   })
   it('has nothing to judge when not one share fits', () => {
     expect(applyRules(plan(), at, rules(100))).toMatchObject({ shares: { shares: 0 }, costs: null, refusal: null })
+  })
+})
+
+describe('limits on all trades together', () => {
+  // 5 lakh of capital: 2% at risk is ₹10,000, 3% lost is ₹15,000. This plan risks 1%, ₹5,000.
+  const why = (book: object, over = {}) => applyRules(plan(), at, { ...rules(500_000, 'on', over), book: { open: 0, openRiskPaise: 0, monthPaise: 0, ...book } }).refusal
+  it('allows a trade that just fits', () => {
+    expect(why({ open: 4, openRiskPaise: 500_000, monthPaise: -1_499_999 })).toBeNull()
+  })
+  it('refuses one more than the most open trades', () => {
+    expect(why({ open: 5 })).toEqual({ rule: 'open', short: 'you already have 5 open trades', why: 'You already have 5 open trades, and your limit is 5. Finish one first.' })
+  })
+  it('refuses more risk than all trades may have together', () => {
+    expect(why({ open: 1, openRiskPaise: 750_000 })).toMatchObject({ rule: 'risk', why: 'Your open trades risk 1.5% of your capital and this one 1%. Together that is more than your limit of 2%.' })
+    expect(why({ open: 1, openRiskPaise: 500_001 })?.rule).toBe('risk')
+  })
+  it('refuses every trade once the month has lost too much, but not for a gain', () => {
+    expect(why({ monthPaise: -1_500_000 })).toMatchObject({ rule: 'month', why: 'You have lost ₹15,000 this month, 3% of your capital. Your limit is 3%, so no new trades until next month.' })
+    expect(why({ monthPaise: 9_000_000 })).toBeNull()
+  })
+  it('checks nothing when your trades are not known', () => {
+    expect(applyRules(plan(), at, rules(500_000)).refusal).toBeNull()
   })
 })
 

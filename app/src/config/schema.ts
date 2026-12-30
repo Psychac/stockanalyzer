@@ -99,6 +99,13 @@ const charges = z.strictObject({
 })
 export type ChargesConfig = z.infer<typeof charges>
 
+const limits = z.strictObject({
+  maxOpen: z.number().int().min(1).max(100).default(5),
+  maxOpenRiskPct: pct.default(2),
+  maxMonthLossPct: pct.default(3),
+})
+export type LimitsConfig = z.infer<typeof limits>
+
 const sessions = z.number().int().min(1)
 const regime = z.strictObject({
   index: z.string().min(1).default('NSE:NIFTY500'),
@@ -116,7 +123,7 @@ const jobs = z.strictObject({
   nightly: z.array(z.string()).refine(ids => new Set(ids).size === ids.length, 'a job is listed twice').default(['ingest']),
 })
 
-export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}), regime: regime.prefault({}) })
+export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}), regime: regime.prefault({}), limits: limits.prefault({}) })
 export type Config = z.infer<typeof configSchema>
 
 export const DEFAULT_CONFIG: Config = configSchema.parse({})

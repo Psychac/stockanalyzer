@@ -1,11 +1,12 @@
-import type { ChargesConfig, RegimeConfig, Sizing as SizingConfig } from '../config/schema'
+import type { ChargesConfig, LimitsConfig, RegimeConfig, Sizing as SizingConfig } from '../config/schema'
 import { planCosts, type PlanCosts } from './charges'
+import type { Book } from './journal'
 import type { Regime } from './regime'
 import { sizePosition, type Sizing, type TradePlan } from './trade'
 
 /** Why a plan must not be taken, even though its setup is there. */
 export interface Refusal {
-  rule: 'regime' | 'reward'
+  rule: 'regime' | 'month' | 'open' | 'risk' | 'reward'
   /** Ends a sentence such as "Breakout entry is open, but …". */
   short: string
   why: string
@@ -17,6 +18,9 @@ export interface RuleInput {
   regimeRules: RegimeConfig
   /** Null when it is not known: no plan is refused for it then, and the page says so. */
   regime: Regime | null
+  limits: LimitsConfig
+  /** The trades you have taken. Null when they are not known, or for demo prices: the limits are not checked then. */
+  book: Book | null
 }
 
 export interface Ruled {
@@ -33,16 +37,36 @@ const times = (n: number) => (Math.floor(n * 10 + 1e-9) / 10).toFixed(1)
 const inr = (paise: number) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`
 
 /** How many shares a plan may buy, what that costs, and whether your rules allow it. */
-export function applyRules(plan: TradePlan, at: { lot?: number; exchange: 'NSE' | 'BSE'; day: string }, { sizing: s, charges, regime, regimeRules }: RuleInput): Ruled {
+export function applyRules(plan: TradePlan, at: { lot?: number; exchange: 'NSE' | 'BSE'; day: string }, rules: RuleInput): Ruled {
+  const { sizing: s, charges, regime, regimeRules } = rules
   const riskPct = regime?.mood === 'caution' ? Number(((s.riskPct * regimeRules.cautionRiskPct) / 100).toFixed(4)) : s.riskPct
   const shares = plan.riskPerShare > 0 ? sizePosition({ lot: at.lot, capital: s.capital, riskPct, entry: plan.entry, stop: plan.stop, maxPositionPct: s.maxPositionPct }) : null
   const costs = shares && planCosts(plan, shares.shares, at.exchange, at.day, charges)
   const waits = plan.state === 'entry_eligible' || plan.state === 'setup_forming'
-  return { riskPct, shares, costs, refusal: waits ? refuse(plan, costs, regime, s.minNetReward) : null }
+  return { riskPct, shares, costs, refusal: waits ? refuse(plan, shares, costs, rules) : null }
 }
 
-function refuse(plan: TradePlan, costs: PlanCosts | null, regime: Regime | null, least: number): Refusal | null {
+/** Percent of the capital, as text. */
+const share = (paise: number, capital: number) => `${Number((paise / capital).toFixed(2))}%`
+
+/** The first limit on your trades together that another one would break. */
+function overLimit(shares: Sizing | null, capital: number, { maxOpen, maxOpenRiskPct, maxMonthLossPct }: LimitsConfig, book: Book): Refusal | null {
+  // Percent of rupees is paise: capital × 3 / 100 rupees = capital × 3 paise.
+  if (book.monthPaise < 0 && -book.monthPaise >= capital * maxMonthLossPct) {
+    return { rule: 'month', short: 'you have reached your loss limit for this month', why: `You have lost ${inr(-book.monthPaise)} this month, ${share(-book.monthPaise, capital)} of your capital. Your limit is ${maxMonthLossPct}%, so no new trades until next month.` }
+  }
+  if (book.open >= maxOpen) return { rule: 'open', short: `you already have ${book.open} open trade${book.open === 1 ? '' : 's'}`, why: `You already have ${book.open} open trade${book.open === 1 ? '' : 's'}, and your limit is ${maxOpen}. Finish one first.` }
+  const risk = Math.round((shares?.plannedRisk ?? 0) * 100)
+  if (risk > 0 && Math.round(book.openRiskPaise) + risk > Math.round(capital * maxOpenRiskPct)) {
+    return { rule: 'risk', short: 'your open trades leave too little room for its risk', why: `Your open trades risk ${share(book.openRiskPaise, capital)} of your capital and this one ${share(risk, capital)}. Together that is more than your limit of ${maxOpenRiskPct}%.` }
+  }
+  return null
+}
+
+function refuse(plan: TradePlan, shares: Sizing | null, costs: PlanCosts | null, { regime, limits, book, sizing: { capital, minNetReward: least } }: RuleInput): Refusal | null {
   if (regime?.mood === 'off') return { rule: 'regime', short: 'the market is Risk-off', why: 'The market is Risk-off, so your rules allow no new trades.' }
+  const over = book && capital > 0 ? overLimit(shares, capital, limits, book) : null
+  if (over) return over
   // Judged on the last target: the first is 2 times the risk before charges, so it can never be 2 times after them.
   const target = plan.targets.at(-1), net = costs?.targets.at(-1)
   if (!costs || !target || !net || net.rr >= least) return null

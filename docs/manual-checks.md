@@ -86,6 +86,7 @@ With ICICI Breeze connected, on a trading day:
 - [ ] **Market mood on 3 past dates.** On another chart site, open Nifty 500 (daily) with its 50-day and 200-day simple averages. For the latest close, compare the three figures with Markets → How it is worked out. Then pick two past dates and note close, both averages and the 50-day average 10 sessions earlier, so they can be checked against the app's rule.
 - [ ] A stock with an open setup and a very small capital under Risk and sizing says "Do not take this one", with the reason. Put your capital back afterwards.
 - [ ] **Trade journal** (needs the 6-digit code turned on). Add a paper trade under Swing → Your trades on the phone, sell part of it, and see the same on the laptop. Then remove it.
+- [ ] **Limits.** Under More → Risk and sizing, check that 5 open trades, 2% at risk and 3% lost in a month suit you. With 1% risk per trade, 2% leaves room for two full-size trades; the plan suggests 0.5% per trade.
 
 # Manual checks
 
