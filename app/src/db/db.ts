@@ -6,7 +6,7 @@ import type { CandleCache } from '../providers/loader'
 import type { Exchange, History } from '../../api/_lib/data/history'
 import type { MarketCache } from '../market/client'
 import { DEFAULT_CONFIG, configSchema, type Config, type Sizing } from '../config/schema'
-import type { Change, Entry, LayoutRecord, Review, SyncResponse, Trade, WatchItem } from '../../api/_lib/private/records'
+import type { Change, Entry, LayoutRecord, PoolRecord, Review, SyncResponse, Trade, WatchItem } from '../../api/_lib/private/records'
 import { BACKUP_APP, BACKUP_SCHEMA } from './backup'
 
 export type ShortlistStatus = WatchItem['status']
@@ -36,6 +36,8 @@ class AppDB extends Dexie {
   trades!: Table<Trade, string>
   /** What was written after a fall. Goes with the trades. */
   reviews!: Table<Review, string>
+  /** What each holding is for. Goes with the holdings. */
+  pools!: Table<PoolRecord, string>
   /** Changes to the watchlist, scanners, layouts, holdings and trades that the private database does not have yet, oldest first. */
   outbox!: Table<{ seq?: number; change: Change }, number>
   settings!: Table<{ key: string; value: unknown }, string>
@@ -69,6 +71,8 @@ class AppDB extends Dexie {
     this.version(7).stores({ trades: 'id' })
     // v8: reviews (additive).
     this.version(8).stores({ reviews: 'id' })
+    // v9: what each holding is for (additive).
+    this.version(9).stores({ pools: 'id' })
   }
 }
 
@@ -76,24 +80,13 @@ export const db = new AppDB()
 
 /* ── what is shared between devices ── */
 
+/** What is yours alone: kept only where signing in needs the code, and off this device at sign-out. */
+const own = [db.entries, db.trades, db.reviews, db.pools]
+
 async function apply(c: Change) {
-  if (c.table === 'watchlist') {
-    if (c.op === 'delete') await db.shortlist.delete(c.id)
-    else if (c.op === 'put' || !(await db.shortlist.get(c.value.instrumentId))) await db.shortlist.put(c.value)
-  } else if (c.table === 'layouts') {
-    if (c.op === 'delete') await db.layouts.delete(c.id)
-    else if (c.op === 'put' || !(await db.layouts.get(c.value.id))) await db.layouts.put(c.value)
-  } else if (c.table === 'entries') {
-    if (c.op === 'delete') await db.entries.delete(c.id)
-    else if (c.op === 'put' || !(await db.entries.get(c.value.id))) await db.entries.put(c.value)
-  } else if (c.table === 'trades') {
-    if (c.op === 'delete') await db.trades.delete(c.id)
-    else if (c.op === 'put' || !(await db.trades.get(c.value.id))) await db.trades.put(c.value)
-  } else if (c.table === 'reviews') {
-    if (c.op === 'delete') await db.reviews.delete(c.id)
-    else if (c.op === 'put' || !(await db.reviews.get(c.value.id))) await db.reviews.put(c.value)
-  } else if (c.op === 'delete') await db.scanners.delete(c.id)
-  else if (c.op === 'put' || !(await db.scanners.get(c.value.id))) await db.scanners.put(c.value as unknown as ScannerConfig)
+  const table = db.table<object, string>(c.table === 'watchlist' ? 'shortlist' : c.table)
+  if (c.op === 'delete') return table.delete(c.id)
+  if (c.op === 'put' || !(await table.get(c.table === 'watchlist' ? c.value.instrumentId : c.value.id))) await table.put(c.value)
 }
 
 let recorded = () => {}
@@ -102,7 +95,7 @@ export const onRecorded = (f: () => void) => { recorded = f }
 
 /** The one way to change the watchlist, a scanner, a layout, a holding or a trade: saved here and queued for the other devices together, or not at all. */
 export async function record(...changes: Change[]) {
-  await db.transaction('rw', [db.shortlist, db.scanners, db.layouts, db.entries, db.trades, db.reviews, db.outbox], async () => {
+  await db.transaction('rw', [db.shortlist, db.scanners, db.layouts, ...own, db.outbox], async () => {
     for (const change of changes) {
       await apply(change)
       await db.outbox.add({ change })
@@ -113,8 +106,8 @@ export async function record(...changes: Change[]) {
 export const pendingChanges = async () => (await db.outbox.orderBy('seq').toArray()) as { seq: number; change: Change }[]
 
 /** Replace the shared tables with the server's, then put back what was changed here since. `sent` is what the server now has. */
-export async function applyShared(r: Pick<SyncResponse, 'watchlist' | 'scanners' | 'layouts' | 'entries' | 'trades' | 'reviews'>, sent: number[]) {
-  await db.transaction('rw', [db.shortlist, db.scanners, db.layouts, db.entries, db.trades, db.reviews, db.settings, db.outbox], async () => {
+export async function applyShared(r: Pick<SyncResponse, 'watchlist' | 'scanners' | 'layouts' | 'entries' | 'trades' | 'reviews' | 'pools'>, sent: number[]) {
+  await db.transaction('rw', [db.shortlist, db.scanners, db.layouts, ...own, db.settings, db.outbox], async () => {
     await db.outbox.bulkDelete(sent)
     await db.shortlist.clear()
     await db.shortlist.bulkPut(r.watchlist)
@@ -128,6 +121,8 @@ export async function applyShared(r: Pick<SyncResponse, 'watchlist' | 'scanners'
     await db.trades.bulkPut(r.trades ?? [])
     await db.reviews.clear()
     await db.reviews.bulkPut(r.reviews ?? [])
+    await db.pools.clear()
+    await db.pools.bulkPut(r.pools ?? [])
     await db.settings.put({ key: 'holdingsOpen', value: !!r.entries })
     for (const { change } of await pendingChanges()) await apply(change)
   })
@@ -140,12 +135,10 @@ export async function holdingsOpen(): Promise<boolean | null> {
 }
 /** Take the holdings and the trades off this device, each only once all of its changes have reached the server. */
 export async function clearPrivate() {
-  await db.transaction('rw', [db.entries, db.trades, db.reviews, db.settings, db.outbox], async () => {
-    const waiting = new Set((await db.outbox.toArray()).map(q => q.change.table))
-    if (!waiting.has('entries')) await db.entries.clear()
-    if (!waiting.has('trades')) await db.trades.clear()
-    if (!waiting.has('reviews')) await db.reviews.clear()
-    if (!['entries', 'trades', 'reviews'].some(t => waiting.has(t as Change['table']))) await db.settings.delete('holdingsOpen')
+  await db.transaction('rw', [...own, db.settings, db.outbox], async () => {
+    const waiting = new Set<string>((await db.outbox.toArray()).map(q => q.change.table))
+    for (const t of own) if (!waiting.has(t.name)) await t.clear()
+    if (!own.some(t => waiting.has(t.name))) await db.settings.delete('holdingsOpen')
   })
 }
 

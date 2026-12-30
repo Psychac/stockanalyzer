@@ -47,6 +47,16 @@ export const entryRecord = z.object({
 })
 export type Entry = z.infer<typeof entryRecord>
 
+/** What a holding in one account is for. Apart from its entries, which an import replaces. One without a record is long-term. */
+export const poolRecord = z.object({
+  id: z.string().min(1).max(110),
+  account: entryRecord.shape.account,
+  instrumentId: watchItem.shape.instrumentId,
+  pool: z.enum(['long', 'swing']),
+})
+export type PoolRecord = z.infer<typeof poolRecord>
+export type Pool = PoolRecord['pool']
+
 const paise = z.number().int().nonnegative()
 const exit = z.object({ date: z.iso.date(), quantity: z.number().int().positive(), amountPaise: paise, chargesPaise: paise })
 export type TradeExit = z.infer<typeof exit>
@@ -85,9 +95,9 @@ export type Review = z.infer<typeof reviewRecord>
 /** `add` never replaces what is there, so adding the same stock on two devices keeps both notes. `put` replaces. */
 const op = <N extends string, T extends z.ZodType>(table: N, value: T) => [
   z.object({ table: z.literal(table), op: z.enum(['add', 'put']), value }),
-  z.object({ table: z.literal(table), op: z.literal('delete'), id: z.string().min(1).max(100) }),
+  z.object({ table: z.literal(table), op: z.literal('delete'), id: z.string().min(1).max(110) }),
 ] as const
-export const change = z.union([...op('watchlist', watchItem), ...op('scanners', scannerRecord), ...op('layouts', layoutRecord), ...op('entries', entryRecord), ...op('trades', tradeRecord), ...op('reviews', reviewRecord)])
+export const change = z.union([...op('watchlist', watchItem), ...op('scanners', scannerRecord), ...op('layouts', layoutRecord), ...op('entries', entryRecord), ...op('trades', tradeRecord), ...op('reviews', reviewRecord), ...op('pools', poolRecord)])
 export type Change = z.infer<typeof change>
 
 /** The most changes in one request; the app sends the rest in the next one. */
@@ -103,6 +113,7 @@ export interface SyncResponse<Config = unknown> {
   /** Null in the same case. */
   trades: Trade[] | null
   reviews: Review[] | null
+  pools: PoolRecord[] | null
   /** Positions in the request of changes that were refused, and why. The rest were applied. */
   rejected: { index: number; why: string }[]
   /** `version` is null when nothing has been saved yet, or `problem` says why the built-in values are in use. */

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Exchange } from '../../api/_lib/data/history'
-import type { Entry } from '../../api/_lib/private/records'
+import type { Entry, Pool, PoolRecord } from '../../api/_lib/private/records'
 import { istDate } from '../domain/time'
 import { dateProblem, entryProblem, positionsOf, type Position } from '../domain/holdings'
 import type { BrokerRow, ImportChange, Stock } from '../domain/importing'
@@ -14,12 +14,13 @@ import { isinFor, loadSearchIndex, useMarket } from './market'
 import { watchedExchanges } from './watchlist'
 
 /** What you hold, on this device and in the private database. `open`: may it be kept? Null until a server has said so. */
-export const useHoldings = create<{ entries: Entry[]; positions: Position[]; open: boolean | null }>(() => ({ entries: [], positions: [], open: null }))
+export const useHoldings = create<{ entries: Entry[]; positions: Position[]; pools: PoolRecord[]; open: boolean | null }>(() => ({ entries: [], positions: [], pools: [], open: null }))
 const get = useHoldings.getState
 
 export async function loadHoldings() {
-  const [entries, open] = await Promise.all([db.entries.toArray(), holdingsOpen()])
+  const [entries, pools, open] = await Promise.all([db.entries.toArray(), db.pools.toArray(), holdingsOpen()])
   if (open !== get().open) useHoldings.setState({ open })
+  if (JSON.stringify(pools) !== JSON.stringify(get().pools)) useHoldings.setState({ pools })
   if (JSON.stringify(entries) !== JSON.stringify(get().entries)) useHoldings.setState({ entries, positions: positionsOf(entries) })
 }
 
@@ -55,6 +56,12 @@ export async function dateEntry(id: string, date: string): Promise<string | null
 }
 export async function removeEntry(id: string) {
   await record({ table: 'entries', op: 'delete', id })
+  await loadHoldings()
+}
+
+/** Say what a holding is for. One id for each, so two devices change the same record. */
+export async function setPool(account: string, instrumentId: string, pool: Pool) {
+  await record({ table: 'pools', op: 'put', value: { id: `${account}|${instrumentId}`, account, instrumentId, pool } })
   await loadHoldings()
 }
 

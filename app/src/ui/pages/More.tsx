@@ -194,7 +194,7 @@ function Weights() {
   return (
     <div>
       <h2 className="font-semibold">Limits for your holdings</h2>
-      <p className="note mt-1 mb-3">The portfolio warns above these. The percentages are of all your holdings. A fund does not count as one company.</p>
+      <p className="note mt-1 mb-3">The portfolio warns above these. The percentages are of your long-term holdings. A fund does not count as one company.</p>
       <DraftForm form={form}>
         <div className="grid grid-cols-2 items-end gap-3">
           <NumField name="maxStockPct" value={draft.maxStockPct} onChange={n => patch({ maxStockPct: n })} suffix="%" max={100} />

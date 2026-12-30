@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Lot, Position } from './holdings'
-import { ageOf, dayChange, holdingPeriods, longTermFrom, stakes, tooMuch, totals, weights, type Held, type Last } from './portfolio'
+import { ageOf, dayChange, holdingPeriods, longTermFrom, poolOf, stakes, tooMuch, totals, weights, type Held, type Last } from './portfolio'
 
 let n = 0
 /** Lots as [date, shares, price in rupees]. */
-const held = (id: string, lots: [string | null, number, number][], last: Last | null, over: { account?: string; sector?: string } = {}): Held => {
+const held = (id: string, lots: [string | null, number, number][], last: Last | null, over: { account?: string; sector?: string; pool?: Held['pool'] } = {}): Held => {
   const own: Lot[] = lots.map(([date, quantity, price]) => ({ id: `l${++n}`, date, quantity, costPaise: quantity * price * 100, chargesPaise: 0 }))
   const position: Position = { account: over.account ?? 'Groww', instrumentId: `NSE:${id}`, name: id, lots: own, sales: [], short: 0, entries: [], updatedAt: 0, quantity: own.reduce((q, l) => q + l.quantity, 0), costPaise: own.reduce((q, l) => q + l.costPaise, 0) }
-  return { position, last, sector: over.sector ?? 'IT' }
+  return { position, last, sector: over.sector ?? 'IT', pool: over.pool ?? 'long' }
 }
 const DAY = '2026-12-29'
 const at = (price: number, prev: number | null, date = DAY): Last => ({ price, prev, date })
@@ -80,6 +80,14 @@ describe('too much in one place', () => {
     const found = tooMuch(all, { maxStockPct: 12, maxSectorPct: 30 }, h => h.position.name === 'FUND', '?')
     expect(found.map(f => [f.name, Math.round(f.pct), f.overPaise])).toEqual([['A', 20, 8_000], ['B', 15, 3_000], ['Banks', 35, 5_000]])
     // Exactly at the limit is fine: D and E are 12%.
+    // Swing trades neither count nor make the rest look smaller: B is 60 of the 100 that are long-term.
+    const mixed = [{ ...one('A', 900, 'Banks'), pool: 'swing' as const }, one('B', 60, 'IT'), one('FUND', 40, '?')]
+    expect(tooMuch(mixed, { maxStockPct: 12, maxSectorPct: 70 }, h => h.position.name === 'FUND', '?').map(f => [f.name, f.pct])).toEqual([['B', 60]])
     expect(tooMuch([], { maxStockPct: 12, maxSectorPct: 30 }, () => false, '?')).toEqual([])
   })
+})
+
+it('takes a holding as long-term until its own account says otherwise', () => {
+  const pools = [{ id: 'x', account: 'Groww', instrumentId: 'NSE:A', pool: 'swing' as const }]
+  expect([poolOf(pools, 'Groww', 'NSE:A'), poolOf(pools, 'ICICI Direct', 'NSE:A'), poolOf(pools, 'Groww', 'NSE:B')]).toEqual(['swing', 'long', 'long'])
 })

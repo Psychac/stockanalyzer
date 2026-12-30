@@ -310,7 +310,7 @@ The Breeze relay (session call and daily history through a function; ICICI’s P
 
 ## Phase 4 — Holdings
 
-*Exception to the build order, 29 Dec 2026: hand-entered holdings, the Portfolio tab and the 6-digit code may be built before the earlier phases are closed. Built so far: those three, and importing ICICI holdings through Breeze (not yet tried with a real login). Importing files, pool tags and prices for stocks outside the market files are still to do.*
+*Exception to the build order, 29 Dec 2026: hand-entered holdings, the Portfolio tab and the 6-digit code may be built before the earlier phases are closed. Built so far: those three, and importing ICICI holdings through Breeze (not yet tried with a real login). Since 30 Dec the pool tags may be built too, and are: long-term or swing. Importing files and prices for stocks outside the market files are still to do.*
 
 Phase 4 brings every holding into one portfolio: ICICI Direct through Breeze, Groww by hand or from an export. Hand-entered holdings count exactly like synced ones.
 
@@ -336,6 +336,7 @@ Phase 4 brings every holding into one portfolio: ICICI Direct through Breeze, Gr
 | Table | Columns |
 | --- | --- |
 | entries | id, account, instrument\_id, isin, name, side (buy, sell, held), date (null when not known), quantity, amount\_paise, charges\_paise, added\_at, source |
+| pools | id (account and instrument), pool (long, swing), definition |
 
 Quantities, average costs, lots and each account’s last change are worked out from the entries on the device, never stored. A sync or an import puts `held` entries in place of those that no longer add up.
 
@@ -358,7 +359,7 @@ Quantities, average costs, lots and each account’s last change are worked out 
 
 ## Phase 5 — Portfolio, watchlist and tax
 
-*Exception to the build order, 29 Dec 2026: the portfolio view and the tax report may be built before the earlier phases are closed. Built so far: value and the day's change, weights by sector and account with filters, the average cost on the chart, holding periods, and the tax report with its file. Pools, the watchlist changes and live prices for holdings that are not in the watchlist are still to do.*
+*Exception to the build order, 29 Dec 2026: the portfolio view and the tax report may be built before the earlier phases are closed. Built so far: value and the day's change, weights by sector and account with filters, the average cost on the chart, holding periods, and the tax report with its file. Since 30 Dec the pools and live prices for holdings that are not in the watchlist may be built too. The pools are; the live prices and the watchlist changes are still to do.*
 
 Phase 5 turns holdings into a portfolio view, adds a watchlist, and produces the yearly realised-gains report.
 
@@ -468,7 +469,7 @@ Phase 7 collects the fundamentals the holdings review needs, for held and watchl
 
 ## Phase 8 — Holdings review
 
-*Exception to the build order, 30 Dec 2026: the warnings for a stock above 12% or a sector above 30% may be built before the earlier phases are closed. Built, on all holdings, as they are not split into long-term and other yet. Overlap groups are still to do, and so is the rest of this phase.*
+*Exception to the build order, 30 Dec 2026: the warnings for a stock above 12% or a sector above 30% may be built before the earlier phases are closed. Built, on the long-term holdings. Overlap groups are still to do, and so is the rest of this phase.*
 
 Phase 8 reviews every long-term holding each week and suggests one action with its reasons: Buy more, Average down, Hold, Trim or Exit.
 
@@ -517,7 +518,7 @@ Adds are suggested in steps of at most a third of the gap to the cap. A Trim or 
 
 ## Phase 9 — Swing planning
 
-*Exception to the build order, 29 Dec 2026: the charges, reward after costs, the market regime, the trade journal and the limits on open trades, total open risk and monthly loss, and the trade plan's buying range and order note may be built before the earlier phases are closed. Built: the charges, refusing a plan whose second target earns less than 2 times the loss after charges, and the regime. The regime's hand check on 3 past dates with real index data is still to do. The journal of trades you take and those three limits are built too, and so are the buying range, skip rule, order note and the loss if a price jumps past the stop; the drawdown pause with its written review followed on 30 Dec. Signal tracking and the satellite size are not built.*
+*Exception to the build order, 29 Dec 2026: the charges, reward after costs, the market regime, the trade journal and the limits on open trades, total open risk and monthly loss, and the trade plan's buying range and order note may be built before the earlier phases are closed. Built: the charges, refusing a plan whose second target earns less than 2 times the loss after charges, and the regime. The regime's hand check on 3 past dates with real index data is still to do. The journal of trades you take and those three limits are built too, and so are the buying range, skip rule, order note and the loss if a price jumps past the stop; the drawdown pause with its written review followed on 30 Dec. The satellite size, as a cap on what is in swing trades, may be built too since 30 Dec, and is still to do. Signal tracking may not.*
 
 Phase 9 puts the existing scanner and trade planner inside the risk framework from `v2-proposal.md`, and starts a journal that records whether its calls work. Capital preservation comes first; “no trade” is a valid answer.
 

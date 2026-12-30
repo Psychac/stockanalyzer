@@ -21,8 +21,8 @@ limits:
 
 # When the portfolio warns that too much is in one place
 portfolio:
-  maxStockPct: 12 # percent of all holdings, in one company
-  maxSectorPct: 30 # percent of all holdings, in one sector
+  maxStockPct: 12 # percent of the long-term holdings, in one company
+  maxSectorPct: 30 # percent of the long-term holdings, in one sector
 
 # How strategies are tested on past prices
 backtest:

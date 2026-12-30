@@ -1,3 +1,4 @@
+import type { Pool, PoolRecord } from '../../api/_lib/private/records'
 import type { Lot, Position } from './holdings'
 
 /** The latest price of a stock in rupees, the close before it, and the day it is from (YYYY-MM-DD). */
@@ -7,7 +8,11 @@ export interface Held {
   /** Null when there is no price for it. */
   last: Last | null
   sector: string
+  pool: Pool
 }
+
+/** What a holding is for: long-term until you say otherwise. */
+export const poolOf = (pools: PoolRecord[], account: string, instrumentId: string): Pool => pools.find(p => p.account === account && p.instrumentId === instrumentId)?.pool ?? 'long'
 
 const paise = (rupees: number) => Math.round(rupees * 100)
 export const valueOf = (h: Held): number | null => (h.last && h.position.quantity > 0 ? paise(h.last.price) * h.position.quantity : null)
@@ -110,10 +115,11 @@ export function holdingPeriods(positions: Position[], today: string, months: num
   return { long, short, unknown: [...unknown.values()], next: [...next.values()].sort((a, b) => a.daysLeft - b.daysLeft || a.name.localeCompare(b.name)) }
 }
 
-/** A company or sector that is a larger part of the holdings than it should be. */
+/** A company or sector that is a larger part of the long-term holdings than it should be. Swing trades have limits of their own. */
 export interface TooMuch { kind: 'stock' | 'sector'; id: string; name: string; pct: number; most: number; /** What is above the limit, at today's value. */ overPaise: number }
 /** Funds hold many companies, so only their sector counts, and only when it is known. The furthest above its limit comes first. */
-export function tooMuch(held: Held[], most: { maxStockPct: number; maxSectorPct: number }, isFund: (h: Held) => boolean, unknown: string): TooMuch[] {
+export function tooMuch(all: Held[], most: { maxStockPct: number; maxSectorPct: number }, isFund: (h: Held) => boolean, unknown: string): TooMuch[] {
+  const held = all.filter(h => h.pool === 'long')
   const over = (kind: TooMuch['kind'], parts: Weight[], limit: number, nameOf: (id: string) => string) =>
     parts.filter(w => w.pct > limit).map(w => ({ kind, id: w.name, name: nameOf(w.name), pct: w.pct, most: limit, overPaise: Math.round(w.valuePaise * (1 - limit / w.pct)) }))
   const funds = new Set(held.filter(isFund).map(h => h.position.instrumentId))

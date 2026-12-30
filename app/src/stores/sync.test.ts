@@ -23,7 +23,7 @@ import { loadConfig, setSettings, useConfig } from './config'
 import { deleteLayout, layoutsFor, loadLayouts, ownLayout, sameSetup, saveLayout, useLayouts } from './layouts'
 import { defaultItems } from '../domain/chartItems'
 import { planImport } from '../domain/importing'
-import { addEntry, applyImport, forgetHoldings, loadHoldings, removeEntry, useHoldings } from './holdings'
+import { addEntry, applyImport, forgetHoldings, loadHoldings, removeEntry, setPool, useHoldings } from './holdings'
 import { addExit, addReview, addTrade, loadJournal, noteTrade, removeTrade, undoExit, useJournal } from './journal'
 import { syncNow, useSync } from './sync'
 import { addItem, loadWatchlist, removeItem, updateItem, useWatchlist } from './watchlist'
@@ -263,6 +263,20 @@ describe('holdings', () => {
     await sent()
     expect(useHoldings.getState().positions).toMatchObject([{ quantity: 15, costPaise: 1500 }])
     expect(await kept()).toHaveLength(1)
+  })
+  it('keep what they are for when an import replaces their entries, and leave with them', async () => {
+    open()
+    await addEntry(buy)
+    await setPool('Groww', 'NSE:TCS', 'swing')
+    await applyImport('Groww', 'breeze', planImport([{ code: 'T', isin: 'INE1', instrumentId: 'NSE:TCS', name: 'TCS', quantity: 12, averagePaise: 100 }], useHoldings.getState().positions, 'breeze'))
+    await sent()
+    expect(useHoldings.getState().pools).toMatchObject([{ account: 'Groww', instrumentId: 'NSE:TCS', pool: 'swing' }])
+    await setPool('Groww', 'NSE:TCS', 'long')
+    await sent()
+    expect((await sync(server, [], true)).pools).toMatchObject([{ pool: 'long' }])
+    expect((await sync(server, [])).pools).toBeNull()
+    await forgetHoldings()
+    expect(useHoldings.getState().pools).toEqual([])
   })
   it('leave the device when signing out, except what the server does not have yet', async () => {
     open()

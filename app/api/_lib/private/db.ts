@@ -15,6 +15,8 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS trades (id TEXT PRIMARY KEY, opened TEXT NOT NULL, definition TEXT NOT NULL)',
   // What you wrote after a fall in your trades.
   'CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, date TEXT NOT NULL, definition TEXT NOT NULL)',
+  // Which holdings are for swing trades. The rest are long-term.
+  'CREATE TABLE IF NOT EXISTS pools (id TEXT PRIMARY KEY, pool TEXT NOT NULL, definition TEXT NOT NULL)',
   // `touched_at` is the last sign of life, so a run whose function was killed can be told from one still working.
   'CREATE TABLE IF NOT EXISTS job_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL, params TEXT NOT NULL, "trigger" TEXT NOT NULL, status TEXT NOT NULL, progress TEXT NOT NULL, started_at TEXT NOT NULL, touched_at TEXT NOT NULL, finished_at TEXT, error TEXT)',
   // One row per source: when it last gave something and the newest day it gave, and the last problem until it works again.
