@@ -36,7 +36,10 @@ import { TF_NAME, TimeframeBar, useTimeframeData } from '../components/timeframe
 import { dateMs, dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
 import { judge, sectorOf, useBets, useLiveSince, usePrices, useRules, useWide, type Judged } from '../hooks'
 
-const PriceChart = lazy(() => import('../components/PriceChart'))
+const loadChart = () => import('../components/PriceChart')
+const PriceChart = lazy(loadChart)
+// Opened on a stock: fetch the chart while the prices are being read, not after. If that fails, the panel tries again and says so.
+if (location.hash.startsWith('#/stock/')) loadChart().catch(() => undefined)
 
 const USUAL_DAYS = 20
 const PANE_HEIGHT = 130

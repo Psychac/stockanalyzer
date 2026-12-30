@@ -44,7 +44,7 @@ These need the exchange sites or a broker login, which the work network blocks. 
 - [ ] Press and hold on the chart, on the phone: the numbers above it and on the chips follow your finger, and go back to the last bar when you let go. Swiping up and down over the chart scrolls the page; sideways and pinching move the chart.
 - [ ] On an NSE stock, add **Delivery %**: bars with an average line. *(Needs the Phase 1 rebuild first.)*
 
-- [ ] Close the app fully, on mobile data, and open it again on a stock page: the chart is there in under 2 seconds. *(On the work PC, imitating a phone with a made-up 5-year chart, it took about 2 to 3 seconds and varied a lot. Not shown as met yet.)*
+- [ ] Close the app fully, on mobile data, and open it again on a stock page: the chart is there in under 2 seconds. *(On the work PC, imitating a phone with a made-up 5-year chart, it now takes about 1.1 seconds, or 1.8 when the app itself has to download again. The very first opening after this update takes a few seconds longer, once.)*
 - [ ] **Layouts**, under a chart: save one for all stocks on the phone. It is in the list on the laptop within a minute, and tapping it there gives the same chart.
 - [ ] Save one for a single stock. That stock opens with it; the others do not.
 

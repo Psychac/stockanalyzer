@@ -71,7 +71,7 @@ The database and the backup file keep the old name: renaming would lose what dev
 | `market` | `NSE` / `BSE` | Whole-exchange history downloaded from the backend | No |
 | `credentials` | Provider id | App IDs, secrets, sessions | **Never** |
 
-Schema versions are additive: v1 user data, v2 candle cache and credentials, v3 market cache, v4 outbox. Candles are cached **per provider** because FYERS and Breeze adjust and stamp bars differently and must never mix. Export carries `app: 'stock-analyzer'`, `schema: 1`; import validates every scanner with Zod and rejects other files.
+Market history is kept packed (`src/market/packed.ts`): one typed array for each kind of number, stock after stock, unpacked per stock on first use. Schema versions are additive: v1 user data, v2 candle cache and credentials, v3 market cache, v4 outbox. Candles are cached **per provider** because FYERS and Breeze adjust and stamp bars differently and must never mix. Export carries `app: 'stock-analyzer'`, `schema: 1`; import validates every scanner with Zod and rejects other files.
 
 ## 2.7 Security and privacy rules
 
