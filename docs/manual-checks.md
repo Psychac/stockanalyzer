@@ -23,10 +23,25 @@ These need the exchange sites or a broker login, which the work network blocks. 
 - [ ] **Phase 2: old BSE daily files.** The same for `https://www.bseindia.com/download/BhavCopy/Equity/EQ150115_CSV.ZIP` and `https://www.bseindia.com/download/BhavCopy/Equity/EQ130105_CSV.ZIP`. The second may not exist: note what you saw here: ______ *(It is not known how far back BSE's files go.)*
 - [ ] **Breeze with the browser console open.** See "Security policy" under part 2.
 
-# Phase 1: when it goes live
+# Going live: one merge
 
-- **On a preview of `advofin-phase-1`, do not run jobs and do not save settings.** A preview shares the live app's data. Its jobs would make the two rebuild each other's market files, and the live app cannot read a config that has the new settings.
-- [ ] After merging to `main`: More → **Data and jobs** → **Rebuild all**, and leave it open until it says Done (a few minutes; the app shows the old data meanwhile). Without this, the nightly run does it, which may take two nights.
+Merge only `advofin-phase-2-indicators`. It has everything built so far, all of `advofin-phase-1` included, so that branch needs no merge of its own.
+
+- **Until it is merged, do not run jobs and do not save settings on a preview of either branch.** A preview shares the live app's data. Its jobs would make the two rebuild each other's market files, and the live app cannot read a config that has the new settings.
+- [ ] Merge it into `main`, on GitHub or with the commands below. On 30 Dec 2026 it merged without conflicts.
+
+  ```
+  git switch main
+  git pull
+  git fetch
+  git merge origin/advofin-phase-2-indicators
+  git push
+  ```
+
+- [ ] Wait until Vercel shows the new version of `main` as ready, then open the live app, not a preview.
+- [ ] There: More → **Data and jobs** → **Rebuild all**, and leave it open until it says Done (a few minutes; the app shows the old data meanwhile). Without this, the nightly run does it, which may take two nights.
+# Phase 1: after the rebuild
+
 - [ ] If one exchange's file is late one evening, Markets shows the other's new prices and says which one is behind. The next update fills it in. *(This may take a while to happen by itself.)*
 - [ ] An NSE stock's page has a **Delivery** card, and the percentage for five stocks matches NSE's site for that day. BSE stocks have no such card, as BSE's daily file has no figure.
 - [ ] After the rebuild, no warning says "Industries could not all be read". *(The Microcap 250 list has not been downloaded from here.)*
