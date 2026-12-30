@@ -10,7 +10,7 @@ import { holidayOn, isTradingDay, isWeekend } from '../../../src/domain/calendar
 import { DEFAULT_CONFIG, type MarketConfig } from '../../../src/config/schema.js'
 import { registry } from '../registry.js'
 import type { SourceReport } from '../job.js'
-import type { CompanySource, IndexBars, IndexSource, Net, PriceSource, Source, SurveillanceSource } from '../source.js'
+import type { Bar, CompanySource, Fetched, IndexBars, IndexDaySource, IndexSource, Net, PriceSource, Source, SurveillanceSource } from '../source.js'
 import entries from '../sources/index.js'
 
 /**
@@ -32,6 +32,7 @@ export const DATA_VERSION = 3
 export const SOURCES = registry<Source>('source', entries)
 const PRICES = SOURCES.list.filter((s): s is PriceSource => s.kind === 'prices')
 const INDEX_BARS = SOURCES.list.filter((s): s is IndexSource => s.kind === 'indices')
+const INDEX_DAY = SOURCES.list.filter((s): s is Extract<Source, { kind: 'index-day' }> => s.kind === 'index-day') as IndexDaySource[]
 const COMPANIES = SOURCES.list.filter((s): s is CompanySource => s.kind === 'companies')
 const SURVEILLANCE = SOURCES.list.filter((s): s is SurveillanceSource => s.kind === 'surveillance')
 
@@ -170,34 +171,94 @@ async function fetchMeta(deps: Deps, date: string, config: MarketConfig, old: Me
 
 const lastDay = (i: IndexFile['items'][number] | undefined) => i?.bars[i.bars.length - 1]?.[0] ?? ''
 
+/** One day of index levels. A file that is not there, or is for another day, gives nothing: Upstox may have the day. */
+async function readIndexDay(deps: Deps, source: IndexDaySource, date: string, config: MarketConfig, report: (r: SourceReport) => void): Promise<Record<string, Bar>> {
+  try {
+    const r = await source.fetch(deps, date, config) as Fetched
+    if (r.status === 404 || (r.status === 200 && /^\s*</.test(r.text))) return {}
+    if (r.status !== 200) throw new Error(`HTTP ${r.status}`)
+    const p = source.parse(r)
+    if (!p) throw new Error('unexpected columns')
+    if (p.date !== date) return {}
+    report({ id: source.id, day: date })
+    return p.bars
+  } catch (e) {
+    report({ id: source.id, error: `${date}: ${e instanceof Error ? e.message : String(e)}` })
+    return {}
+  }
+}
+
+/** How far back index bars go, in calendar days. */
+const INDEX_DAYS = 400
+
 /**
- * Index bars up to `target`. The source can lag the exchange files by hours, and has nothing new on a holiday, so whatever it has
- * is used and an index it fails on keeps its published bars. Every bar carries its date, which is what the app shows. Null when
- * nothing changed.
+ * Index bars up to `target`. NSE's own daily file adds the sessions since the bars that are published. Upstox is asked for the
+ * rest: the BSE indices, an index without past bars, and days NSE's file does not have. Either can lag the stock prices by hours,
+ * so whatever there is is used, and an index nobody has news of keeps its published bars. Every bar carries its date, which is
+ * what the app shows. No file when nothing changed. `fresh` reads the past bars again too.
  */
-async function refreshIndices(deps: Deps, target: string, stocksDate: string, previous: Manifest, config: MarketConfig, report: (r: SourceReport) => void) {
+async function refreshIndices(deps: Deps, target: string, stocksDate: string, traded: string[], fresh: boolean, previous: Manifest, config: MarketConfig, report: (r: SourceReport) => void) {
   const old = previous.indices ? await deps.store.getJson<IndexFile>(previous.indices.file) : null
-  const items: IndexBars[] = []
+  const keptOf = (id: string) => old?.items.find(i => i.id === id)
   const issues: string[] = []
+  const sessions = [...new Set([...traded, ...(isTradingDay(target) ? [target] : [])])].filter(d => d <= target).sort()
+
+  const asked = new Map<string, Promise<Record<string, Bar>>>()
+  const barsOn = (source: IndexDaySource, date: string) => {
+    const key = `${source.id} ${date}`
+    if (!asked.has(key)) asked.set(key, readIndexDay(deps, source, date, config, report))
+    return asked.get(key)!
+  }
+  /** Add the sessions after the last bar, in order. It stops at the first one missing, because a gap would never be filled later. */
+  const extend = async (item: IndexBars): Promise<{ item: IndexBars; complete: boolean }> => {
+    const source = INDEX_DAY.find(s => item.id.startsWith(`${s.exchange}:`))
+    const todo = sessions.filter(d => d > lastDay(item))
+    if (!todo.length) return { item, complete: true }
+    if (!source || !item.bars.length || todo.length > config.waitDays) return { item, complete: false }
+    const bars = [...item.bars]
+    for (const date of todo) {
+      const bar = (await barsOn(source, date))[item.id]
+      if (!bar) break
+      bars.push(bar)
+    }
+    const start = addDays(target, -INDEX_DAYS)
+    return { item: { ...item, bars: bars.filter(x => x[0] >= start) }, complete: lastDay({ ...item, bars }) === todo.at(-1) }
+  }
+
+  const done = new Map<string, IndexBars>()
   let loaded = 0
-  for (const source of INDEX_BARS) {
+  if (!fresh) {
+    for (const { id, name } of config.indices) {
+      const kept = keptOf(id)
+      if (!kept || !INDEX_DAY.some(s => id.startsWith(`${s.exchange}:`))) continue
+      const got = await extend({ ...kept, name })
+      if (got.complete) { done.set(id, got.item); loaded++ }
+    }
+  }
+  const rest = config.indices.filter(i => !done.has(i.id))
+  for (const source of rest.length ? INDEX_BARS : []) {
     const problems: string[] = []
     let day = ''
-    for (const got of source.parse(await source.fetch(deps, target, config))) {
-      const kept = old?.items.find(i => i.id === got.id)
+    for (const got of source.parse(await source.fetch(deps, target, { ...config, indices: rest }))) {
+      const kept = keptOf(got.id)
       let item = kept
       if ('problem' in got) problems.push(`${got.name}: ${got.problem}`)
       else {
         loaded++
         if (lastDay(got) > day) day = lastDay(got)
         if (lastDay(got) >= lastDay(kept)) item = got
-        if (lastDay(item) < stocksDate) issues.push(`${got.name}: ends ${lastDay(item)}`)
       }
-      if (item) items.push(item)
+      if (item) {
+        const longer = (await extend(item)).item
+        if (longer.bars.length > item.bars.length || lastDay(longer) > lastDay(item)) loaded++
+        done.set(got.id, longer)
+        if (!('problem' in got) && lastDay(longer) < stocksDate) issues.push(`${got.name}: ends ${lastDay(longer)}`)
+      }
     }
     issues.push(...problems)
     report({ id: source.id, day: day || undefined, error: problems.join('; ') || undefined })
   }
+  const items = config.indices.flatMap(i => done.get(i.id) ?? [])
   if (!loaded) return { issues, file: null }
   const date = items.map(lastDay).sort()[0]
   // Named by content: files are cached for a year, so different bars must never share a name.
@@ -340,6 +401,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
       else if (!res.skipped.includes(d)) res.skipped.push(d)
     }
   }
+  const traded = EXCHANGES.flatMap(ex => h[ex].dates)
   const latest: Partial<Record<Exchange, string>> = {}
   for (const ex of EXCHANGES) if (lastDate(h[ex])) latest[ex] = lastDate(h[ex])
   res.latest = latest
@@ -370,7 +432,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
     const ixDate = previous.indices?.date ?? ''
     const target = afterClose(t0) && today > (previous.latestDate ?? '') ? today : previous.latestDate
     if (!rebuild && previous.latestDate && target && ixDate < target) {
-      const ix = await refreshIndices(deps, target, previous.latestDate, previous, config, report)
+      const ix = await refreshIndices(deps, target, previous.latestDate, traded, false, previous, config, report)
       if (ix.issues.length) res.indexIssues = ix.issues
       if (ix.file) late.push(['indices', ix.file, ix.url])
     }
@@ -464,7 +526,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   }
 
   if (publishing) {
-    const ix = await refreshIndices(deps, res.latestDate!, res.latestDate!, previous, config, report)
+    const ix = await refreshIndices(deps, res.latestDate!, res.latestDate!, traded, rebuild, previous, config, report)
     if (ix.issues.length) res.indexIssues = ix.issues
     if (ix.file) {
       urls[ix.file.file] = ix.url

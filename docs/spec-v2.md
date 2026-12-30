@@ -90,7 +90,7 @@ Each source is an adapter in the sources registry. Sources marked verify are tes
 | Universe and search | Exchange files, Upstox instrument master, Breeze security master | — | Built for liquid stocks |
 | Sector | Nifty Total Market, Microcap 250 and IPO lists, matched to both exchanges by ISIN | Shown as unknown | Built, all three: 869 companies on 31 Dec 2026 |
 | Surveillance (ASM, GSM) | NSE `REG1_IND<ddmmyy>.csv` in `nsearchives.nseindia.com/content/cm/`, matched to BSE by ISIN | Shown as unknown | Built on 31 Dec 2026 and tried on real files; not yet downloaded from Vercel. ESM, for very small companies, is read from it too. In it 100 means not flagged and 0 is a real GSM stage |
-| Index levels | NSE index closing file | Upstox index candles (also gives Sensex, BSE 500, Bankex) | Upstox built; undocumented endpoint, may close |
+| Index levels | NSE index closing file | Upstox index candles (also gives past bars, Sensex, BSE 500, Bankex) | Both built; the NSE file was tried on 31 Dec 2026, not yet from Vercel. Upstox is an undocumented endpoint and may close |
 | Corporate actions | Previous-close ratio in the daily files | Exchange corporate-action files | Built; no real split fixture yet |
 | Trading calendar | NSE and BSE holiday lists | Bundled in `src/domain/calendar.ts` | 2026 and 2027 bundled and in use; the `calendar` job is not built |
 | Live prices | Breeze live feed (NSE only) | Breeze quotes through the relay; FYERS | Built; real-token ticks unverified |

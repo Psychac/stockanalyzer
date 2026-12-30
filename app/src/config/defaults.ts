@@ -83,15 +83,16 @@ market:
   recentSessions: 20
   # When one exchange has a day and the other's file is missing, wait this many days for it before going on without.
   waitDays: 5
-  # Shown in this order. "upstox" is the name of the index at Upstox, where its prices come from.
+  # Shown in this order. "upstox" is the name of the index at Upstox, which has the past
+  # prices and those of BSE. "nse" is its name in NSE's own daily file, needed only when it differs from the one after the bar.
   indices:
     - { id: "NSE:NIFTY50", name: Nifty 50, upstox: "NSE_INDEX|Nifty 50" }
     - { id: "BSE:SENSEX", name: Sensex, upstox: "BSE_INDEX|SENSEX" }
     - { id: "NSE:NIFTYBANK", name: Bank Nifty, upstox: "NSE_INDEX|Nifty Bank" }
     - { id: "NSE:NIFTYIT", name: Nifty IT, upstox: "NSE_INDEX|Nifty IT" }
-    - { id: "NSE:NIFTYFIN", name: Fin Services, upstox: "NSE_INDEX|Nifty Fin Service" }
+    - { id: "NSE:NIFTYFIN", name: Fin Services, upstox: "NSE_INDEX|Nifty Fin Service", nse: Nifty Financial Services }
     - { id: "BSE:BANKEX", name: Bankex, upstox: "BSE_INDEX|BANKEX" }
-    - { id: "NSE:NIFTYMID", name: Midcap Select, upstox: "NSE_INDEX|NIFTY MID SELECT" }
+    - { id: "NSE:NIFTYMID", name: Midcap Select, upstox: "NSE_INDEX|NIFTY MID SELECT", nse: Nifty Midcap Select }
     - { id: "NSE:NIFTY500", name: Nifty 500, upstox: "NSE_INDEX|Nifty 500" }
     - { id: "BSE:BSE500", name: BSE 500, upstox: "BSE_INDEX|BSE500" }
     - { id: "NSE:INDIAVIX", name: India VIX, upstox: "NSE_INDEX|India VIX" }

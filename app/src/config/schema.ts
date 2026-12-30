@@ -25,6 +25,7 @@ const index = z.strictObject({
   id: z.string().regex(/^(NSE|BSE):[A-Z0-9]+$/, 'expected an id like NSE:NIFTY50'),
   name: z.string().min(1),
   upstox: z.string().min(1),
+  nse: z.string().min(1).optional(),
 })
 export type IndexConfig = z.infer<typeof index>
 
@@ -38,9 +39,9 @@ const market = z.strictObject({
     { id: 'BSE:SENSEX', name: 'Sensex', upstox: 'BSE_INDEX|SENSEX' },
     { id: 'NSE:NIFTYBANK', name: 'Bank Nifty', upstox: 'NSE_INDEX|Nifty Bank' },
     { id: 'NSE:NIFTYIT', name: 'Nifty IT', upstox: 'NSE_INDEX|Nifty IT' },
-    { id: 'NSE:NIFTYFIN', name: 'Fin Services', upstox: 'NSE_INDEX|Nifty Fin Service' },
+    { id: 'NSE:NIFTYFIN', name: 'Fin Services', upstox: 'NSE_INDEX|Nifty Fin Service', nse: 'Nifty Financial Services' },
     { id: 'BSE:BANKEX', name: 'Bankex', upstox: 'BSE_INDEX|BANKEX' },
-    { id: 'NSE:NIFTYMID', name: 'Midcap Select', upstox: 'NSE_INDEX|NIFTY MID SELECT' },
+    { id: 'NSE:NIFTYMID', name: 'Midcap Select', upstox: 'NSE_INDEX|NIFTY MID SELECT', nse: 'Nifty Midcap Select' },
     { id: 'NSE:NIFTY500', name: 'Nifty 500', upstox: 'NSE_INDEX|Nifty 500' },
     { id: 'BSE:BSE500', name: 'BSE 500', upstox: 'BSE_INDEX|BSE500' },
     { id: 'NSE:INDIAVIX', name: 'India VIX', upstox: 'NSE_INDEX|India VIX' },

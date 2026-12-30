@@ -214,7 +214,7 @@ describe('history', () => {
 /** Fake exchanges: a map of date -> {nse, bse} availability, with a settable "now". */
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
 const surveillanceCsv = (asm: number) => ({ status: 200, text: `Symbol,GSM,Long_Term_Additional_X (Long Term ASM),Short_Term_Additional_X (Short Term ASM),ESM\nAAA,100,${asm},100,100\n` })
-function world(opts: { today: string; surveillance?: (d: string) => { status: number; text: string } | undefined; metaFails?: boolean; htmlHolidays?: string[]; holidays?: string[]; nseOnly?: string[]; stale?: string[]; fail?: string[]; bseFails?: string[]; hour?: string; indexLast?: string; indexFails?: string[] }) {
+function world(opts: { today: string; nseIndices?: (d: string) => { status: number; text: string } | undefined; surveillance?: (d: string) => { status: number; text: string } | undefined; metaFails?: boolean; htmlHolidays?: string[]; holidays?: string[]; nseOnly?: string[]; stale?: string[]; fail?: string[]; bseFails?: string[]; hour?: string; indexLast?: string; indexFails?: string[] }) {
   const calls: string[] = []
   const nowMs = Date.parse(`${opts.today}T${opts.hour ?? '14:30'}:00Z`)
   const dateOf = (url: string) => {
@@ -229,6 +229,7 @@ function world(opts: { today: string; surveillance?: (d: string) => { status: nu
     const reg = /REG1_IND(\d{2})(\d{2})(\d{2})\.csv/.exec(url)
     if (reg) return (opts.surveillance ?? (() => surveillanceCsv(100)))(`20${reg[3]}-${reg[2]}-${reg[1]}`) ?? { status: 404, text: '' }
     const d = dateOf(url)
+    if (url.includes('ind_close_all')) return opts.nseIndices?.(d) ?? { status: 404, text: '' }
     const isNse = url.includes('nsearchives')
     if (opts.fail?.includes(d) || (!isNse && opts.bseFails?.includes(d))) return { status: 503, text: '' }
     if (opts.holidays?.includes(d)) return { status: 404, text: '' }
@@ -591,6 +592,57 @@ describe('indices', () => {
     expect(store.manifest()!.urls[file]).toBeTruthy()
     await advance({ store, ...world({ today: '2026-10-28', indexLast: '2026-10-20' }) })
     expect((await ends(store))['NSE:NIFTY50']).toBe('2026-10-27')
+  })
+})
+
+describe("NSE's own index file", () => {
+  const file = (d: string, close = 7, filed = d) => ({ status: 200, text: `Index Name,Index Date,Open Index Value,High Index Value,Low Index Value,Closing Index Value\n${['Nifty 50', 'Nifty Bank', 'Nifty IT', 'Nifty Financial Services', 'Nifty Midcap Select', 'Nifty 500', 'India VIX'].map(n => `${n},${filed.split('-').reverse().join('-')},${close},${close},${close},${close}`).join('\n')}` })
+  const nifty = async (store: ReturnType<typeof memoryStore>, id = 'NSE:NIFTY50') => (await store.getJson<{ items: { id: string; bars: [string, number, number, number, number][] }[] }>(store.manifest()!.indices!.file))!.items.find(i => i.id === id)!.bars.map(b => [b[0], b[4]])
+  const upstoxCalls = (calls: string[]) => calls.filter(u => u.includes('historical-candle')).map(u => decodeURIComponent(u.split('/')[5]))
+  const start = async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-26' }) }, { startDate: '2026-10-26' })
+    return store
+  }
+
+  it('adds the new day, and Upstox is asked for the BSE indices only', async () => {
+    const store = await start()
+    const w = world({ today: '2026-10-27', nseIndices: d => file(d) })
+    const r = await advance({ store, ...w })
+    expect((await nifty(store)).slice(-2)).toEqual([['2026-10-26', 1.5], ['2026-10-27', 7]])
+    expect(upstoxCalls(w.calls).every(k => k.startsWith('BSE_INDEX'))).toBe(true)
+    expect(upstoxCalls(w.calls)).toHaveLength(3)
+    expect(r.indexIssues).toBeUndefined()
+    expect(r.sources.find(s => s.id === 'nse-indices')).toEqual({ id: 'nse-indices', day: '2026-10-27' })
+  })
+  it('fills in the days Upstox does not have yet, on a first run too', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-28', indexLast: '2026-10-26', nseIndices: d => file(d) }) }, { startDate: '2026-10-26' })
+    expect((await nifty(store)).slice(-3)).toEqual([['2026-10-26', 1.5], ['2026-10-27', 7], ['2026-10-28', 7]])
+  })
+  it('never leaves a gap: a day neither has is waited for', async () => {
+    const store = await start()
+    const r = await advance({ store, ...world({ today: '2026-10-28', indexLast: '2026-10-26', nseIndices: d => (d === '2026-10-27' ? undefined : file(d)) }) })
+    expect((await nifty(store)).at(-1)).toEqual(['2026-10-26', 1.5])
+    expect(r.indexIssues).toContain('Nifty 50: ends 2026-10-26')
+  })
+  it('falls back on Upstox when the file is refused, unreadable, late or for another day', async () => {
+    const cases: [ReturnType<typeof file> | undefined, RegExp | null][] = [[{ status: 403, text: '' }, /HTTP 403/], [{ status: 200, text: 'a,b\n1,2' }, /unexpected columns/], [undefined, null], [file('2026-10-27', 7, '2026-10-26'), null]]
+    for (const [answer, error] of cases) {
+      const store = await start()
+      const r = await advance({ store, ...world({ today: '2026-10-27', nseIndices: () => answer }) })
+      expect((await nifty(store)).at(-1)).toEqual(['2026-10-27', 1.5])
+      const said = r.sources.find(s => s.id === 'nse-indices')
+      if (error) expect(said!.error).toMatch(error)
+      else expect(said).toBeUndefined()
+    }
+  })
+  it('keeps NSE indices going when Upstox closes', async () => {
+    const store = await start()
+    const r = await advance({ store, ...world({ today: '2026-10-27', indexFails: ['INDEX'], nseIndices: d => file(d) }) })
+    expect((await nifty(store)).at(-1)).toEqual(['2026-10-27', 7])
+    expect((await nifty(store, 'BSE:SENSEX')).at(-1)).toEqual(['2026-10-26', 1.5])
+    expect(r.indexIssues).toEqual(['Sensex: HTTP 403', 'Bankex: HTTP 403', 'BSE 500: HTTP 403'])
   })
 })
 
