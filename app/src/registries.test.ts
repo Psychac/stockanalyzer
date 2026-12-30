@@ -93,7 +93,7 @@ describe('the index of a registry folder', () => {
 describe('what is registered', () => {
   it('has the built-in entries, in their usual order', () => {
     expect(PROVIDERS.list.map(p => p.id)).toEqual(['fyers', 'breeze', 'demo', 'dummy'])
-    expect(SOURCES.list.map(s => s.id)).toEqual(['nse', 'bse', 'surveillance', 'nse-indices', 'upstox-indices', 'companies'])
+    expect(SOURCES.list.map(s => s.id)).toEqual(['nse', 'bse', 'surveillance', 'nse-indices', 'upstox-indices', 'companies', 'holidays'])
     expect(PRESETS.map(p => p.id.slice(7))).toEqual(['breakout', 'pullback', 'momentum', 'reversal', 'positional', 'vwap', 'quality'])
     expect(STUDIES.list.map(s => s.id)).toEqual(['sma', 'ema', 'vwap', 'bollinger', 'supertrend', 'volume', 'delivery', 'rsi', 'macd', 'atr', 'midpoint'])
   })

@@ -169,7 +169,7 @@ const regime = z.strictObject({
 export type RegimeConfig = z.infer<typeof regime>
 
 const jobs = z.strictObject({
-  nightly: z.array(z.string()).refine(ids => new Set(ids).size === ids.length, 'a job is listed twice').default(['ingest']),
+  nightly: z.array(z.string()).refine(ids => new Set(ids).size === ids.length, 'a job is listed twice').default(['ingest', 'calendar']),
 })
 
 export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}), regime: regime.prefault({}), limits: limits.prefault({}), bets: bets.prefault({}), portfolio: portfolio.prefault({}), metals: metals.prefault({}), backtest: backtest.prefault({}) })

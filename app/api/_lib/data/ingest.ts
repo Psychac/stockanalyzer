@@ -561,9 +561,9 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   return finish()
 }
 
-export const realDeps = (store: Store): Deps => ({
-  store,
-  now: () => Date.now(),
+export const realDeps = (store: Store): Deps => ({ ...realNet, store, now: () => Date.now() })
+
+export const realNet: Net = {
   fetchText: async url => {
     // The exchange archives are slow or flaky at times; a couple of quick retries on timeouts and 5xx saves a whole restart.
     let last: unknown
@@ -590,4 +590,4 @@ export const realDeps = (store: Store): Deps => ({
     const r = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(20_000) })
     return { status: r.status, json: await r.json().catch(() => null) }
   },
-})
+}

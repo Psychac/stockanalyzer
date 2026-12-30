@@ -92,7 +92,7 @@ Each source is an adapter in the sources registry. Sources marked verify are tes
 | Surveillance (ASM, GSM) | NSE `REG1_IND<ddmmyy>.csv` in `nsearchives.nseindia.com/content/cm/`, matched to BSE by ISIN | Shown as unknown | Built on 31 Dec 2026 and tried on real files; not yet downloaded from Vercel. ESM, for very small companies, is read from it too. In it 100 means not flagged and 0 is a real GSM stage |
 | Index levels | NSE index closing file | Upstox index candles (also gives past bars, Sensex, BSE 500, Bankex) | Both built; the NSE file was tried on 31 Dec 2026, not yet from Vercel. Upstox is an undocumented endpoint and may close |
 | Corporate actions | Previous-close ratio in the daily files | Exchange corporate-action files | Built; no real split fixture yet |
-| Trading calendar | NSE and BSE holiday lists | Bundled in `src/domain/calendar.ts` | 2026 and 2027 bundled and in use; the `calendar` job is not built |
+| Trading calendar | NSE and BSE holiday lists | Bundled in `src/domain/calendar.ts` | 2026 and 2027 bundled and in use. The `calendar` job compares them with NSE's list every night and warns (built 31 Dec 2026); BSE's list is not read |
 | Live prices | Breeze live feed (NSE only) | Breeze quotes through the relay; FYERS | Built; real-token ticks unverified |
 | Intraday charts | Upstox public candles | — | Built; undocumented endpoint, may close |
 | Holdings | Breeze (ICICI Direct); Groww by hand or export | ICICI export | Not built |
@@ -204,7 +204,7 @@ The daily ingest (Vercel cron at 20:00 IST) fetches NSE `sec_bhavdata_full` and 
 
 | Gap | Change |
 | --- | --- |
-| No holiday calendar; “2 trading days old” guesses | `calendar` job and `trading_calendar` table from the NSE and BSE holiday lists; every job and staleness check asks it |
+| No holiday calendar; “2 trading days old” guesses | Holidays bundled in the code, which every job and staleness check asks; a `calendar` job that warns when NSE's list differs. No table: NSE changes the list a few times a year, and a misread file must not close a trading day |
 | Delivery % dropped at ingest | Stored per day for NSE (BSE's daily file has none); shown on the stock page; available to scanners |
 | Liquidity averaged only over days traded | Averaged over all sessions, with the floors in config |
 | No tradability flags | Per stock per day: series (T2T, SME; on BSE from its group code), ASM/GSM surveillance, circuit-locked close; scanners and trade plans can exclude them. A stock listed only on BSE has surveillance status unknown, never clear, and scans leave it out unless a config setting includes it |

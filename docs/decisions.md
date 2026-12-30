@@ -4,6 +4,8 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-31 | The calendar job compares NSE's holiday list with the one in the code every night and only warns. No `trading_calendar` table | Chosen by the owner. The list changes a few times a year, and a misread file must not make the app take a trading day for a holiday. Until it is corrected a sudden holiday is wrong in the app, but prices are safe: files of past holidays are still asked for | Store the list and use it by itself, as the plan said |
+| 2026-12-31 | It runs in the one nightly call, after the market data | Vercel's free plan is used with one schedule; the call runs every job in `jobs.nightly` in turn | A schedule of its own |
 | 2026-12-31 | NSE index levels come from NSE's own daily file, added to the published bars one session at a time. Upstox is asked only for past bars, the BSE indices and days that file lacks | On 23, 24, 28 and 29 Dec both gave the same prices for all seven indices, and NSE had 30 Dec while Upstox did not. If Upstox closes, the NSE indices go on | Read a year of NSE files for the past bars |
 | 2026-12-31 | A session no source has stops an index there until it is found | A bar after a gap would hide the missing day for good | Go on and leave the gap |
 | 2026-12-31 | The surveillance list is a published file of its own, by NSE symbol and ISIN, not part of the price history | It can come out after the prices, and this needs no rebuild and no second change to a day already published. It is one small upload a day | A field on each stock's day |

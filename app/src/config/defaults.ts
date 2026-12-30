@@ -71,7 +71,7 @@ regime:
 
 # Work that runs by itself. The time (20:00 IST) is set in vercel.json.
 jobs:
-  nightly: [ ingest ] # in this order
+  nightly: [ ingest, calendar ] # in this order
 
 # The nightly market data
 market:

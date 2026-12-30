@@ -28,6 +28,8 @@ The private endpoints answer 503 when no database is set up and 502 when it cann
 
 **Ingest parameters**: `refreshMeta` re-fetches company metadata and rewrites snapshots even with no new day; `rebuild` builds the history again beside the published one and swaps it in when complete (two or three calls of about four minutes). `from` (a day up to today) does the same for that day and every later one, keeping the days before it; if a file cannot be had it is dropped, and the published data stays. By hand, an update is refused for 30 minutes after a fully successful one, `from` for 10 minutes, the other two for an hour.
 
+**Calendar job** (`calendar`, nightly after the ingest): compares NSE's holiday list with `src/domain/calendar.ts`, from today on, and warns about days added or dropped and years the app does not have. It changes nothing. It fails when the list cannot be read.
+
 **Breeze relay constraints**: fixed ICICI hosts and paths; history parameters whitelisted (`interval`, `stock_code`, `exch_code`, `from_date`, `to_date`, `product_type`, `expiry_date`, `right`, `strike_price`) with a value pattern; credentials limited to printable ASCII up to 512 chars; request body at most 4 KB, response at most 5 MB; 9 s upstream timeout (under Vercel's 10 s); same-origin callers only (plus loopback Host check on dev servers); `no-store`; nothing stored or logged. The same module (`api/_lib/breezeRelay.ts`) runs as Vercel functions and inside the Vite dev and preview servers.
 
 ## 5.2 Ingest behaviour

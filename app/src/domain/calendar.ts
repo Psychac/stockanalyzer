@@ -3,7 +3,7 @@
  *
  * The exchanges publish each year's list in December and sometimes change it later (an election, a moon sighting). A year that is
  * not listed is treated as having no holidays, so anything that would lose data must not rely on a holiday being right: the
- * ingest still asks for the files of a past holiday.
+ * ingest still asks for the files of a past holiday. The `calendar` job compares this list with NSE's every night and warns.
  *
  * 2026: broker copies of the exchange list that agree with each other, including the election holiday added in January.
  * 2027: NSE circular CMTR78111 of 22 Dec 2026. Holidays on a weekend are left out, as nothing changes on those days.
@@ -71,6 +71,25 @@ export const upcomingDays = (date: string): CalendarDay[] => [
 
 /** The last day the lists above cover. */
 export const CALENDAR_UNTIL = `${Object.keys(HOLIDAYS).sort().at(-1)!.slice(0, 4)}-12-31`
+
+export interface Holiday { date: string; name: string }
+
+/** Where the exchange's list of holidays differs from the one above, from `today` on. Weekends are closed anyway. */
+export function calendarIssues(listed: Holiday[], today: string): string[] {
+  const yearOf = (d: string) => d.slice(0, 4)
+  const years = new Set(listed.map(h => yearOf(h.date)))
+  const unknown = [...years].filter(y => y > yearOf(CALENDAR_UNTIL)).sort()
+  const ahead = (d: string) => d >= today && !isWeekend(d) && !unknown.includes(yearOf(d))
+  // A day with only an evening session is a holiday to the exchange.
+  const added = listed.filter(h => ahead(h.date) && hasRegularHours(h.date))
+  const dates = new Set(listed.map(h => h.date))
+  const dropped = Object.keys(HOLIDAYS).filter(d => ahead(d) && years.has(yearOf(d)) && holidayOn(d) && !dates.has(d))
+  return [
+    ...added.map(h => `NSE is closed on ${h.date} (${h.name}), which the app takes for a trading day.`),
+    ...dropped.map(d => `The app takes ${d} (${HOLIDAYS[d]}) for a holiday, and NSE does not list it.`),
+    ...unknown.map(y => `NSE's list for ${y} is out, and the app does not have that year yet.`),
+  ]
+}
 
 export function nextTradingDay(date: string): string {
   let d = nextDate(date)
