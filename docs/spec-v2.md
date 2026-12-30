@@ -88,7 +88,7 @@ Each source is an adapter in the sources registry. Sources marked verify are tes
 | --- | --- | --- | --- |
 | Daily prices, delivery % | NSE `sec_bhavdata_full`, BSE UDiFF bhavcopy | Breeze daily candles (NSE) | Built and verified from Vercel. Delivery % is stored for NSE; BSE's file has none |
 | Universe and search | Exchange files, Upstox instrument master, Breeze security master | — | Built for liquid stocks |
-| Sector | Nifty Total Market, Microcap 250 and IPO lists, matched to both exchanges by ISIN | Shown as unknown | Total Market and Microcap 250 built; the address of the IPO list is still to be found |
+| Sector | Nifty Total Market, Microcap 250 and IPO lists, matched to both exchanges by ISIN | Shown as unknown | Total Market and Microcap 250 built; the IPO list is at `https://www.niftyindices.com/IndexConstituent/ind_niftyIPO_list.csv`, not yet used |
 | Surveillance (ASM, GSM) | NSE `REG1_IND<ddmmyy>.csv` in `nsearchives.nseindia.com/content/cm/`, matched to BSE by ISIN | Shown as unknown | Opened and checked on 26 Dec 2026, not yet from Vercel. In it 100 means not flagged and 0 is a real GSM stage |
 | Index levels | NSE index closing file | Upstox index candles (also gives Sensex, BSE 500, Bankex) | Upstox built; undocumented endpoint, may close |
 | Corporate actions | Previous-close ratio in the daily files | Exchange corporate-action files | Built; no real split fixture yet |
@@ -273,8 +273,8 @@ Charts (Lightweight Charts) with 1m to 1M timeframes, weekly and monthly rolled 
 
 | Exchange | Current format | Older format (needs its own parser) |
 | --- | --- | --- |
-| NSE | `sec_bhavdata_full_DDMMYYYY.csv`, from between Sep and Dec 2019 | `cmDDMONYYYYbhav.csv.zip` under `content/historical/EQUITIES/`, found from 2001 to Mar 2024, gone by Mar 2025. Has previous close and ISIN, no delivery % |
-| BSE | UDiFF bhavcopy, from about Dec 2023 | `EQDDMMYY_CSV.ZIP`, found from 2015 (earlier not confirmed) to Mar 2024, gone by Mar 2025. Has previous close, no ISIN (scrip code only) |
+| NSE | `sec_bhavdata_full_DDMMYYYY.csv`, from between Sep and Dec 2019 | `cmDDMONYYYYbhav.csv.zip` under `content/historical/EQUITIES/`, found from 2001 to Mar 2024, gone by Mar 2025. Has previous close, no delivery %. ISIN is in the file of 15 Jan 2015 but not in that of 13 Jan 2005, so older rows must be matched by symbol |
+| BSE | UDiFF bhavcopy, from about Dec 2023 | `EQDDMMYY_CSV.ZIP`, found from 2015 (the address for 13 Jan 2005 gives a web page) to Mar 2024, gone by Mar 2025. Has previous close, no ISIN (scrip code only) |
 
 - So delivery % exists only from late 2019. On NSE holidays the new-format URL can return the previous session's file, so parsers must check the date inside the file. One BSE request failed and worked on retry, so the fetcher needs retries.
 
