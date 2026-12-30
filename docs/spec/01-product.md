@@ -13,6 +13,7 @@ Four destinations: a bar at the bottom on a phone, at the top on a wide screen (
 | `#/portfolio` | Portfolio: what you hold, and how it is divided |
 | `#/swing` | Swing: scanners and their results |
 | `#/swing/journal` | Your trades: open, finished, and what they show (see 4.11). Real money and paper apart, with how much of your limits is used. A trade is added there, or with "I took this trade" on an open plan |
+| `#/swing/test` | Test the strategies: a replay of past days with your own rules (see 4.13) |
 | `#/more`, `#/more/<section>` | More: `devices`, `data`, `source`, `sizing`, `config`, `appearance`, `backup` |
 
 - On a phone, search opens from the icon at the top. On a wide screen it is always there, and Markets shows the list on the left with the chosen stock on the right.
@@ -33,6 +34,7 @@ Four destinations: a bar at the bottom on a phone, at the top on a wide screen (
 
 - What all holdings are worth, the change of the last trading day, the gain or loss against what was paid (without charges), and the day of the prices or how many are live. The day's change covers shares still held; those bought that day count from what they cost.
 - How the value is divided over sectors or accounts, as bars. Tapping one shows only its stocks; a sector and an account can be combined.
+- **Too much in one place**: shown when a stock is more than `portfolio.maxStockPct` (12%) or a sector more than `portfolio.maxSectorPct` (30%) of everything held, with how much it is over. Funds are left out.
 - The stocks, by value: shares, average price, part of the whole, value and gain. One held in several accounts is one line. Tapping it opens its stock page.
 - **Held over 12 months**: how many shares are long-term for tax, which come next and when, and which have no purchase date. The number of months is in the config (`tax.longTermMonths`).
 - **Add a stock you own**: bought, sold or already held; shares, price, date (may be left out for shares already held), charges if known, and the account. Selling more than was held on that day is refused. After a bonus or split the extra shares are added by hand at a price of 0.
@@ -72,7 +74,7 @@ Searches every liquid NSE and BSE stock from a small list (tens of KB, no price 
 - **Your devices**: whether watchlist, scanners, chart layouts and config are shared, what waits to be sent, and the sign-in.
 - **Data and jobs**: what is downloaded per exchange, when each source last worked and what is wrong with it if it does not, every job on the server with its Run now buttons and latest runs, and the coming market holidays and special sessions. **Fetch again** takes a day and reads the files from that day up to the latest once more, for when a day came out wrong. Sources and jobs need the sign-in.
 - **Price source**: End of day (default), FYERS, ICICI Breeze, Demo, each with its login and instructions. Breeze has a staged **Run test**. After a broker login the app returns here.
-- **Risk and sizing**: capital (default ₹5,00,000), risk per trade (1%), most in one stock (25%), targets (2 and 3 times the risk), least reward after charges (2 times the loss). Saved with a button, as a config version. Below it, the limits on all trades together, and whose charges trade plans use, with what three sizes of trade cost.
+- **Risk and sizing**: capital (default ₹5,00,000), risk per trade (1%), most in one stock (25%), targets (2 and 3 times the risk), least reward after charges (2 times the loss). Saved with a button, as a config version. Below it, the limits on all trades together, how much one stock or sector may be of your holdings, and whose charges trade plans use, with what three sizes of trade cost.
 - **Scanners and market** (address `config`): forms for what the built-in scanners start from, the turnover at which a stock is added or dropped, and the indices with their order. Below them every saved version, saying what changed, with Restore. Needs the private database. Which jobs run each night is a switch under Data and jobs.
 - **Appearance**: follow the phone, light or dark. Kept per device.
 - **Backup and restore**: scanners, watchlist, chart layouts and sizing as JSON. **Credentials and holdings are never exported.** Also erases everything on the device; what is shared comes back at the next sync.
@@ -97,4 +99,4 @@ More, Tax report. For each financial year with a sale: the gains by kind, an est
 
 ## 1.8 Not built
 
-Automatic paper trading, alerts, a persisted signal lifecycle (target hit, stop hit), backtesting, fundamentals, intraday scanners, streaming for FYERS (quotes are polled each minute), live BSE prices. The plan for each is in [`../spec-v2.md`](../spec-v2.md).
+Automatic paper trading, alerts, a persisted signal lifecycle (target hit, stop hit), backtests over many years, fundamentals, intraday scanners, streaming for FYERS (quotes are polled each minute), live BSE prices. The plan for each is in [`../spec-v2.md`](../spec-v2.md).

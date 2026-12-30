@@ -15,9 +15,14 @@ const AUCTION_MIN = 15 * 60 + 15
 /** The auction's end and five minutes for its prices to arrive. From here on the daily bar is final. */
 const FINAL_MIN = 15 * 60 + 40
 
+/** Each day's date once worked out: a backtest asks for the same few hundred a million times. */
+const dates = new Map<number, string>()
 /** YYYY-MM-DD in Asia/Kolkata. */
 export function istDate(t: number): string {
-  return new Date(t + IST_OFFSET_MS).toISOString().slice(0, 10)
+  const day = Math.floor((t + IST_OFFSET_MS) / DAY)
+  let date = dates.get(day)
+  if (!date) dates.set(day, date = new Date(day * DAY).toISOString().slice(0, 10))
+  return date
 }
 
 /** Minutes after IST midnight. */

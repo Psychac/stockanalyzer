@@ -468,6 +468,8 @@ Phase 7 collects the fundamentals the holdings review needs, for held and watchl
 
 ## Phase 8 — Holdings review
 
+*Exception to the build order, 30 Dec 2026: the warnings for a stock above 12% or a sector above 30% may be built before the earlier phases are closed. Built, on all holdings, as they are not split into long-term and other yet. Overlap groups are still to do, and so is the rest of this phase.*
+
 Phase 8 reviews every long-term holding each week and suggests one action with its reasons: Buy more, Average down, Hold, Trim or Exit.
 
 ### Modules and extension points
@@ -515,7 +517,7 @@ Adds are suggested in steps of at most a third of the gap to the cap. A Trim or 
 
 ## Phase 9 — Swing planning
 
-*Exception to the build order, 29 Dec 2026: the charges, reward after costs, the market regime, the trade journal and the limits on open trades, total open risk and monthly loss, and the trade plan's buying range and order note may be built before the earlier phases are closed. Built: the charges, refusing a plan whose second target earns less than 2 times the loss after charges, and the regime. The regime's hand check on 3 past dates with real index data is still to do. The journal of trades you take and those three limits are built too, and so are the buying range, skip rule, order note and the loss if a price jumps past the stop; signal tracking, the drawdown pause and the satellite size are not.*
+*Exception to the build order, 29 Dec 2026: the charges, reward after costs, the market regime, the trade journal and the limits on open trades, total open risk and monthly loss, and the trade plan's buying range and order note may be built before the earlier phases are closed. Built: the charges, refusing a plan whose second target earns less than 2 times the loss after charges, and the regime. The regime's hand check on 3 past dates with real index data is still to do. The journal of trades you take and those three limits are built too, and so are the buying range, skip rule, order note and the loss if a price jumps past the stop; the drawdown pause with its written review followed on 30 Dec. Signal tracking and the satellite size are not built.*
 
 Phase 9 puts the existing scanner and trade planner inside the risk framework from `v2-proposal.md`, and starts a journal that records whether its calls work. Capital preservation comes first; “no trade” is a valid answer.
 
@@ -555,6 +557,8 @@ Swing tab: regime card, risk budget used, scanner results, the trade plan as a b
 - Your satellite size and risk values (the proposal’s are the starting point).
 
 ## Phase 10 — Backtest and paper
+
+*Exception to the build order, 30 Dec 2026: the backtester may be built before the earlier phases are closed. Built: replaying the two swing strategies on the prices on the device, with the trade rules, charges, slippage, held-out part and flags. Still to do: the long history (Phase 2), inactive stocks, runs on a laptop (`npm run backtest`), stored results, turnover, momentum rotation, Kelly and paper mode. Until the long history is in, a result covers a few months and proves nothing.*
 
 Phase 10 tests strategies honestly on history, with real costs and stocks that later dropped out, then runs the survivors on paper. A strategy earns real money only by passing both, and that happens Later.
 

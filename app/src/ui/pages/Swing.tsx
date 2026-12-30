@@ -108,6 +108,10 @@ export function SwingPage() {
       <PageTitle title={title}>{run ? sel.description : 'Pick a scanner and run it to see which stocks fit.'}</PageTitle>
       <MoodCard />
       <JournalLink />
+      <button className="card mt-3 flex w-full items-center gap-3 text-left" onClick={() => go('swing', 'test')}>
+        <span className="min-w-0 flex-1"><span className="card-title block">Test the strategies</span><span className="note block">Would these plans have made money?</span></span>
+        <Icon name="next" className="size-5 text-mute" />
+      </button>
       <div className="wide:grid wide:grid-cols-[340px_1fr] wide:items-start wide:gap-4">
         <div>
           <div role="group" aria-label="Scanners" className="mt-4 grid grid-cols-2 gap-2.5">

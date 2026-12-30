@@ -181,8 +181,27 @@ function SizingCard() {
         </div>
       </DraftForm>
       <Limits />
+      <Weights />
       <Charges />
     </section>
+  )
+}
+
+/** When the portfolio warns that too much is in one place. */
+function Weights() {
+  const form = useDraft(useConfig(s => s.values.portfolio), next => saveSection('portfolio', next))
+  const { draft, patch } = form
+  return (
+    <div>
+      <h2 className="font-semibold">Limits for your holdings</h2>
+      <p className="note mt-1 mb-3">The portfolio warns above these. The percentages are of all your holdings. A fund does not count as one company.</p>
+      <DraftForm form={form}>
+        <div className="grid grid-cols-2 items-end gap-3">
+          <NumField name="maxStockPct" value={draft.maxStockPct} onChange={n => patch({ maxStockPct: n })} suffix="%" max={100} />
+          <NumField name="maxSectorPct" value={draft.maxSectorPct} onChange={n => patch({ maxSectorPct: n })} suffix="%" max={100} />
+        </div>
+      </DraftForm>
+    </div>
   )
 }
 
@@ -199,6 +218,7 @@ function Limits() {
           <NumField name="maxOpen" value={draft.maxOpen} onChange={n => patch({ maxOpen: n })} suffix="" max={100} />
           <NumField name="maxOpenRiskPct" value={draft.maxOpenRiskPct} onChange={n => patch({ maxOpenRiskPct: n })} suffix="%" max={100} />
           <NumField name="maxMonthLossPct" value={draft.maxMonthLossPct} onChange={n => patch({ maxMonthLossPct: n })} suffix="%" max={100} />
+          <NumField name="maxFallPct" value={draft.maxFallPct} onChange={n => patch({ maxFallPct: n })} suffix="%" max={100} />
         </div>
       </DraftForm>
     </div>

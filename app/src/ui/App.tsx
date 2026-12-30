@@ -6,6 +6,7 @@ import { useLive } from '../stores/live'
 import { DataLine, FeedBanner, Icon, type IconName } from './components/bits'
 import { SearchBox } from './components/SearchBox'
 import { useWatchRows, useWide } from './hooks'
+import { BacktestPage } from './pages/Backtest'
 import { JournalPage } from './pages/Journal'
 import { MarketsPage } from './pages/Markets'
 import { MorePage } from './pages/More'
@@ -41,7 +42,7 @@ export function App() {
 
   const stock = route === 'stock' && sub
   const tab = route === 'stock' ? 'markets' : route
-  const page = route === 'portfolio' ? <PortfolioPage /> : route === 'swing' ? (sub === 'journal' ? <JournalPage /> : <SwingPage />) : route === 'more' ? <MorePage sub={sub} /> : wide ? <SideBySide id={sub} /> : stock ? <StockPage id={stock} /> : <MarketsPage />
+  const page = route === 'portfolio' ? <PortfolioPage /> : route === 'swing' ? (sub === 'journal' ? <JournalPage /> : sub === 'test' ? <BacktestPage /> : <SwingPage />) : route === 'more' ? <MorePage sub={sub} /> : wide ? <SideBySide id={sub} /> : stock ? <StockPage id={stock} /> : <MarketsPage />
 
   if (wide) {
     return (

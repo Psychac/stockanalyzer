@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { worth } from '../../domain/holdings'
-import { holdingPeriods, stakes, totals, valueOf, weights, type Held, type Stake, type Weight } from '../../domain/portfolio'
+import { holdingPeriods, stakes, tooMuch, totals, valueOf, weights, type Held, type Stake, type Weight } from '../../domain/portfolio'
+import { isFund } from '../../domain/tax'
 import { istDate } from '../../domain/time'
 import { UNCLASSIFIED } from '../../domain/types'
 import { company } from '../../domain/words'
@@ -20,6 +21,7 @@ import { Locked } from '../components/Locked'
 import { dateMs, dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
 import { heldSet, useLiveSince } from '../hooks'
 
+const NO_SECTOR = 'Sector not known'
 /** Weights shown before asking for the rest. */
 const FEW = 4
 type By = 'sector' | 'account'
@@ -47,7 +49,7 @@ export function PortfolioPage() {
       if (c && !c.closed && set!.source !== 'market' && position.quantity > 0) live++
       // Brokers name sectors in their own way, or not at all, so the market data's come first.
       const sector = marketSet(position.instrumentId)?.instrument.sector ?? set?.instrument.sector
-      return { position, sector: sector && sector !== UNCLASSIFIED && sector !== 'Other' ? sector : 'Sector not known', last: c ? { price: c.c, prev: set!.candles.at(-2)?.c ?? null, date: istDate(c.t) } : null }
+      return { position, sector: sector && sector !== UNCLASSIFIED && sector !== 'Other' ? sector : NO_SECTOR, last: c ? { price: c.c, prev: set!.candles.at(-2)?.c ?? null, date: istDate(c.t) } : null }
     })
     return { held, live }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -92,6 +94,7 @@ export function PortfolioPage() {
         ) : <p className="mt-1 text-mute">{loading ? 'Loading prices…' : 'No prices for these stocks yet.'}</p>}
         {t.without > 0 && !loading && t.day && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{t.without === 1 ? 'One holding has' : `${t.without} holdings have`} no price in the market data, so the total leaves {t.without === 1 ? 'it' : 'them'} out.</p>}
       </section>
+      {t.day && <TooMuch held={held} onSector={sector => setFilter({ sector })} />}
       {t.day && <Weights held={held} filter={picked} onFilter={setFilter} />}
       <section className="card mt-3">
         <div className="flex items-center justify-between gap-3">
@@ -106,6 +109,26 @@ export function PortfolioPage() {
       {sheet}
       <Disclaimer />
     </>
+  )
+}
+
+/** Only there when a company or sector has grown too large. */
+function TooMuch({ held, onSector }: { held: Held[]; onSector: (sector: string) => void }) {
+  const most = useConfig(s => s.values.portfolio)
+  const found = tooMuch(held, most, h => isFund({ name: h.position.name, isin: h.position.entries.find(e => e.isin)?.isin }), NO_SECTOR)
+  if (!found.length) return null
+  return (
+    <section aria-label="Too much in one place" className="mt-3 rounded-[18px] bg-hint px-[18px] py-3.5">
+      <h2 className="font-semibold">Too much in one place</h2>
+      <ul>
+        {found.map(f => (
+          <li key={f.kind + f.id}><button className="block min-h-11 w-full py-1.5 text-left text-sm" onClick={() => (f.kind === 'stock' ? void openMarketStock(f.id) : onSector(f.id))}>
+            <span className="font-semibold">{f.kind === 'stock' ? company(f.name) : f.name}</span> is {f.pct.toFixed(1)}% of your holdings. Your most is {f.most}%, so it is about {rupees(f.overPaise / 100)} over.
+          </button></li>
+        ))}
+      </ul>
+      <p className="note mt-1">One bad surprise there would hurt more than you planned. Buying other stocks brings it down too. Selling may cost tax: see how long you have held it.</p>
+    </section>
   )
 }
 

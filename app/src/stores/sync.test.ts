@@ -24,7 +24,7 @@ import { deleteLayout, layoutsFor, loadLayouts, ownLayout, sameSetup, saveLayout
 import { defaultItems } from '../domain/chartItems'
 import { planImport } from '../domain/importing'
 import { addEntry, applyImport, forgetHoldings, loadHoldings, removeEntry, useHoldings } from './holdings'
-import { addExit, addTrade, loadJournal, noteTrade, removeTrade, undoExit, useJournal } from './journal'
+import { addExit, addReview, addTrade, loadJournal, noteTrade, removeTrade, undoExit, useJournal } from './journal'
 import { syncNow, useSync } from './sync'
 import { addItem, loadWatchlist, removeItem, updateItem, useWatchlist } from './watchlist'
 
@@ -303,6 +303,18 @@ describe('the trade journal', () => {
     await sent()
     expect([trades(), await kept()]).toEqual([[], []])
     expect(await noteTrade(id, 'x')).toMatch(/no longer there/)
+  })
+  it('keeps a review, and refuses one that says nothing', async () => {
+    await addTrade(bought)
+    await addExit(trades()[0].id, sale)
+    expect(await addReview('oops')).toMatch(/at least 100/)
+    expect(await addReview('I bought before the close confirmed the breakout. '.repeat(3))).toBeNull()
+    await sent()
+    // 440 for 4 shares that cost 400.
+    expect((await sync(server, [], true)).reviews).toMatchObject([{ resultPaise: 4000, text: expect.stringMatching(/^I bought before/) }])
+    expect((await sync(server, [])).reviews).toBeNull()
+    await forgetHoldings()
+    expect(useJournal.getState().reviews).toEqual([])
   })
   it('refuses a stop above the price, and saves nothing', async () => {
     expect(await addTrade({ ...bought, stopPaise: 12_000 })).toMatch(/below the price/)

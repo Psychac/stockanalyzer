@@ -30,13 +30,16 @@ export interface Regime {
  * its slow average, Risk-on when the fast average is above the slow one and not falling, and Caution in between. The mood itself
  * moves only after `holdSessions` sessions in a row on the same side of it, and then no further than all of them agree on.
  */
-export function marketRegime(candles: Candle[], cfg: RegimeConfig): Regime | null {
+export const marketRegime = (candles: Candle[], cfg: RegimeConfig): Regime | null => regimeHistory(candles, cfg).at(-1) ?? null
+
+/** The mood after each closed session, from the first that has all the averages. Each one uses nothing from after it. */
+export function regimeHistory(candles: Candle[], cfg: RegimeConfig): Regime[] {
   const bars = candles.filter(c => c.closed)
   const closes = bars.map(c => c.c)
   const fast = sma(closes, cfg.fastDays), slow = sma(closes, cfg.slowDays)
   let mood = -1, since = 0, sinceStart = true
   let days: number[] = []
-  let last: Regime | null = null
+  const out: Regime[] = []
   for (let i = 0; i < bars.length; i++) {
     const f = fast[i], s = slow[i], before = fast[i - cfg.turnSessions]
     if (f === null || s === null || before === null || before === undefined) continue
@@ -51,9 +54,9 @@ export function marketRegime(candles: Candle[], cfg: RegimeConfig): Regime | nul
       sinceStart = false
       days = []
     }
-    last = { mood: MOODS[mood], since, sinceStart, latest: MOODS[today], waiting: days.length, asOf: bars[i].t, close: closes[i], fast: f, slow: s, falling }
+    out.push({ mood: MOODS[mood], since, sinceStart, latest: MOODS[today], waiting: days.length, asOf: bars[i].t, close: closes[i], fast: f, slow: s, falling })
   }
-  return last
+  return out
 }
 
 const points = (n: number) => Math.round(n).toLocaleString('en-IN')

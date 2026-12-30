@@ -1,5 +1,5 @@
 import type { ChargesConfig } from '../config/schema'
-import type { Trade, TradeExit } from '../../api/_lib/private/records'
+import type { Review, Trade, TradeExit } from '../../api/_lib/private/records'
 import { orderCharges } from './charges'
 import { istDate } from './time'
 import type { Candle } from './types'
@@ -46,15 +46,34 @@ export interface Book {
   openRiskPaise: number
   /** Made or lost on the shares sold this month, after charges. */
   monthPaise: number
+  /** How far the result of all sales is below its best, or below where it was at the last review if that is less. */
+  fallPaise: number
+}
+
+/** What one sale made, after its share of the charges. */
+const saleNet = (t: Trade, x: TradeExit) => x.amountPaise - x.chargesPaise - Math.round(((t.amountPaise + t.chargesPaise) * x.quantity) / t.quantity)
+const realSales = (trades: Trade[]) => trades.filter(t => t.account === 'real').flatMap(t => t.exits.map(x => ({ date: x.date, net: saleNet(t, x) })))
+export const madeSoFar = (trades: Trade[]) => realSales(trades).reduce((n, s) => n + s.net, 0)
+
+function fallOf(trades: Trade[], reviews: Review[]): number {
+  const review = [...reviews].sort((a, b) => a.addedAt - b.addedAt).at(-1)
+  const sales = realSales(trades).sort((a, b) => a.date.localeCompare(b.date))
+  const total = sales.reduce((n, s) => n + s.net, 0)
+  const later = sales.filter(s => !review || s.date > review.date)
+  let now = total - later.reduce((n, s) => n + s.net, 0)
+  // The review draws a line: earlier highs no longer count. Sales on its own day made after it still do, through `total`.
+  let best = Math.max(now, review?.resultPaise ?? 0)
+  for (const s of later) { now += s.net; best = Math.max(best, now) }
+  return best - total
 }
 /** Trades with real money only: a paper trade never takes up room. `today` is YYYY-MM-DD. */
-export function bookOf(trades: Trade[], today: string): Book {
-  const book: Book = { open: 0, openRiskPaise: 0, monthPaise: 0 }
+export function bookOf(trades: Trade[], today: string, reviews: Review[] = []): Book {
+  const book: Book = { open: 0, openRiskPaise: 0, monthPaise: 0, fallPaise: fallOf(trades, reviews) }
   for (const t of trades) {
     if (t.account !== 'real') continue
     const { left } = resultOf(t)
     if (left > 0) { book.open++; book.openRiskPaise += Math.round((t.amountPaise * left) / t.quantity) - left * t.stopPaise }
-    for (const x of t.exits) if (x.date.slice(0, 7) === today.slice(0, 7)) book.monthPaise += x.amountPaise - x.chargesPaise - Math.round(((t.amountPaise + t.chargesPaise) * x.quantity) / t.quantity)
+    for (const x of t.exits) if (x.date.slice(0, 7) === today.slice(0, 7)) book.monthPaise += saleNet(t, x)
   }
   return book
 }

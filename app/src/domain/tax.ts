@@ -13,7 +13,7 @@ export type Group = 'equityLong' | 'equityShort' | 'otherLong' | 'slab' | 'intra
 export const GROUPS: Group[] = ['equityLong', 'equityShort', 'otherLong', 'slab', 'intraday', 'undated', 'unmatched']
 
 /** Funds have an ISIN that starts with INF, companies INE. Without one, only the name can tell. */
-const isFund = (s: Pick<Sale, 'isin' | 'name'>) => (s.isin ? s.isin.startsWith('INF') : /\b(etf|bees)\b/i.test(s.name))
+export const isFund = (s: Pick<Sale, 'isin' | 'name'>) => (s.isin ? s.isin.startsWith('INF') : /\b(etf|bees)\b/i.test(s.name))
 export function kindOf(s: Pick<Sale, 'instrumentId' | 'isin' | 'name'>, cfg: Pick<TaxConfig, 'words' | 'kinds'>): Kind {
   if (cfg.kinds[s.instrumentId]) return cfg.kinds[s.instrumentId]
   if (!isFund(s)) return 'equity'

@@ -66,10 +66,11 @@ export interface Strategy {
   /** Trading bars an entry signal stays valid. */
   validBars: number
   minBars: number
-  evaluate: (set: CandleSet, params?: StrategyParams, ctx?: EvalContext) => TradePlan
+  /** The most sessions a backtest holds a trade before selling it. */
+  maxHold: number
+  /** `at` is the bar to stand on, the latest one if left out. Nothing after it may be used. */
+  evaluate: (set: CandleSet, params?: StrategyParams, ctx?: EvalContext, at?: number) => TradePlan
 }
-
-const lastOf = (s: (number | null)[]) => s[s.length - 1]
 
 export function buildTargets(entry: number, stop: number, rr: number[]) {
   const risk = entry - stop
@@ -83,16 +84,18 @@ function addTradingDays(t: number, n: number) {
   for (let left = n; left > 0;) { d += DAY; if (isTradingDay(istDate(d))) left-- }
   return d
 }
+/** A check whose text is only made when it is read: a backtest makes millions of checks and reads none. */
+const check = (label: string, pass: boolean, weight: number, detail: () => string): Check => ({ label, pass, weight, get detail() { return detail() } })
 
 function finish(
-  st: Strategy, set: CandleSet, params: StrategyParams,
+  st: Strategy, set: CandleSet, at: number, params: StrategyParams,
   checks: Check[], state: SignalState, entry: number, zone: [number, number], stop: number, level: number | null, summary: string, brokenBelow = stop,
 ): TradePlan {
   const totalW = checks.reduce((a, c) => a + c.weight, 0)
   const score = totalW ? (checks.filter(c => c.pass).reduce((a, c) => a + c.weight, 0) / totalW) * 100 : 0
   const risk = entry - stop
   const targets = risk > 0 ? buildTargets(entry, stop, params.rr) : []
-  const lastCandle = set.candles[set.candles.length - 1]
+  const lastCandle = set.candles[at]
   return {
     strategyId: st.id, strategyVersion: st.version, state, entry, entryZone: zone, stop, brokenBelow, targets,
     riskPerShare: Math.max(risk, 0), rewardRisk: risk > 0 ? params.rr[0] : 0, score, checks, summary, level,
@@ -101,28 +104,28 @@ function finish(
   }
 }
 
-function insufficient(st: Strategy, set: CandleSet, params: StrategyParams, need: number): TradePlan {
-  const c = set.candles[set.candles.length - 1]?.c ?? 0
-  return finish(st, set, params, [{ label: 'History', pass: false, detail: `Needs ${need} bars, have ${set.candles.length}`, weight: 1 }], 'data_insufficient', c, [c, c], c, null, 'Not enough history to evaluate this strategy.')
+function insufficient(st: Strategy, set: CandleSet, at: number, params: StrategyParams, need: number): TradePlan {
+  const c = set.candles[at]?.c ?? 0
+  return finish(st, set, at, params, [{ label: 'History', pass: false, detail: `Needs ${need} bars, have ${at + 1}`, weight: 1 }], 'data_insufficient', c, [c, c], c, null, 'Not enough history to evaluate this strategy.')
 }
 
 const pct = (a: number, b: number) => ((a / b - 1) * 100).toFixed(1)
-const rs = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const two = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const rs = (n: number) => two.format(n)
 
 /* ── Swing breakout ─────────────────────────────────────────────── */
 
 export const swingBreakout: Strategy = {
-  id: 'swing-breakout', version: 1, name: 'Swing breakout', kind: 'Breakout', timeframe: '1D', holding: '5–20 trading days', validBars: 3, minBars: 210,
+  id: 'swing-breakout', version: 1, name: 'Swing breakout', kind: 'Breakout', timeframe: '1D', holding: '5–20 trading days', validBars: 3, maxHold: 20, minBars: 210,
   description: 'Close above the prior 20-day high with volume confirmation inside an uptrend. Stop sits one ATR below the broken level.',
-  evaluate(set, params = DEFAULT_PARAMS, ctx = makeContext(set, null)) {
-    if (set.candles.length < this.minBars) return insufficient(this, set, params, this.minBars)
-    const n = set.candles.length - 1
+  evaluate(set, params = DEFAULT_PARAMS, ctx = makeContext(set, null), n = set.candles.length - 1) {
+    if (n + 1 < this.minBars) return insufficient(this, set, n, params, this.minBars)
     const close = ctx.closes[n]
-    const level = lastOf(series(ctx, 'highest', { period: 20 })) as number
-    const atr = lastOf(series(ctx, 'atr', { period: 14 })) as number
-    const s50 = lastOf(series(ctx, 'sma', { period: 50 })) as number
-    const s200 = lastOf(series(ctx, 'sma', { period: 200 })) as number
-    const rv = lastOf(series(ctx, 'relVolume', { period: 20 })) as number
+    const level = series(ctx, 'highest', { period: 20 })[n] as number
+    const atr = series(ctx, 'atr', { period: 14 })[n] as number
+    const s50 = series(ctx, 'sma', { period: 50 })[n] as number
+    const s200 = series(ctx, 'sma', { period: 200 })[n] as number
+    const rv = series(ctx, 'relVolume', { period: 20 })[n] as number
 
     const zone: [number, number] = [level, level + 1 * atr]
     const stop = level - atr
@@ -132,10 +135,10 @@ export const swingBreakout: Strategy = {
     const notExtended = close <= zone[1]
     const near = !broke && close >= level * 0.97
     const checks: Check[] = [
-      { label: 'Uptrend', pass: trend, detail: `Price ${rs(close)}, 50-day average ${rs(s50)}, 200-day average ${rs(s200)}`, weight: 2 },
-      { label: 'Closed above its 20-day high', pass: broke, detail: `The high is ${rs(level)}; the close is ${pct(close, level)}% from it`, weight: 3 },
-      { label: 'Volume at least 1.5 times the average', pass: volOk, detail: `${rv.toFixed(2)} times the average`, weight: 2 },
-      { label: 'Has not run too far above that high', pass: !broke || notExtended, detail: `Up to ${rs(zone[1])} is still close enough, one usual day’s range (ATR)`, weight: 1 },
+      check('Uptrend', trend, 2, () => `Price ${rs(close)}, 50-day average ${rs(s50)}, 200-day average ${rs(s200)}`),
+      check('Closed above its 20-day high', broke, 3, () => `The high is ${rs(level)}; the close is ${pct(close, level)}% from it`),
+      check('Volume at least 1.5 times the average', volOk, 2, () => `${rv.toFixed(2)} times the average`),
+      check('Has not run too far above that high', !broke || notExtended, 1, () => `Up to ${rs(zone[1])} is still close enough, one usual day’s range (ATR)`),
     ]
 
     let state: SignalState = 'watching'
@@ -146,7 +149,7 @@ export const swingBreakout: Strategy = {
     else if (trend && broke && !volOk) { state = 'setup_forming'; entry = close; summary = 'Closed above its 20-day high, but on ordinary volume. Wait for volume to confirm it.' }
     else if (trend && near) { state = 'setup_forming'; summary = `Within 3% of its 20-day high, ${rs(level)}. The trigger is a close above it on strong volume.` }
     // Back below the high it broke out of, the breakout has failed. A pullback fails only at its stop.
-    return finish(this, set, params, checks, state, entry, zone, stop, level, summary, level)
+    return finish(this, set, n, params, checks, state, entry, zone, stop, level, summary, level)
   },
 }
 
@@ -157,17 +160,16 @@ const NEAR_PCT = 2.5
 
 /** Version 2: the entry zone reaches as far above the average as the check allows. It ended 1% above it, so many plans had no room above the last close. */
 export const trendPullback: Strategy = {
-  id: 'trend-pullback', version: 2, name: 'Trend pullback', kind: 'Pullback', timeframe: '1D', holding: '3–10 trading days', validBars: 2, minBars: 210,
+  id: 'trend-pullback', version: 2, name: 'Trend pullback', kind: 'Pullback', timeframe: '1D', holding: '3–10 trading days', validBars: 2, maxHold: 10, minBars: 210,
   description: 'Uptrend with a pullback to the 20 EMA and a bullish confirmation bar. Stop sits below the recent 5-day low.',
-  evaluate(set, params = DEFAULT_PARAMS, ctx = makeContext(set, null)) {
-    if (set.candles.length < this.minBars) return insufficient(this, set, params, this.minBars)
-    const n = set.candles.length - 1
+  evaluate(set, params = DEFAULT_PARAMS, ctx = makeContext(set, null), n = set.candles.length - 1) {
+    if (n + 1 < this.minBars) return insufficient(this, set, n, params, this.minBars)
     const c = set.candles
     const close = c[n].c
-    const ema20 = lastOf(series(ctx, 'ema', { period: 20 })) as number
-    const s50 = lastOf(series(ctx, 'sma', { period: 50 })) as number
-    const s200 = lastOf(series(ctx, 'sma', { period: 200 })) as number
-    const atr = lastOf(series(ctx, 'atr', { period: 14 })) as number
+    const ema20 = series(ctx, 'ema', { period: 20 })[n] as number
+    const s50 = series(ctx, 'sma', { period: 50 })[n] as number
+    const s200 = series(ctx, 'sma', { period: 200 })[n] as number
+    const atr = series(ctx, 'atr', { period: 14 })[n] as number
     const rsiS = series(ctx, 'rsi', { period: 14 })
     const rsi = rsiS[n] as number
     const rsiPrev = rsiS[n - 1] as number
@@ -181,13 +183,13 @@ export const trendPullback: Strategy = {
     const near = Math.abs(dist) <= NEAR_PCT
     const bullish = close > c[n].o && close > c[n - 1].c
     const rsiOk = rsi >= 40 && rsi > rsiPrev
-    const stop = Math.min(...c.slice(n - 4).map(x => x.l)) - 0.25 * atr
+    const stop = Math.min(...c.slice(n - 4, n + 1).map(x => x.l)) - 0.25 * atr
     const checks: Check[] = [
-      { label: 'Uptrend', pass: trend, detail: `Price ${rs(close)}, 50-day average ${rs(s50)}, 200-day average ${rs(s200)}`, weight: 3 },
-      { label: 'Rose well above its 20-day average first', pass: ran, detail: ran ? 'Closed at least 4% above it in the last 10 days' : 'Never 4% above it in the last 10 days', weight: 1 },
-      { label: `Came back to within ${NEAR_PCT}% of that average`, pass: near, detail: `The average (EMA) is ${rs(ema20)}; the close is ${dist.toFixed(1)}% from it`, weight: 2 },
-      { label: 'Turned up on the last day', pass: bullish, detail: bullish ? 'Closed above its open and the day before' : 'Did not close above both its open and the day before', weight: 2 },
-      { label: 'Momentum (RSI) at least 40 and rising', pass: rsiOk, detail: `${rsi.toFixed(0)}, was ${rsiPrev.toFixed(0)} the day before`, weight: 1 },
+      check('Uptrend', trend, 3, () => `Price ${rs(close)}, 50-day average ${rs(s50)}, 200-day average ${rs(s200)}`),
+      check('Rose well above its 20-day average first', ran, 1, () => ran ? 'Closed at least 4% above it in the last 10 days' : 'Never 4% above it in the last 10 days'),
+      check(`Came back to within ${NEAR_PCT}% of that average`, near, 2, () => `The average (EMA) is ${rs(ema20)}; the close is ${dist.toFixed(1)}% from it`),
+      check('Turned up on the last day', bullish, 2, () => bullish ? 'Closed above its open and the day before' : 'Did not close above both its open and the day before'),
+      check('Momentum (RSI) at least 40 and rising', rsiOk, 1, () => `${rsi.toFixed(0)}, was ${rsiPrev.toFixed(0)} the day before`),
     ]
     let state: SignalState = 'watching'
     let summary = 'Not a pullback in an uptrend right now.'
@@ -195,7 +197,7 @@ export const trendPullback: Strategy = {
     else if (trend && near) { state = 'setup_forming'; summary = 'Resting near its 20-day average. Waiting for a day that closes up with momentum rising.' }
     const entry = close
     const zone: [number, number] = [Math.min(close, ema20), Math.max(close, ema20 * (1 + NEAR_PCT / 100))]
-    return finish(this, set, params, checks, state, entry, zone, stop, ema20, summary)
+    return finish(this, set, n, params, checks, state, entry, zone, stop, ema20, summary)
   },
 }
 

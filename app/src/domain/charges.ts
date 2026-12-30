@@ -12,7 +12,7 @@ function ratesOn<R extends { from: string }>(rates: R[], day: string): R {
 }
 
 /** To whole paise. A half that the computer stores as 0.49999… still rounds up. */
-const round = (n: number) => Math.round(Number(n.toFixed(6)))
+const round = (n: number) => Math.round(n + 5e-7)
 
 /** One order: `valuePaise` is shares times price. The depository charge is for the first sale of a stock that day. */
 export function orderCharges(side: Side, valuePaise: number, exchange: 'NSE' | 'BSE', day: string, cfg: ChargesConfig): Bill {

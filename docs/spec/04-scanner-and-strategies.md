@@ -119,12 +119,13 @@ The first session with all the averages sets the mood. After that it changes onl
 `applyRules` (`src/domain/rules.ts`) sizes a plan and decides whether it may be taken. An open or forming setup is refused, with the reason, when:
 
 1. the market is Risk-off, or
-2. what you sold this calendar month lost `limits.maxMonthLossPct` (3%) of the capital or more, after charges, or
-3. `limits.maxOpen` (5) trades are open, or
-4. the open trades and this one would together lose more than `limits.maxOpenRiskPct` (2%) of the capital at their stops, before charges, or
-5. its last target earns less than `sizing.minNetReward` (2) times the loss, both after charges.
+2. all sales together are `limits.maxFallPct` (10%) of the capital or more below their best, and no review was written since, or
+3. what you sold this calendar month lost `limits.maxMonthLossPct` (3%) of the capital or more, after charges, or
+4. `limits.maxOpen` (5) trades are open, or
+5. the open trades and this one would together lose more than `limits.maxOpenRiskPct` (2%) of the capital at their stops, before charges, or
+6. its last target earns less than `sizing.minNetReward` (2) times the loss, both after charges.
 
-In Caution the risk per trade is `regime.cautionRiskPct` (50%) of the usual. A refused plan has no buy sentence and no lines on the chart, and never appears under Needs you. The first reason that applies is the one shown. Rules 2 to 4 count the real-money trades in the journal (`bookOf`), and are not checked for demo prices. When the mood or your trades are not known, the rules that need them are left out and the plan says so. When not even one share fits there are no charges to judge, and the plan says the limits are too small.
+In Caution the risk per trade is `regime.cautionRiskPct` (50%) of the usual. A refused plan has no buy sentence and no lines on the chart, and never appears under Needs you. The first reason that applies is the one shown. Rules 2 to 5 count the real-money trades in the journal (`bookOf`), and are not checked for demo prices. When the mood or your trades are not known, the rules that need them are left out and the plan says so. When not even one share fits there are no charges to judge, and the plan says the limits are too small.
 
 ## 4.11 Trade journal
 
@@ -134,6 +135,7 @@ In Caution the risk per trade is `regime.cautionRiskPct` (50%) of the usual. A r
 - **Result** = what the sales brought in, less their charges, less what was paid with its charges. In R once every share is sold.
 - **Together**: share of wins with its 95% range (Wilson), average R with its 95% range (Student's t), rupees made, and what the same money made in the index of `regime.index` over the same days. Real and paper trades are never mixed.
 - An open trade says when its latest price is at or below the stop, or has reached the next target. A price from before the purchase is not used.
+- **Pause**: at the limit of rule 2 the page asks for a review of at least 100 characters. Saving it ends the pause, and the fall is counted anew from there. Reviews are private like the trades, and are kept.
 
 ## 4.12 Buying range and order note
 
@@ -147,3 +149,16 @@ For an open entry (`src/domain/buying.ts`):
 - **Order note**: all of this as text to copy. The app places no order.
 
 A setup that is still forming has none of this yet, and is sized at its trigger.
+
+## 4.13 Backtest
+
+`src/domain/backtest.ts` replays past days, the strategies sharing one account and each by itself. The stocks are those on the device: every NSE stock in the published data, or the demo stocks. It starts on the first day the market mood is known.
+
+- **Signals**: every day a stock passes the universe filters and an entry is open, judged on the bars up to that day only.
+- **Orders**: that evening, by score and then by turnover, through the same `applyRules` as a plan. An order takes up room and cash at once. The drawdown pause is left out.
+- **Buying**: at the next opening, `backtest.slippagePct` (0.1%) worse, if it is within the buying range. A stock with one price all day is not filled.
+- **Selling**: at the stop, or at the opening if that is lower; `backtest.firstTargetPct` (50%) at the first target and the rest at the second; what is left after the strategy's `maxHold` (20 or 10 sessions) at the next opening. On a day that reached both, the stop counts. A price that only touches a target does not. A stock without prices any more is sold at its last one.
+- **Shown**: return, worst fall and the index beside it, for everything and for the latest `backtest.holdoutPct` (30%); the figures of 4.11; charges, longest time below a high, Sharpe ratio, best and worst trades, and what was not bought and why. A yearly return only from a year on.
+- **Not proven** is the heading while there is any doubt: under `minYears` (3), under `minTrades` (50), a loss, a gain that is gone without its best `luckyTrades` (5) or when fills are 0.2% worse, targets 10% nearer or further, or trades held half as long, a loss in the latest part, or no better than the index.
+
+Today's data covers about 400 days, of which the first 200 sessions only set the averages, and only stocks that still trade. Both flatter or blur a result, and the page says so. Nothing is stored.

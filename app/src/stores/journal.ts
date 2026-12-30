@@ -1,17 +1,18 @@
 import { create } from 'zustand'
-import type { Trade, TradeExit } from '../../api/_lib/private/records'
-import { tradeProblem } from '../domain/journal'
+import type { Review, Trade, TradeExit } from '../../api/_lib/private/records'
+import { madeSoFar, tradeProblem } from '../domain/journal'
 import { uid } from '../domain/scanner'
 import { istDate } from '../domain/time'
 import { db, record } from '../db/db'
 import { useConfig } from './config'
 
 /** The trades you took, on this device and in the private database. They may be kept only where holdings may (`useHoldings.open`). */
-export const useJournal = create<{ trades: Trade[] }>(() => ({ trades: [] }))
+export const useJournal = create<{ trades: Trade[]; reviews: Review[] }>(() => ({ trades: [], reviews: [] }))
 const get = useJournal.getState
 
 export async function loadJournal() {
-  const trades = await db.trades.toArray()
+  const [trades, reviews] = await Promise.all([db.trades.toArray(), db.reviews.toArray()])
+  if (JSON.stringify(reviews) !== JSON.stringify(get().reviews)) useJournal.setState({ reviews })
   if (JSON.stringify(trades) !== JSON.stringify(get().trades)) useJournal.setState({ trades })
 }
 
@@ -33,6 +34,17 @@ export const addTrade = (t: Omit<Trade, 'id' | 'addedAt' | 'exits' | 'configVers
 export const addExit = (id: string, exit: TradeExit) => change(id, t => ({ ...t, exits: [...t.exits, exit].sort((a, b) => a.date.localeCompare(b.date)) }))
 export const undoExit = (id: string) => change(id, t => ({ ...t, exits: t.exits.slice(0, -1) }))
 export const noteTrade = (id: string, note: string) => change(id, t => ({ ...t, note }))
+
+/** A review that says nothing would make the pause pointless. */
+const REVIEW_MIN = 100
+/** Write down what went wrong, which ends the pause after a fall. */
+export async function addReview(text: string): Promise<string | null> {
+  if (text.trim().length < REVIEW_MIN) return `Write a little more: at least ${REVIEW_MIN} characters.`
+  const now = Date.now()
+  await record({ table: 'reviews', op: 'put', value: { id: uid(), date: istDate(now), text: text.trim(), resultPaise: madeSoFar(get().trades), addedAt: now } })
+  await loadJournal()
+  return null
+}
 
 export async function removeTrade(id: string) {
   await record({ table: 'trades', op: 'delete', id })

@@ -17,6 +17,22 @@ limits:
   maxOpen: 5 # trades at the same time
   maxOpenRiskPct: 2 # of capital, lost if every open trade and the new one end at their stops
   maxMonthLossPct: 3 # of capital, lost on what was sold this month; no new trades until the next one
+  maxFallPct: 10 # of capital, below the best result of all sales; no new trades until you write a review
+
+# When the portfolio warns that too much is in one place
+portfolio:
+  maxStockPct: 12 # percent of all holdings, in one company
+  maxSectorPct: 30 # percent of all holdings, in one sector
+
+# How strategies are tested on past prices
+backtest:
+  slippagePct: 0.1 # percent, how much worse than the price every order is filled
+  firstTargetPct: 50 # percent of the shares sold at the first target, the rest at the second
+  holdoutPct: 30 # percent of the days, the latest ones, that are also judged by themselves
+  # A result is marked as weak with fewer trades or years than these, or when its best few trades made all of the gain
+  minTrades: 50
+  minYears: 3
+  luckyTrades: 5
 
 # The market mood: Risk-on, Caution or Risk-off. Risk-off refuses every new trade.
 regime:

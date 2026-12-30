@@ -7,7 +7,7 @@ import { sizePosition, type Sizing, type TradePlan } from './trade'
 
 /** Why a plan must not be taken, even though its setup is there. */
 export interface Refusal {
-  rule: 'regime' | 'month' | 'open' | 'risk' | 'reward'
+  rule: 'regime' | 'drawdown' | 'month' | 'open' | 'risk' | 'reward'
   /** Ends a sentence such as "Breakout entry is open, but …". */
   short: string
   why: string
@@ -61,8 +61,11 @@ export function applyRules(plan: TradePlan, at: { lot?: number; exchange: 'NSE' 
 const share = (paise: number, capital: number) => `${Number((paise / capital).toFixed(2))}%`
 
 /** The first limit on your trades together that another one would break. */
-function overLimit(shares: Sizing | null, capital: number, { maxOpen, maxOpenRiskPct, maxMonthLossPct }: LimitsConfig, book: Book): Refusal | null {
+function overLimit(shares: Sizing | null, capital: number, { maxOpen, maxOpenRiskPct, maxMonthLossPct, maxFallPct }: LimitsConfig, book: Book): Refusal | null {
   // Percent of rupees is paise: capital × 3 / 100 rupees = capital × 3 paise.
+  if (book.fallPaise > 0 && book.fallPaise >= capital * maxFallPct) {
+    return { rule: 'drawdown', short: 'trading is paused until you write a review', why: `Your trades are ${inr(book.fallPaise)} below their best, ${share(book.fallPaise, capital)} of your capital. Your limit is ${maxFallPct}%, so no new trades until you write a review under Swing, Your trades.` }
+  }
   if (book.monthPaise < 0 && -book.monthPaise >= capital * maxMonthLossPct) {
     return { rule: 'month', short: 'you have reached your loss limit for this month', why: `You have lost ${inr(-book.monthPaise)} this month, ${share(-book.monthPaise, capital)} of your capital. Your limit is ${maxMonthLossPct}%, so no new trades until next month.` }
   }

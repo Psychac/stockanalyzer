@@ -88,6 +88,9 @@ With ICICI Breeze connected, on a trading day:
 - [ ] **Trade journal** (needs the 6-digit code turned on). Add a paper trade under Swing → Your trades on the phone, sell part of it, and see the same on the laptop. Then remove it.
 - [ ] **Order note.** On a stock with an open entry, tap Order note, then Copy, on the phone, and paste it somewhere. Check that the limit and stop are prices your broker accepts.
 - [ ] **Limits.** Under More → Risk and sizing, check that 5 open trades, 2% at risk and 3% lost in a month suit you. With 1% risk per trade, 2% leaves room for two full-size trades; the plan suggests 0.5% per trade.
+- [ ] **Pause after a fall.** On the same page, check that 10% below your best suits you. After that no new trades are suggested until you write a review under Swing → Your trades.
+- [ ] **Large holdings.** With your real holdings in, Portfolio warns about a stock above 12% or a sector above 30%. Check that the sectors are right, and change the limits under More → Risk and sizing if they do not suit you.
+- [ ] **Test the strategies** (Swing → Test the strategies), on the phone with end-of-day prices. Note how long it takes and whether the page stays smooth. "Not proven" is expected: it has only a few months of prices. Take one trade under Best and worst trades and find its days on the chart.
 
 # Manual checks
 

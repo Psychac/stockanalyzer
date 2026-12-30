@@ -72,7 +72,7 @@ describe('trade rules', () => {
 
 describe('limits on all trades together', () => {
   // 5 lakh of capital: 2% at risk is ₹10,000, 3% lost is ₹15,000. This plan risks 1%, ₹5,000.
-  const why = (book: object, over = {}) => applyRules(plan(), at, { ...rules(500_000, 'on', over), book: { open: 0, openRiskPaise: 0, monthPaise: 0, ...book } }).refusal
+  const why = (book: object, over = {}) => applyRules(plan(), at, { ...rules(500_000, 'on', over), book: { open: 0, openRiskPaise: 0, monthPaise: 0, fallPaise: 0, ...book } }).refusal
   it('allows a trade that just fits', () => {
     expect(why({ open: 4, openRiskPaise: 500_000, monthPaise: -1_499_999 })).toBeNull()
   })
@@ -86,6 +86,11 @@ describe('limits on all trades together', () => {
   it('refuses every trade once the month has lost too much, but not for a gain', () => {
     expect(why({ monthPaise: -1_500_000 })).toMatchObject({ rule: 'month', why: 'You have lost ₹15,000 this month, 3% of your capital. Your limit is 3%, so no new trades until next month.' })
     expect(why({ monthPaise: 9_000_000 })).toBeNull()
+  })
+  it('pauses after a deep fall until there is a review', () => {
+    // 10% of 5 lakh is ₹50,000.
+    expect(why({ fallPaise: 4_999_999 })).toBeNull()
+    expect(why({ fallPaise: 5_000_000, open: 9 })).toMatchObject({ rule: 'drawdown', why: 'Your trades are ₹50,000 below their best, 10% of your capital. Your limit is 10%, so no new trades until you write a review under Swing, Your trades.' })
   })
   it('checks nothing when your trades are not known', () => {
     expect(applyRules(plan(), at, rules(500_000)).refusal).toBeNull()

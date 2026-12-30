@@ -68,14 +68,28 @@ describe('what the trades leave room for', () => {
       trade(),
       // Half sold on 5 Dec at ₹90: 4,500 - 50 - half of 10,050 = -₹575. The other half risks ₹250.
       trade({ exits: [exit('2026-12-05', 50, 90)] }),
-      // Finished in November and in December: only December counts, 5,500 - 50 - 5,025 = ₹425.
+      // Finished in November and in December: only December counts, 5,500 - 50 - 5,025 = ₹425. November lost 1,075.
+      // All sales: -1,075 + 425 - 575 = ₹1,225 below the start.
       trade({ opened: '2026-11-02', exits: [exit('2026-11-20', 50, 80), exit('2026-12-02', 50, 110)] }),
       trade({ account: 'paper', exits: [exit('2026-12-05', 50, 50)] }),
     ], '2026-12-29')
-    expect(book).toEqual({ open: 2, openRiskPaise: 75_000, monthPaise: -15_000 })
+    expect(book).toEqual({ open: 2, openRiskPaise: 75_000, monthPaise: -15_000, fallPaise: 122_500 })
+  })
+  it('measures a fall from the best result, and from a review once there is one', () => {
+    const on = (day: string, r: number) => ended(r, { exits: [{ date: day, quantity: 100, amountPaise: 1_005_000 + r * 60_000, chargesPaise: 0 }] })
+    // ₹600 each: +2, then -3, then +1. The best is 1,200, the end is 0.
+    const trades = [on('2026-12-05', -3), on('2026-12-02', 2), on('2026-12-08', 1)]
+    const fall = (list: Trade[], r: { date: string; resultPaise: number }[] = []) => bookOf(list, '2026-12-29', r.map((x, i) => ({ ...x, id: String(i), text: 'x', addedAt: i }))).fallPaise
+    expect(fall(trades)).toBe(120_000)
+    // Reviewed on 8 Dec at 0: the high of 1,200 no longer counts, a new loss does, on the same day too.
+    const review = [{ date: '2026-12-08', resultPaise: 0 }]
+    expect(fall(trades, review)).toBe(0)
+    expect(fall([...trades, on('2026-12-08', -1)], review)).toBe(60_000)
+    expect(fall([...trades, on('2026-12-10', 1), on('2026-12-11', -2)], review)).toBe(120_000)
+    expect(fall([])).toBe(0)
   })
   it('starts a new month at nothing', () => {
-    expect(bookOf([ended(-1)], '2027-01-01')).toEqual({ open: 0, openRiskPaise: 0, monthPaise: 0 })
+    expect(bookOf([ended(-1)], '2027-01-01')).toEqual({ open: 0, openRiskPaise: 0, monthPaise: 0, fallPaise: 60_000 })
   })
 })
 

@@ -13,6 +13,8 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS entries (id TEXT PRIMARY KEY, account TEXT NOT NULL, instrument_id TEXT NOT NULL, isin TEXT, name TEXT NOT NULL, side TEXT NOT NULL, date TEXT, quantity INTEGER NOT NULL, amount_paise INTEGER NOT NULL, charges_paise INTEGER NOT NULL, added_at INTEGER NOT NULL, source TEXT NOT NULL)',
   // The trade journal. `opened` is the day it was bought; the rest of a trade is in its definition.
   'CREATE TABLE IF NOT EXISTS trades (id TEXT PRIMARY KEY, opened TEXT NOT NULL, definition TEXT NOT NULL)',
+  // What you wrote after a fall in your trades.
+  'CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, date TEXT NOT NULL, definition TEXT NOT NULL)',
   // `touched_at` is the last sign of life, so a run whose function was killed can be told from one still working.
   'CREATE TABLE IF NOT EXISTS job_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL, params TEXT NOT NULL, "trigger" TEXT NOT NULL, status TEXT NOT NULL, progress TEXT NOT NULL, started_at TEXT NOT NULL, touched_at TEXT NOT NULL, finished_at TEXT, error TEXT)',
   // One row per source: when it last gave something and the newest day it gave, and the last problem until it works again.

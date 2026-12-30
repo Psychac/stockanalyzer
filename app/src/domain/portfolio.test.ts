@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Lot, Position } from './holdings'
-import { ageOf, dayChange, holdingPeriods, longTermFrom, stakes, totals, weights, type Held, type Last } from './portfolio'
+import { ageOf, dayChange, holdingPeriods, longTermFrom, stakes, tooMuch, totals, weights, type Held, type Last } from './portfolio'
 
 let n = 0
 /** Lots as [date, shares, price in rupees]. */
@@ -69,5 +69,17 @@ describe('holding period', () => {
       long: 4, short: 6, unknown: [{ instrumentId: 'NSE:B', name: 'B' }],
       next: [{ instrumentId: 'NSE:B', name: 'B', quantity: 1, from: '2026-12-31', daysLeft: 2 }, { instrumentId: 'NSE:A', name: 'A', quantity: 5, from: '2027-01-06', daysLeft: 8 }],
     })
+  })
+})
+
+describe('too much in one place', () => {
+  const one = (id: string, rupees: number, sector: string, account?: string) => held(id, [[null, 1, 1]], at(rupees, rupees), { sector, account })
+  it('names companies and sectors above their limit, all accounts together, the worst first', () => {
+    // Of 1,000: A 100 + 100, B 150, C 100, a fund 300 and 250 in others. Banks: A and B, 350.
+    const all = [one('A', 100, 'Banks'), one('A', 100, 'Banks', 'Direct'), one('B', 150, 'Banks'), one('C', 100, 'IT'), one('FUND', 300, '?'), one('D', 120, 'Power'), one('E', 120, 'Autos'), one('F', 10, 'IT')]
+    const found = tooMuch(all, { maxStockPct: 12, maxSectorPct: 30 }, h => h.position.name === 'FUND', '?')
+    expect(found.map(f => [f.name, Math.round(f.pct), f.overPaise])).toEqual([['A', 20, 8_000], ['B', 15, 3_000], ['Banks', 35, 5_000]])
+    // Exactly at the limit is fine: D and E are 12%.
+    expect(tooMuch([], { maxStockPct: 12, maxSectorPct: 30 }, () => false, '?')).toEqual([])
   })
 })

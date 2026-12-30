@@ -4,15 +4,16 @@ import { splitTrades, statsOf, statsWords, type Stats } from '../../domain/journ
 import type { Candle } from '../../domain/types'
 import { useConfig } from '../../stores/config'
 import { followedExchanges, useHoldings } from '../../stores/holdings'
-import { useJournal } from '../../stores/journal'
+import { addReview, useJournal } from '../../stores/journal'
 import { useLive } from '../../stores/live'
 import { loadMarketData, useMarket } from '../../stores/market'
 import { back } from '../../stores/nav'
+import { errText } from '../../stores/problems'
 import { Disclaimer, Empty, Facts, Icon, PageTitle, Segmented } from '../components/bits'
 import { Locked } from '../components/Locked'
 import { TradeCard } from '../components/TradeCard'
 import { TradeSheet } from '../components/TradeSheet'
-import { rupees, tone } from '../format'
+import { dateOnly, rupees, tone } from '../format'
 import { useBook } from '../hooks'
 
 /** Finished trades shown before asking for the rest. */
@@ -51,7 +52,7 @@ export function JournalPage() {
       {!mine.length ? <div className="mt-3"><Empty title={trades.length ? 'None of this kind yet' : 'Record your first trade'}>When you take a trade, tap &ldquo;I took this trade&rdquo; on its plan, or add it here. Paper trades cost nothing and count the same way.{add}</Empty></div> : (
         <>
           <div className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-3">
-            <div>{account === 'real' && <Room />}{lists.open.map(t => <TradeCard key={t.id} t={t} />)}</div>
+            <div>{account === 'real' && <><Pause /><Room /></>}{lists.open.map(t => <TradeCard key={t.id} t={t} />)}</div>
             <div>{stats && <StatsCard s={stats} index={index?.name ?? 'the index'} />}</div>
           </div>
           {add}
@@ -70,6 +71,32 @@ export function JournalPage() {
   )
 }
 
+/** After a deep fall: no new trades until you have written down what happened. Earlier reviews stay below. */
+function Pause() {
+  const book = useBook()
+  const reviews = useJournal(s => s.reviews)
+  const { limits, sizing } = useConfig(s => s.values)
+  const [text, setText] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const paused = !!book && sizing.capital > 0 && book.fallPaise > 0 && book.fallPaise >= sizing.capital * limits.maxFallPct
+  if (!paused && !reviews.length) return null
+  const save = () => addReview(text).then(e => { setError(e); if (!e) setText('') }, (e: unknown) => setError(errText(e)))
+  return (
+    <section className="card mt-3" aria-label="Review">
+      <h2 className="card-title">{paused ? 'Trading is paused' : 'Your reviews'}</h2>
+      {paused && (
+        <form onSubmit={e => { e.preventDefault(); void save() }}>
+          <p className="mt-1.5">Your trades are {rupees(book.fallPaise / 100)} below their best, {(book.fallPaise / sizing.capital).toFixed(1)}% of your capital. Before the next one, write down what happened.</p>
+          <label className="mt-3 block"><span className="label">Did you follow your rules? Was it the market or your choices? What will you do differently?</span><textarea rows={5} maxLength={10_000} className="field mt-1 resize-y py-2" value={text} onChange={e => { setText(e.target.value); setError(null) }} /></label>
+          {error && <p role="status" className="mt-1 text-sm text-down">Not saved: {error}</p>}
+          <button type="submit" className="btn btn-primary mt-2">Save the review</button>
+        </form>
+      )}
+      {reviews.length > 0 && <details className="mt-1" open={!paused && reviews.length === 1}><summary className="btn-text list-none">Written before</summary><ul className="divide-y divide-line">{[...reviews].sort((a, b) => b.addedAt - a.addedAt).map(x => <li key={x.id} className="py-2 text-sm"><span className="text-[13px] text-mute">{dateOnly(x.addedAt)}</span><span className="block whitespace-pre-line">{x.text}</span></li>)}</ul></details>}
+    </section>
+  )
+}
+
 /** How much of your limits is used. */
 function Room() {
   const book = useBook()
@@ -83,7 +110,7 @@ function Room() {
       <h2 className="card-title">{full ? 'No room for a new trade' : 'Your limits'}</h2>
       <Facts items={[
         ['Open trades', `${book.open} of ${limits.maxOpen}`], ['Capital at risk', `${of(book.openRiskPaise)} of ${limits.maxOpenRiskPct}%`],
-        ['Lost this month', `${of(lost)} of ${limits.maxMonthLossPct}%`], ['Result this month', money(book.monthPaise), tone(book.monthPaise)],
+        ['Lost this month', `${of(lost)} of ${limits.maxMonthLossPct}%`], ['Below your best result', `${of(book.fallPaise)} of ${limits.maxFallPct}%`],
       ]} />
       <p className="note mt-3">At risk is what you lose if every open trade ends at its stop, before charges. The month counts what you sold, after charges. Change the limits under More, Risk and sizing.</p>
     </section>

@@ -64,10 +64,10 @@ export function useRegime(demo: boolean): { regime: Regime | null; name: string 
 
 /** What the trades you took leave room for. Null when they are not known on this device. */
 export function useBook(): Book | null {
-  const trades = useJournal(s => s.trades)
+  const { trades, reviews } = useJournal()
   const known = useHoldings(s => s.open === true) || trades.length > 0
   const today = istDate(Date.now())
-  return useMemo(() => (known ? bookOf(trades, today) : null), [known, trades, today])
+  return useMemo(() => (known ? bookOf(trades, today, reviews) : null), [known, trades, reviews, today])
 }
 
 /** Your rules, and the market mood and trades that go with these prices. Demo prices know nothing of your real trades. */

@@ -109,3 +109,17 @@ export function holdingPeriods(positions: Position[], today: string, months: num
   }
   return { long, short, unknown: [...unknown.values()], next: [...next.values()].sort((a, b) => a.daysLeft - b.daysLeft || a.name.localeCompare(b.name)) }
 }
+
+/** A company or sector that is a larger part of the holdings than it should be. */
+export interface TooMuch { kind: 'stock' | 'sector'; id: string; name: string; pct: number; most: number; /** What is above the limit, at today's value. */ overPaise: number }
+/** Funds hold many companies, so only their sector counts, and only when it is known. The furthest above its limit comes first. */
+export function tooMuch(held: Held[], most: { maxStockPct: number; maxSectorPct: number }, isFund: (h: Held) => boolean, unknown: string): TooMuch[] {
+  const over = (kind: TooMuch['kind'], parts: Weight[], limit: number, nameOf: (id: string) => string) =>
+    parts.filter(w => w.pct > limit).map(w => ({ kind, id: w.name, name: nameOf(w.name), pct: w.pct, most: limit, overPaise: Math.round(w.valuePaise * (1 - limit / w.pct)) }))
+  const funds = new Set(held.filter(isFund).map(h => h.position.instrumentId))
+  const names = new Map(held.map(h => [h.position.instrumentId, h.position.name]))
+  return [
+    ...over('stock', weights(held, h => h.position.instrumentId).filter(w => !funds.has(w.name)), most.maxStockPct, id => names.get(id)!),
+    ...over('sector', weights(held, h => h.sector).filter(w => w.name !== unknown), most.maxSectorPct, id => id),
+  ].sort((a, b) => b.pct / b.most - a.pct / a.most)
+}
