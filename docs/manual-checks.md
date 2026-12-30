@@ -69,6 +69,7 @@ With ICICI Breeze connected, on a trading day:
 - [ ] Before saving, compare the sheet with the ICICI app: every stock, its number of shares and its average price. Note whether it asked for average prices, and any stock it did not recognise (no quantities here).
 - [ ] Save, then import again: it says nothing has changed.
 - [ ] Give an imported stock its purchase date on its stock page, then import again: still nothing has changed, and the date is kept.
+- [ ] **Paste a list.** Put your Groww holdings in a list (name, shares, average price), or copy them with the column names from a spreadsheet, and paste them under Portfolio, Paste a list. Compare the shares and averages in the preview with the Groww app before you save. Never paste them into this file.
 
 # Phase 5: portfolio view
 

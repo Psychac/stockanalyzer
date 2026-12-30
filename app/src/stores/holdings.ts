@@ -4,6 +4,7 @@ import type { Entry, Pool, PoolRecord } from '../../api/_lib/private/records'
 import { istDate } from '../domain/time'
 import { dateProblem, entryProblem, positionsOf, type Position } from '../domain/holdings'
 import type { BrokerRow, ImportChange, Stock } from '../domain/importing'
+import { keepListing, matchPasted, type PastedRow } from '../domain/pasting'
 import { resultOf } from '../domain/journal'
 import { uid } from '../domain/scanner'
 import { clearPrivate, db, holdingsOpen, record } from '../db/db'
@@ -79,16 +80,34 @@ export async function fetchFrom(from: ProviderEntry): Promise<(BrokerRow & { sto
   for (const e of get().entries) if (e.source === from.id && e.isin) byIsin.set(e.isin, { instrumentId: e.instrumentId, name: e.name })
   const found = (r: BrokerRow) => (r.isin ? byIsin.get(r.isin) : undefined)
   const byCode = await from.holdings.byCode(rows.filter(r => !found(r)).map(r => r.code))
-  return rows.map(r => ({ ...r, stock: found(r) ?? byCode.get(r.code) ?? null }))
+  const held = heldByIsin(from.holdings.account)
+  return rows.map(r => ({ ...r, stock: known(found(r) ?? byCode.get(r.code), r.isin, held) }))
 }
 
-/** Save what the preview showed, all of it or nothing. One id for each stock, so importing on two devices does not count the shares twice. */
+/** The listing of each company this account holds already. */
+const heldByIsin = (account: string) => new Map(get().positions.filter(p => p.account === accountNamed(account) && p.quantity > 0).flatMap(p => {
+  const isin = p.entries.find(e => e.isin)?.isin ?? isinFor(p.instrumentId)
+  return isin ? [[isin, { instrumentId: p.instrumentId, name: p.name }] as const] : []
+}))
+const known = (stock: Stock | undefined, isin: string | null, held: Map<string, Stock>) => (stock ? keepListing(stock, isin, held) : null)
+
+/** The stock each pasted row is, or null when it is not recognised. Changes nothing. */
+export async function matchPaste(rows: PastedRow[], account: string): Promise<(BrokerRow & { stock: Stock | null })[]> {
+  await loadSearchIndex()
+  const list = useMarket.getState().searchIndex
+  if (!list) throw new Error('The list of stocks could not be loaded. Check your connection and try again.')
+  return matchPasted(rows, list, heldByIsin(account))
+}
+export const PASTED = 'pasted'
+
+/** Save what the preview showed, all of it or nothing. One id for each stock, so importing on two devices does not count the shares twice. A pasted list can be of any account, so there the account is part of it. */
 export async function applyImport(accountName: string, source: string, changes: ImportChange[]) {
   const account = accountNamed(accountName)
   const addedAt = Date.now()
+  const from = source === PASTED ? `${source}:${account}` : source
   await record(...changes.flatMap(c => [
     ...c.old.map(e => ({ table: 'entries' as const, op: 'delete' as const, id: e.id })),
-    ...(c.quantity > 0 ? [{ table: 'entries' as const, op: 'put' as const, value: { id: `${source}:${c.instrumentId}`, account, instrumentId: c.instrumentId, ...(c.isin ? { isin: c.isin } : {}), name: c.name, side: 'held' as const, date: null, quantity: c.quantity, amountPaise: c.amountPaise!, chargesPaise: 0, addedAt, source } }] : []),
+    ...(c.quantity > 0 ? [{ table: 'entries' as const, op: 'put' as const, value: { id: `${from}:${c.instrumentId}`, account, instrumentId: c.instrumentId, ...(c.isin ? { isin: c.isin } : {}), name: c.name, side: 'held' as const, date: null, quantity: c.quantity, amountPaise: c.amountPaise!, chargesPaise: 0, addedAt, source } }] : []),
   ]))
   await loadHoldings()
 }

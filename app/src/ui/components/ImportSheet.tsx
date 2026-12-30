@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { planImport, type BrokerRow, type ImportChange, type MatchedRow, type Stock } from '../../domain/importing'
+import { saysSo, type Unread } from '../../domain/pasting'
 import { company } from '../../domain/words'
 import type { ProviderEntry } from '../../providers/entry'
 import { useLogin } from '../../stores/connection'
@@ -10,6 +11,7 @@ import { price, rupees } from '../format'
 import { SearchBox } from './SearchBox'
 import { Sheet } from './Sheet'
 
+type Row = BrokerRow & { stock: Stock | null }
 const TITLES: Record<ImportChange['kind'], string> = { new: 'New', changed: 'Changed', gone: 'No longer there, will be removed', same: 'Same as before' }
 const shares = (n: number) => `${n.toLocaleString('en-IN')} share${n === 1 ? '' : 's'}`
 
@@ -18,13 +20,8 @@ export function ImportSheet({ from, onClose }: { from: ProviderEntry; onClose: (
   const { account } = from.holdings!
   const session = useLogin(from.id).session
   const loggedIn = !!session && session.expiresAt > Date.now()
-  const [rows, setRows] = useState<(BrokerRow & { stock: Stock | null })[] | null>(null)
+  const [rows, setRows] = useState<Row[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  /** Average prices typed in for stocks that came without one, in rupees. */
-  const [typed, setTyped] = useState<Record<string, string>>({})
-  const [picking, setPicking] = useState<number | null>(null)
-  const positions = useHoldings(s => s.positions)
 
   useEffect(() => {
     if (!loggedIn) return
@@ -42,6 +39,39 @@ export function ImportSheet({ from, onClose }: { from: ProviderEntry; onClose: (
   if (!rows) return <Sheet title={`From ${account}`} onClose={onClose}><p role="status" className={`py-3 ${error ? 'text-down' : 'text-mute'}`}>{error ?? 'Getting your holdings…'}</p></Sheet>
   // An empty answer is more likely a fault than an emptied account, so it never offers to remove everything.
   if (!rows.length) return <Sheet title={`From ${account}`} onClose={onClose}><p className="py-3">There are no shares to import, so nothing was changed.</p></Sheet>
+  return (
+    <ImportReview title={`From ${account}`} account={account} source={from.id} noPrice={`${from.short} did not give it`} rows={rows} setRows={setRows} onClose={onClose}>
+      Shares bought in the last day or two may not be in it yet.
+    </ImportReview>
+  )
+}
+
+interface ReviewProps {
+  title: string
+  account: string
+  /** What marks its entries. */
+  source: string
+  /** Why an average price is asked for. */
+  noPrice: string
+  rows: Row[]
+  setRows: (rows: Row[]) => void
+  /** Lines of a list that could not be read. Given, the list may be only a part of the account. */
+  unread?: Unread[]
+  onClose: () => void
+  onSaved?: () => void
+  children?: ReactNode
+}
+/** What would change, to look at before it is saved. */
+export function ImportReview({ title, account, source, noPrice, rows, setRows, unread, onClose, onSaved = onClose, children }: ReviewProps) {
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  /** Average prices typed in for stocks that came without one, in rupees. */
+  const [typed, setTyped] = useState<Record<string, string>>({})
+  const [picking, setPicking] = useState<number | null>(null)
+  /** Whether the list is the whole account, so that what is missing from it goes. */
+  const [whole, setWhole] = useState(!unread)
+  const positions = useHoldings(s => s.positions)
+
   if (picking !== null) return (
     <Sheet key="pick" title={`Which stock is ${rows[picking].code}?`} onClose={() => setPicking(null)}>
       <div className="min-h-[60dvh] pt-2 pb-3"><SearchBox autoFocus onPick={s => { setRows(rows.map((r, i) => (i === picking ? { ...r, stock: { instrumentId: s.id, name: s.name } } : r))); setPicking(null) }} /></div>
@@ -50,23 +80,30 @@ export function ImportSheet({ from, onClose }: { from: ProviderEntry; onClose: (
 
   const matched = rows.flatMap(({ stock, ...r }): MatchedRow[] => (stock ? [{ ...r, ...stock }] : []))
   const unknown = rows.map((r, i) => ({ ...r, i })).filter(r => !r.stock)
-  const plan = planImport(matched, positions.filter(p => p.account === accountNamed(account)), from.id)
+  const plan = planImport(matched, positions.filter(p => p.account === accountNamed(account)), source)
     .map(c => (c.amountPaise === null && typed[c.instrumentId] ? { ...c, amountPaise: Math.round(Number(typed[c.instrumentId]) * 100 * c.quantity) } : c))
-  const work = plan.filter(c => c.kind !== 'same')
+  const work = plan.filter(c => c.kind !== 'same' && (whole || c.kind !== 'gone'))
+  const others = plan.filter(c => c.kind === 'gone').length
   // While a stock is not recognised, one that seems to be gone may be that very stock.
-  const doubtful = unknown.length > 0 && work.some(c => c.kind === 'gone')
+  const doubtful = (unknown.length > 0 || !!unread?.length) && work.some(c => c.kind === 'gone')
   const ready = work.length > 0 && !doubtful && work.every(c => c.amountPaise !== null)
 
   async function save() {
     setBusy(true)
     setError(null)
-    try { await applyImport(account, from.id, work); return onClose() } catch (e) { setError(errText(e)) }
+    try { await applyImport(account, source, work); return onSaved() } catch (e) { setError(errText(e)) }
     setBusy(false)
   }
   return (
-    <Sheet title={`From ${account}`} onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <form className="space-y-3 pt-1 pb-3" onSubmit={e => { e.preventDefault(); void save() }}>
-        <p className="note">{shares(rows.reduce((n, r) => n + r.quantity, 0))} in {rows.length} stock{rows.length === 1 ? '' : 's'}. Shares bought in the last day or two may not be in it yet.</p>
+        <p className="note">{shares(rows.reduce((n, r) => n + r.quantity, 0))} in {rows.length} stock{rows.length === 1 ? '' : 's'}. {children}</p>
+        {!!unread?.length && (
+          <section className="rounded-xl bg-hint p-3 text-sm">
+            <h3 className="font-semibold">{unread.length === 1 ? 'One line' : `${unread.length} lines`} not read</h3>
+            <ul>{unread.map((u, i) => <li key={i} className="py-1"><span className="block truncate font-medium">{u.line}</span>{u.why}</li>)}</ul>
+          </section>
+        )}
         {unknown.length > 0 && (
           <section className="rounded-xl bg-hint p-3 text-sm">
             <h3 className="font-semibold">Not recognised</h3>
@@ -75,20 +112,22 @@ export function ImportSheet({ from, onClose }: { from: ProviderEntry; onClose: (
           </section>
         )}
         {(['new', 'changed', 'gone', 'same'] as const).map(kind => {
-          const list = plan.filter(c => c.kind === kind)
+          const list = plan.filter(c => c.kind === kind && (whole || kind !== 'gone'))
           return list.length > 0 && (
             <section key={kind}>
               <h3 className="font-semibold">{TITLES[kind]}</h3>
               <ul className="divide-y divide-line">
                 {list.map(c => {
                   const asks = kind !== 'same' && matched.some(r => r.instrumentId === c.instrumentId && r.averagePaise === null)
+                  const lines = matched.filter(r => r.instrumentId === c.instrumentId)
                   return (
                     <li key={c.instrumentId} className="py-2">
                       <div className="flex items-baseline justify-between gap-3"><span className="min-w-0 truncate">{company(c.name)}</span><span className="shrink-0 text-sm">{kind === 'changed' && c.was !== c.quantity ? `${c.was.toLocaleString('en-IN')} to ${c.quantity.toLocaleString('en-IN')}` : (c.quantity || c.was).toLocaleString('en-IN')}</span></div>
                       {asks ? (
-                        <label className="mt-1 block"><span className="label">Average price, ₹. {from.short} did not give it</span><input className="field mt-1" type="number" inputMode="decimal" min={0} max={1e6} step="any" required value={typed[c.instrumentId] ?? ''} onChange={e => setTyped({ ...typed, [c.instrumentId]: e.target.value })} /></label>
+                        <label className="mt-1 block"><span className="label">Average price, ₹. {noPrice}</span><input className="field mt-1" type="number" inputMode="decimal" min={0} max={1e6} step="any" required value={typed[c.instrumentId] ?? ''} onChange={e => setTyped({ ...typed, [c.instrumentId]: e.target.value })} /></label>
                       ) : kind !== 'gone' && kind !== 'same' && <p className="note">₹{price(c.amountPaise! / 100 / c.quantity)} on average, {rupees(c.amountPaise! / 100)} in all</p>}
-                      {kind === 'changed' && c.old.some(e => e.source !== from.id || e.date) && <p className="text-[13px] text-warn">Replaces {c.old.length === 1 ? 'your entry' : `your ${c.old.length} entries`}, with {c.old.length === 1 ? 'its date' : 'their dates'}.{c.old.some(e => e.side === 'sell') && ' The sales among them leave the tax report.'}</p>}
+                      {unread && (lines.length > 1 || lines.some(r => !saysSo(r.code, c))) && <p className="note">You wrote {lines.map(r => r.code).join(' and ')}{lines.length > 1 && ', added together'}</p>}
+                      {kind === 'changed' && c.old.some(e => e.source !== source || e.date) && <p className="text-[13px] text-warn">Replaces {c.old.length === 1 ? 'your entry' : `your ${c.old.length} entries`}, with {c.old.length === 1 ? 'its date' : 'their dates'}.{c.old.some(e => e.side === 'sell') && ' The sales among them leave the tax report.'}</p>}
                       {c.kind !== 'same' && c.quantity < c.was && <p className="text-[13px] text-warn">If you sold {c.was - c.quantity === 1 ? 'one' : (c.was - c.quantity).toLocaleString('en-IN')}, close this and enter the sale first: then it counts in the tax report, and your dates are kept.</p>}
                     </li>
                   )
@@ -97,6 +136,12 @@ export function ImportSheet({ from, onClose }: { from: ProviderEntry; onClose: (
             </section>
           )
         })}
+        {unread && others > 0 && (
+          <div>
+            <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 shrink-0" checked={whole} onChange={e => setWhole(e.target.checked)} /><span>This list is everything in {accountNamed(account)}</span></label>
+            <p className="note">{whole ? doubtful ? 'First settle the lines and stocks above: one of them may be a stock that would be removed.' : 'What is not in the list will be removed.' : `${others === 1 ? 'One other stock' : `${others} other stocks`} in this account will stay as ${others === 1 ? 'it is' : 'they are'}.`}</p>
+          </div>
+        )}
         {error && <p role="status" className="text-sm text-down">Not saved: {error}</p>}
         {work.length ? <button type="submit" className="btn btn-primary" disabled={busy || !ready}>{busy ? 'Saving…' : 'Save these changes'}</button> : <p className="font-semibold">Nothing has changed.</p>}
       </form>

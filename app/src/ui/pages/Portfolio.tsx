@@ -16,6 +16,7 @@ import { Change, Disclaimer, Empty, Icon, Segmented } from '../components/bits'
 import { EntrySheet } from '../components/EntrySheet'
 import { missingWords, POOLS } from '../components/HoldingCard'
 import { ImportSheet } from '../components/ImportSheet'
+import { PasteSheet } from '../components/PasteSheet'
 import { Locked } from '../components/Locked'
 import { dateMs, dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
 import { NO_SECTOR, useHeld, useLiveSince, useMetals, usePrices } from '../hooks'
@@ -33,6 +34,7 @@ export function PortfolioPage() {
   const open = useHoldings(s => s.open)
   const [adding, setAdding] = useState(false)
   const [from, setFrom] = useState<ProviderEntry | null>(null)
+  const [pasting, setPasting] = useState(false)
   const [filter, setFilter] = useState<Filter>({})
   const demo = !!useCurrentEntry()?.synthetic
   const since = useLiveSince()
@@ -44,10 +46,11 @@ export function PortfolioPage() {
   const add = (
     <div className="mt-4 flex flex-wrap justify-center gap-2 wide:justify-start">
       <button className="btn btn-primary" onClick={() => setAdding(true)}>Add a stock you own</button>
+      <button className="btn" onClick={() => setPasting(true)}>Paste a list</button>
       {PROVIDERS.list.filter(p => p.holdings).map(p => <button key={p.id} className="btn" onClick={() => setFrom(p)}>Import from {p.holdings!.account}</button>)}
     </div>
   )
-  const sheet = adding ? <EntrySheet onClose={() => setAdding(false)} /> : from && <ImportSheet from={from} onClose={() => setFrom(null)} />
+  const sheet = adding ? <EntrySheet onClose={() => setAdding(false)} /> : pasting ? <PasteSheet onClose={() => setPasting(false)} /> : from && <ImportSheet from={from} onClose={() => setFrom(null)} />
   if (!held.length) return <><Empty title="Add your first holding">Enter what you own by hand or import it, and see here what it is worth. Only you can see it.{add}</Empty>{sheet}</>
 
   const t = totals(held)

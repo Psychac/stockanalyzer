@@ -23,7 +23,7 @@ import { loadConfig, setSettings, useConfig } from './config'
 import { deleteLayout, layoutsFor, loadLayouts, ownLayout, sameSetup, saveLayout, useLayouts } from './layouts'
 import { defaultItems } from '../domain/chartItems'
 import { planImport } from '../domain/importing'
-import { addEntry, applyImport, forgetHoldings, loadHoldings, removeEntry, setPool, useHoldings } from './holdings'
+import { addEntry, applyImport, forgetHoldings, loadHoldings, PASTED, removeEntry, setPool, useHoldings } from './holdings'
 import { addExit, addReview, addTrade, loadJournal, noteTrade, removeTrade, undoExit, useJournal } from './journal'
 import { syncNow, useSync } from './sync'
 import { addItem, loadWatchlist, removeItem, updateItem, useWatchlist } from './watchlist'
@@ -263,6 +263,16 @@ describe('holdings', () => {
     await sent()
     expect(useHoldings.getState().positions).toMatchObject([{ quantity: 15, costPaise: 1500 }])
     expect(await kept()).toHaveLength(1)
+  })
+  it('pasted into two accounts are kept apart, and pasted again replace only their own', async () => {
+    open()
+    const load = async (account: string, quantity: number) => applyImport(account, PASTED, planImport([{ code: 'T', isin: 'INE1', instrumentId: 'NSE:TCS', name: 'TCS', quantity, averagePaise: 100 }], useHoldings.getState().positions.filter(p => p.account === account), PASTED))
+    await load('Groww', 12)
+    await load('Other', 5)
+    await load('Groww', 15)
+    await sent()
+    expect(useHoldings.getState().positions.map(p => [p.account, p.quantity]).sort()).toEqual([['Groww', 15], ['Other', 5]])
+    expect(await kept()).toHaveLength(2)
   })
   it('keep what they are for when an import replaces their entries, and leave with them', async () => {
     open()

@@ -1,15 +1,15 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import type { Entry } from '../../../api/_lib/private/records'
 import { istDate } from '../../domain/time'
 import { company } from '../../domain/words'
 import { addEntry, useHoldings } from '../../stores/holdings'
 import { errText } from '../../stores/problems'
 import { rupees } from '../format'
+import { AccountField } from './AccountField'
 import { Segmented, exchangeOf } from './bits'
 import { SearchBox } from './SearchBox'
 import { Sheet } from './Sheet'
 
-const BROKERS = ['Groww', 'ICICI Direct']
 const SIDES: { key: Entry['side']; label: string }[] = [{ key: 'buy', label: 'Bought' }, { key: 'sell', label: 'Sold' }, { key: 'held', label: 'Already held' }]
 const HINT: Record<Entry['side'], string> = {
   buy: 'After a bonus or split, add the extra shares here at a price of 0.',
@@ -19,10 +19,8 @@ const HINT: Record<Entry['side'], string> = {
 
 /** Record that you bought, sold or already held a stock. Without `stock`, it is picked first. */
 export function EntrySheet({ stock, onClose }: { stock?: { id: string; name: string }; onClose: () => void }) {
-  const uid = useId()
   const [picked, setPicked] = useState(stock)
   const entries = useHoldings(s => s.entries)
-  const accounts = [...new Set(entries.map(e => e.account))]
   const [side, setSide] = useState<Entry['side']>('buy')
   const [form, setForm] = useState({ account: [...entries].sort((a, b) => b.addedAt - a.addedAt)[0]?.account ?? '', quantity: '', price: '', charges: '', date: '' })
   const [error, setError] = useState<string | null>(null)
@@ -53,8 +51,7 @@ export function EntrySheet({ stock, onClose }: { stock?: { id: string; name: str
           <label className="block min-w-0"><span className="label">{side === 'held' ? 'Date, if known' : 'Date'}</span><input className="field mt-1" type="date" max={istDate(Date.now())} required={side !== 'held'} {...field('date')} /></label>
           <label className="block"><span className="label">Charges, ₹, if known</span><input className="field mt-1" type="number" inputMode="decimal" min={0} max={1e9} step="any" {...field('charges')} /></label>
         </div>
-        <label className="block"><span className="label">Account</span><input className="field mt-1" list={uid} maxLength={40} required placeholder="Such as Groww" autoComplete="off" {...field('account')} /></label>
-        <datalist id={uid}>{[...new Set([...accounts, ...BROKERS])].map(a => <option key={a} value={a} />)}</datalist>
+        <AccountField {...field('account')} />
         <p className="note">{HINT[side]}</p>
         {error && <p role="status" className="text-sm text-down">Not saved: {error}</p>}
         <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : amountPaise > 0 ? `Save, ${rupees(amountPaise / 100)}` : 'Save'}</button>

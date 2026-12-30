@@ -137,15 +137,15 @@ export const clearMarketData = () => inTurn(async () => {
 export const refreshMarketMeta = async () => set({ marketMeta: await loadMarketMeta() })
 
 const SEARCH = 'Stock search list'
-let searchLoading = false
-export async function loadSearchIndex() {
-  if (get().searchIndex || searchLoading) return
-  searchLoading = true
+let searchLoading: Promise<void> | null = null
+/** Asked for twice at once, both wait for the same answer. */
+export const loadSearchIndex = (): Promise<void> => (get().searchIndex ? Promise.resolve() : (searchLoading ??= fetchIndex()))
+async function fetchIndex() {
   try {
     const idx = await fetchSearchIndex(await fetchManifest())
     if (idx) set({ searchIndex: idx.items, marketSectors: [...new Set(idx.items.map(i => i[4]).filter(Boolean))].sort() })
     clearProblem(SEARCH)
-  } catch (e) { reportProblem(SEARCH, e) } finally { searchLoading = false }
+  } catch (e) { reportProblem(SEARCH, e) } finally { searchLoading = null }
 }
 
 const INDICES = 'Index levels'
