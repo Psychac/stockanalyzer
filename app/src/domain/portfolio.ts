@@ -18,21 +18,29 @@ export const poolOf = (pools: PoolRecord[], account: string, instrumentId: strin
 const paise = (rupees: number) => Math.round(rupees * 100)
 export const valueOf = (h: Held): number | null => (h.last && h.position.quantity > 0 ? paise(h.last.price) * h.position.quantity : null)
 
+/**
+ * The money in each swing trade, at cost: the open real-money trades and the holdings marked as swing. A stock that is both is the
+ * same shares, so the larger of the two counts.
+ */
+export function swingParts(held: Held[], trades: Trade[]): Map<string, { name: string; paise: number }> {
+  const taken = new Map<string, { name: string; paise: number }>(), kept: typeof taken = new Map()
+  const add = (to: typeof taken, id: string, name: string, paise: number) => { if (paise > 0) to.set(id, { name, paise: (to.get(id)?.paise ?? 0) + paise }) }
+  for (const t of trades) if (t.account === 'real') add(taken, t.instrumentId, t.name, Math.round((t.amountPaise * resultOf(t).left) / t.quantity))
+  for (const h of held) if (h.pool === 'swing') add(kept, h.position.instrumentId, h.position.name, h.position.costPaise)
+  for (const [id, k] of kept) if (k.paise > (taken.get(id)?.paise ?? 0)) taken.set(id, k)
+  return taken
+}
+
 /** What is in swing trades, and all the money it is a part of. */
 export interface SwingMoney { usedPaise: number; wholePaise: number }
 /**
- * The whole is the long-term holdings at today's value (at cost without a price) and the capital for swing trades. What is in trades is counted at cost. A stock that is
- * both an open trade and a holding marked as swing is the same shares, so the larger of the two counts. Null without long-term
- * holdings: then it is not known what the trades are a part of.
+ * The whole is the long-term holdings at today's value (at cost without a price) and the capital for swing trades. Null without
+ * long-term holdings: then it is not known what the trades are a part of.
  */
 export function swingMoney(held: Held[], trades: Trade[], capital: number): SwingMoney | null {
   const long = held.filter(h => h.pool === 'long').reduce((n, h) => n + (valueOf(h) ?? h.position.costPaise), 0)
   if (long <= 0) return null
-  const taken = new Map<string, number>(), kept = new Map<string, number>()
-  const add = (to: Map<string, number>, id: string, paise: number) => to.set(id, (to.get(id) ?? 0) + paise)
-  for (const t of trades) if (t.account === 'real') add(taken, t.instrumentId, Math.round((t.amountPaise * resultOf(t).left) / t.quantity))
-  for (const h of held) if (h.pool === 'swing') add(kept, h.position.instrumentId, h.position.costPaise)
-  const usedPaise = [...new Set([...taken.keys(), ...kept.keys()])].reduce((n, id) => n + Math.max(taken.get(id) ?? 0, kept.get(id) ?? 0), 0)
+  const usedPaise = [...swingParts(held, trades).values()].reduce((n, p) => n + p.paise, 0)
   return { usedPaise, wholePaise: long + Math.max(paise(capital), usedPaise) }
 }
 

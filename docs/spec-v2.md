@@ -146,6 +146,8 @@ Rules for every source: store the raw file unchanged, record source and fetch ti
 
 ## Phase details
 
+*Standing exception to the build order, 30 Dec 2026: anything that can be built on the work PC may be built before the earlier phases are closed, without asking again. That leaves out what needs the nightly job, a long price history, a real broker login, a sample file or a decision of the owner. A phase is still done only when its checks pass. The exceptions noted in each section say what is built so far.*
+
 One section per phase, in build order. Each has the same parts: modules and extension points, behaviour, data, screens, done when, open items.
 
 ## Phase 0 — Rework the base
@@ -520,7 +522,7 @@ Adds are suggested in steps of at most a third of the gap to the cap. A Trim or 
 
 ## Phase 9 — Swing planning
 
-*Exception to the build order, 29 Dec 2026: the charges, reward after costs, the market regime, the trade journal and the limits on open trades, total open risk and monthly loss, and the trade plan's buying range and order note may be built before the earlier phases are closed. Built: the charges, refusing a plan whose second target earns less than 2 times the loss after charges, and the regime. The regime's hand check on 3 past dates with real index data is still to do. The journal of trades you take and those three limits are built too, and so are the buying range, skip rule, order note and the loss if a price jumps past the stop; the drawdown pause with its written review followed on 30 Dec. The satellite size, as a cap on what is in swing trades, was built on 30 Dec too. Signal tracking may not be built yet.*
+*Exception to the build order, 29 Dec 2026: the charges, reward after costs, the market regime, the trade journal and the limits on open trades, total open risk and monthly loss, and the trade plan's buying range and order note may be built before the earlier phases are closed. Built: the charges, refusing a plan whose second target earns less than 2 times the loss after charges, and the regime. The regime's hand check on 3 past dates with real index data is still to do. The journal of trades you take and those three limits are built too, and so are the buying range, skip rule, order note and the loss if a price jumps past the stop; the drawdown pause with its written review followed on 30 Dec. The satellite size, as a cap on what is in swing trades, was built on 30 Dec too, and so was the check whether open trades are the same bet, with the number of separate bets. Signal tracking may not be built yet.*
 
 Phase 9 puts the existing scanner and trade planner inside the risk framework from `v2-proposal.md`, and starts a journal that records whether its calls work. Capital preservation comes first; “no trade” is a valid answer.
 

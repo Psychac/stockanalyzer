@@ -112,6 +112,16 @@ export type LimitsConfig = z.infer<typeof limits>
 const portfolio = z.strictObject({ maxStockPct: pct.default(12), maxSectorPct: pct.default(30) })
 export type PortfolioConfig = z.infer<typeof portfolio>
 
+const bets = z.strictObject({
+  alikePct: z.number().min(10).max(100).default(60),
+  days: z.number().int().min(20).max(1000).default(120),
+  minDays: z.number().int().min(10).max(1000).default(60),
+  splitPct: z.number().min(5).max(100).default(25),
+}).superRefine((b, ctx) => {
+  if (b.minDays > b.days) ctx.addIssue({ code: 'custom', path: ['minDays'], message: 'must not be above days' })
+})
+export type BetsConfig = z.infer<typeof bets>
+
 const metals = z.strictObject({
   goldPct: pct.default(10),
   goldBand: pct.default(3),
@@ -151,7 +161,7 @@ const jobs = z.strictObject({
   nightly: z.array(z.string()).refine(ids => new Set(ids).size === ids.length, 'a job is listed twice').default(['ingest']),
 })
 
-export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}), regime: regime.prefault({}), limits: limits.prefault({}), portfolio: portfolio.prefault({}), metals: metals.prefault({}), backtest: backtest.prefault({}) })
+export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}), regime: regime.prefault({}), limits: limits.prefault({}), bets: bets.prefault({}), portfolio: portfolio.prefault({}), metals: metals.prefault({}), backtest: backtest.prefault({}) })
 export type Config = z.infer<typeof configSchema>
 
 export const DEFAULT_CONFIG: Config = configSchema.parse({})

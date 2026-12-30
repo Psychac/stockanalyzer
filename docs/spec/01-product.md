@@ -13,7 +13,7 @@ Four destinations: a bar at the bottom on a phone, at the top on a wide screen (
 | `#/portfolio` | Portfolio: what you hold, and how it is divided |
 | `#/portfolio/metals` | Gold and silver: what to buy this week |
 | `#/swing` | Swing: scanners and their results |
-| `#/swing/journal` | Your trades: open, finished, and what they show (see 4.11). Real money and paper apart, with how much of your limits is used. A trade is added there, or with "I took this trade" on an open plan |
+| `#/swing/journal` | Your trades: open, finished, and what they show (see 4.11). Real money and paper apart, with how much of your limits is used, how many separate bets your trades are, and which are largely one. A trade is added there, or with "I took this trade" on an open plan |
 | `#/swing/test` | Test the strategies: a replay of past days with your own rules (see 4.13) |
 | `#/more`, `#/more/<section>` | More: `devices`, `data`, `source`, `sizing`, `config`, `appearance`, `backup` |
 

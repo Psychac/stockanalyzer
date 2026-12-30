@@ -8,9 +8,10 @@ import { makeContext } from '../domain/scanner'
 import { istDate } from '../domain/time'
 import { marketRegime, type Regime } from '../domain/regime'
 import { worstOpening } from '../domain/buying'
+import type { Bet } from '../domain/bets'
 import { bookOf, type Book } from '../domain/journal'
 import { metalPlans, type MetalPlan } from '../domain/metals'
-import { poolOf, swingMoney, type Held, type SwingMoney } from '../domain/portfolio'
+import { poolOf, swingMoney, swingParts, type Held, type SwingMoney } from '../domain/portfolio'
 import { applyRules, type RuleInput, type Ruled } from '../domain/rules'
 import { bestPlan, entryOpen, stockNote } from '../domain/words'
 import { useConfig } from '../stores/config'
@@ -60,6 +61,11 @@ export function usePrices() {
 }
 
 export const NO_SECTOR = 'Sector not known'
+/** The industry of a stock, or null. Brokers name them in their own way, or not at all, so the market data's come first. */
+export function sectorOf(id: string, set = heldSet(id)): string | null {
+  const sector = marketSet(id)?.instrument.sector ?? set?.instrument.sector
+  return sector && sector !== UNCLASSIFIED && sector !== 'Other' ? sector : null
+}
 /** What you hold with its latest prices, and how many of those are live. */
 export function useHeld(): { held: Held[]; live: number } {
   const { positions, pools } = useHoldings()
@@ -74,9 +80,7 @@ export function useHeld(): { held: Held[]; live: number } {
       const c = set?.candles.at(-1)
       // The market data has finished days only, so an unfinished one is from a live source.
       if (c && !c.closed && position.quantity > 0) live++
-      // Brokers name sectors in their own way, or not at all, so the market data's come first.
-      const sector = marketSet(position.instrumentId)?.instrument.sector ?? set?.instrument.sector
-      return { position, pool: poolOf(pools, position.account, position.instrumentId), sector: sector && sector !== UNCLASSIFIED && sector !== 'Other' ? sector : NO_SECTOR, last: c ? { price: c.c, prev: set!.candles.at(-2)?.c ?? null, date: istDate(c.t) } : null }
+      return { position, pool: poolOf(pools, position.account, position.instrumentId), sector: sectorOf(position.instrumentId, set) ?? NO_SECTOR, last: c ? { price: c.c, prev: set!.candles.at(-2)?.c ?? null, date: istDate(c.t) } : null }
     })
     return { held, live }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -97,6 +101,21 @@ export function useSwing(): SwingMoney | null {
   const trades = useJournal(s => s.trades)
   const capital = useConfig(s => s.values.sizing.capital)
   return useMemo(() => swingMoney(held, trades, capital), [held, trades, capital])
+}
+
+/** The stocks you are in as swing trades with real money, with the prices that tell which move together. */
+export function useBets(): Bet[] {
+  const { held } = useHeld()
+  const trades = useJournal(s => s.trades)
+  // What heldSet reads.
+  const sets = useLive(s => s.sets)
+  const extras = useLive(s => s.extras)
+  const counts = useMarket(s => s.market.counts)
+  return useMemo(() => [...swingParts(held, trades)].map(([id, { name, paise }]) => {
+    const set = heldSet(id)
+    return { id, name, paise, sector: sectorOf(id, set), candles: set?.candles ?? [] }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [held, trades, sets, extras, counts])
 }
 
 /** The group shown in the watchlist. Outside the screen, so it survives opening a stock and coming back. */

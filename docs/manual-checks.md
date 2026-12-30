@@ -95,6 +95,7 @@ With ICICI Breeze connected, on a trading day:
 - [ ] **Live holdings** (at home, in market hours, logged in to Breeze). Portfolio says "Live" with the time, and the value and the day's change agree with the ICICI app. Holdings on BSE stay at their last close, and the page then says how many are live.
 - [ ] **Gold and silver.** Under Portfolio → Gold and silver, enter what you usually buy of each a week and save. Check that every gold and silver fund you own is counted, that the percentages look right, and that the amount goes down after you enter this week's purchase.
 - [ ] **Watchlist** (on the phone). Search for Nifty 50, tap its star and see it under Your stocks. Swipe a row left to remove it, then tap Undo. Check that scrolling up and down over the list still feels normal, and that the swipe does not take you back a page.
+- [ ] **Same bet.** With two or more real swing trades open, look at Swing, Your trades. Do the groups and the number of separate bets make sense to you, for example for two banks? If too much or too little is grouped, change `bets.alikePct` in the shared settings.
 - [ ] **Test the strategies** (Swing → Test the strategies), on the phone with end-of-day prices. Note how long it takes and whether the page stays smooth. "Not proven" is expected: it has only a few months of prices. Take one trade under Best and worst trades and find its days on the chart.
 
 # Manual checks

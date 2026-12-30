@@ -20,6 +20,13 @@ limits:
   maxFallPct: 10 # of capital, below the best result of all sales; no new trades until you write a review
   maxSwingPct: 10 # of the long-term holdings and the capital together, in swing trades at the same time
 
+# When a plan warns that it is the same bet as a trade you already have: the same industry, or prices that move together
+bets:
+  alikePct: 60 # how closely the daily moves must match; 100 is always the same, 0 is unrelated
+  days: 120 # sessions to compare
+  minDays: 60 # with fewer in common, the prices are not compared
+  splitPct: 25 # a move this large in one day is taken for a split and left out
+
 # When the portfolio warns that too much is in one place
 portfolio:
   maxStockPct: 12 # percent of the long-term holdings, in one company

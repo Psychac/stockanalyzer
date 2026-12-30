@@ -19,7 +19,7 @@ It only suggests: no code path places a real order until the "Later" phase.
 
 ## How to work
 
-- Work phase by phase, in order. A phase is done only when every "Done when" check in its section passes. Don't start the next phase before that.
+- Work phase by phase, in order. A phase is done only when every "Done when" check in its section passes. Don't start the next phase before that. Standing exception: anything that can be built on the work PC may be built now (see "Phase details" in the plan).
 - Read the phase's section first; if the code disagrees with the plan, stop and say so instead of guessing.
 - Record every choice made while building in `docs/decisions.md` (date, choice, why, alternatives).
 - When a data source fails, or an undocumented endpoint (Upstox) closes, stop and report back with options. Never scrape around a block.

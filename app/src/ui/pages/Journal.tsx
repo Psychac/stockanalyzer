@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { Trade } from '../../../api/_lib/private/records'
+import { listed, spreadOf } from '../../domain/bets'
 import { splitTrades, statsOf, statsWords, type Stats } from '../../domain/journal'
 import type { Candle } from '../../domain/types'
 import { useConfig } from '../../stores/config'
@@ -13,8 +14,9 @@ import { Disclaimer, Empty, Facts, Icon, PageTitle, Segmented } from '../compone
 import { Locked } from '../components/Locked'
 import { TradeCard } from '../components/TradeCard'
 import { TradeSheet } from '../components/TradeSheet'
+import { company } from '../../domain/words'
 import { dateOnly, rupees, tone } from '../format'
-import { useBook, usePrices, useSwing } from '../hooks'
+import { useBets, useBook, usePrices, useSwing } from '../hooks'
 
 /** Finished trades shown before asking for the rest. */
 const FEW = 10
@@ -99,7 +101,9 @@ function Pause() {
 function Room() {
   const book = useBook()
   const swing = useSwing()
-  const { limits, sizing } = useConfig(s => s.values)
+  const { limits, sizing, bets: cfg } = useConfig(s => s.values)
+  const bets = useBets()
+  const spread = useMemo(() => spreadOf(bets, cfg), [bets, cfg])
   if (!book || !sizing.capital) return null
   const most = swing && (swing.wholePaise * limits.maxSwingPct) / 100
   const of = (paise: number) => `${(paise / sizing.capital).toFixed(1)}%`
@@ -112,8 +116,10 @@ function Room() {
         ['Open trades', `${book.open} of ${limits.maxOpen}`], ['Capital at risk', `${of(book.openRiskPaise)} of ${limits.maxOpenRiskPct}%`],
         ['Lost this month', `${of(lost)} of ${limits.maxMonthLossPct}%`], ['Below your best result', `${of(book.fallPaise)} of ${limits.maxFallPct}%`],
         ['In swing trades', most === null ? 'Not checked' : `${rupees(swing!.usedPaise / 100)} of ${rupees(most / 100)}`],
+        bets.length > 1 && ['Separate bets', spread.separate === null ? 'Not known' : `About ${spread.separate.toFixed(1)} of ${bets.length}`],
       ]} />
-      <p className="note mt-3">At risk is what you lose if every open trade ends at its stop, before charges. The month counts what you sold, after charges. {most === null ? 'What may be in swing trades is known once your long-term holdings are in Portfolio.' : `In swing trades you may have ${limits.maxSwingPct}% of your long-term holdings and swing capital together.`} Change the limits under More, Risk and sizing.</p>
+      {spread.groups.map(g => <p key={g[0].id} className="mt-3 rounded-xl bg-hint p-3 text-sm">{listed(g.map(b => company(b.name)))} are largely one bet: they share an industry or their prices move together. {rupees(g.reduce((n, b) => n + b.paise, 0) / 100)} is in it.</p>)}
+      <p className="note mt-3">{bets.length > 1 && `Separate bets counts stocks that move together as fewer${spread.separate === null ? ', and needs prices of all of them' : ''}. `}At risk is what you lose if every open trade ends at its stop, before charges. The month counts what you sold, after charges. {most === null ? 'What may be in swing trades is known once your long-term holdings are in Portfolio.' : `In swing trades you may have ${limits.maxSwingPct}% of your long-term holdings and swing capital together.`} Change the limits under More, Risk and sizing.</p>
     </section>
   )
 }

@@ -1,5 +1,6 @@
 import { lazy, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { STATUSES, type ShortlistStatus } from '../../db/db'
+import { betWords, listed, sameBet, type Bet } from '../../domain/bets'
 import { boardWords, isSme } from '../../domain/board'
 import { circuitLock, lockWords } from '../../domain/circuit'
 import { itemKey, studyOf, whyNot, type ChartItem } from '../../domain/chartItems'
@@ -10,6 +11,7 @@ import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords } 
 import { indexStats, isGauge } from '../../indices'
 import { averageOf } from '../../domain/holdings'
 import { resultOf } from '../../domain/journal'
+import { useConfig } from '../../stores/config'
 import { useHoldings } from '../../stores/holdings'
 import { useJournal } from '../../stores/journal'
 import { layoutsFor, sameSetup, useLayouts } from '../../stores/layouts'
@@ -32,7 +34,7 @@ import { TradeCard } from '../components/TradeCard'
 import { TradeSheet } from '../components/TradeSheet'
 import { TF_NAME, TimeframeBar, useTimeframeData } from '../components/timeframe'
 import { dateMs, dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
-import { judge, useLiveSince, useRules, useWide, type Judged } from '../hooks'
+import { judge, sectorOf, useBets, useLiveSince, usePrices, useRules, useWide, type Judged } from '../hooks'
 
 const PriceChart = lazy(() => import('../components/PriceChart'))
 
@@ -207,6 +209,7 @@ function StockView({ set }: { set: CandleSet }) {
                 {!regime && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">The market mood is not known, so this plan does not take it into account.</p>}
                 {!demo && !rules.book && <p className="note mt-2">Your limits on open trades and losses are not checked, as your trades are not known here.</p>}
                 {!demo && rules.book && !rules.swing && <p className="note mt-2">Your limit on money in swing trades is not checked until your long-term holdings are in Portfolio.</p>}
+                {!demo && <SameBet set={set} adds={sizing?.capitalNeeded ?? 0} />}
                 {mayKeep && !demo && entryOpen(plan, now) && <div className="mt-3"><button className="btn" onClick={() => setTaking(true)}>I took this trade</button></div>}
                 {taking && <TradeSheet stock={{ id, name: set.instrument.name }} plan={plan} onClose={() => setTaking(false)} />}
               </>
@@ -246,6 +249,24 @@ function StockView({ set }: { set: CandleSet }) {
         <div><Why plan={plan} /><Delivery set={set} /></div>
       </div>
       <Disclaimer />
+    </>
+  )
+}
+
+/** Only there when this trade would repeat one you are in, or cannot be compared with one. */
+function SameBet({ set, adds }: { set: CandleSet; /** Rupees this trade needs. */ adds: number }) {
+  usePrices()
+  const open = useBets()
+  const cfg = useConfig(s => s.values.bets)
+  const { id, name } = set.instrument
+  const sector = sectorOf(id, set)
+  const same = useMemo(() => sameBet({ id, name, sector, candles: set.candles }, open, cfg), [id, name, sector, set.candles, open, cfg])
+  const nameOf = (b: Bet) => company(b.name)
+  const words = betWords(same, sector, cfg.days, nameOf)
+  return (
+    <>
+      {words && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{words} With this trade, {rupees(same.paise / 100 + adds)} would be in it.</p>}
+      {same.unknown.length > 0 && <p className="note mt-2">Not checked for being the same bet as {listed(same.unknown.map(nameOf))}: the industry is not known and there are too few prices to compare.</p>}
     </>
   )
 }
