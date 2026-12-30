@@ -212,13 +212,14 @@ function Limits() {
   return (
     <div>
       <h2 className="font-semibold">Limits on all trades together</h2>
-      <p className="note mt-1 mb-3">New trades are refused beyond these. They count the real-money trades you keep under Swing, Your trades. The percentages are of your capital.</p>
+      <p className="note mt-1 mb-3">New trades are refused beyond these. They count the real-money trades you keep under Swing, Your trades. The percentages are of your capital, except the most in swing trades: that is of your long-term holdings and this capital together.</p>
       <DraftForm form={form}>
         <div className="grid grid-cols-2 items-end gap-3">
           <NumField name="maxOpen" value={draft.maxOpen} onChange={n => patch({ maxOpen: n })} suffix="" max={100} />
           <NumField name="maxOpenRiskPct" value={draft.maxOpenRiskPct} onChange={n => patch({ maxOpenRiskPct: n })} suffix="%" max={100} />
           <NumField name="maxMonthLossPct" value={draft.maxMonthLossPct} onChange={n => patch({ maxMonthLossPct: n })} suffix="%" max={100} />
           <NumField name="maxFallPct" value={draft.maxFallPct} onChange={n => patch({ maxFallPct: n })} suffix="%" max={100} />
+          <NumField name="maxSwingPct" value={draft.maxSwingPct} onChange={n => patch({ maxSwingPct: n })} suffix="%" max={100} />
         </div>
       </DraftForm>
     </div>

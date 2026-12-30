@@ -1,17 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { worth } from '../../domain/holdings'
-import { holdingPeriods, poolOf, stakes, tooMuch, totals, valueOf, weights, type Held, type Stake, type Weight } from '../../domain/portfolio'
+import { holdingPeriods, stakes, tooMuch, totals, valueOf, weights, type Held, type Stake, type Weight } from '../../domain/portfolio'
 import { isFund } from '../../domain/tax'
 import { istDate } from '../../domain/time'
-import { UNCLASSIFIED } from '../../domain/types'
 import { company } from '../../domain/words'
 import type { ProviderEntry } from '../../providers/entry'
 import { PROVIDERS } from '../../providers/registry'
 import { useConfig } from '../../stores/config'
 import { useCurrentEntry } from '../../stores/connection'
 import { followedExchanges, useHoldings } from '../../stores/holdings'
-import { useLive } from '../../stores/live'
-import { loadMarketData, marketSet, useMarket } from '../../stores/market'
+import { loadMarketData, useMarket } from '../../stores/market'
 import { openMarketStock } from '../../stores/stocks'
 import { Change, Disclaimer, Empty, Segmented } from '../components/bits'
 import { EntrySheet } from '../components/EntrySheet'
@@ -19,9 +17,8 @@ import { missingWords, POOLS } from '../components/HoldingCard'
 import { ImportSheet } from '../components/ImportSheet'
 import { Locked } from '../components/Locked'
 import { dateMs, dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
-import { heldSet, useLiveSince } from '../hooks'
+import { NO_SECTOR, useHeld, useLiveSince } from '../hooks'
 
-const NO_SECTOR = 'Sector not known'
 /** Weights shown before asking for the rest. */
 const FEW = 4
 type By = 'sector' | 'pool' | 'account'
@@ -31,30 +28,15 @@ const LONG = POOLS[0].label
 const shares = (n: number) => `${n.toLocaleString('en-IN')} share${n === 1 ? '' : 's'}`
 
 export function PortfolioPage() {
-  const { positions, pools, open } = useHoldings()
+  const open = useHoldings(s => s.open)
   const [adding, setAdding] = useState(false)
   const [from, setFrom] = useState<ProviderEntry | null>(null)
   const [filter, setFilter] = useState<Filter>({})
+  const counts = useMarket(s => s.market.counts)
   const demo = !!useCurrentEntry()?.synthetic
   const since = useLiveSince()
   const loading = useMarket(s => s.market.status === 'loading')
-  // What heldSet reads.
-  const sets = useLive(s => s.sets)
-  const extras = useLive(s => s.extras)
-  const counts = useMarket(s => s.market.counts)
-  const { held, live } = useMemo(() => {
-    let live = 0
-    const held = positions.filter(p => p.quantity > 0 || p.short > 0).map((position): Held => {
-      const set = heldSet(position.instrumentId)
-      const c = set?.candles.at(-1)
-      if (c && !c.closed && set!.source !== 'market' && position.quantity > 0) live++
-      // Brokers name sectors in their own way, or not at all, so the market data's come first.
-      const sector = marketSet(position.instrumentId)?.instrument.sector ?? set?.instrument.sector
-      return { position, pool: poolOf(pools, position.account, position.instrumentId), sector: sector && sector !== UNCLASSIFIED && sector !== 'Other' ? sector : NO_SECTOR, last: c ? { price: c.c, prev: set!.candles.at(-2)?.c ?? null, date: istDate(c.t) } : null }
-    })
-    return { held, live }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [positions, pools, sets, extras, counts])
+  const { held, live } = useHeld()
   const wanted = followedExchanges().filter(ex => counts[ex] === undefined).join()
   useEffect(() => { if (wanted) void loadMarketData(wanted.split(',') as ('NSE' | 'BSE')[]) }, [wanted])
 

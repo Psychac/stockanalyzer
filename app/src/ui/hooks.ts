@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import type { ShortlistItem, ShortlistStatus } from '../db/db'
-import type { CandleSet } from '../domain/types'
+import { UNCLASSIFIED, type CandleSet } from '../domain/types'
 import { isMarketOpen, marketPhase, type Phase } from '../domain/time'
 import { STRATEGIES, type Strategy, type TradePlan } from '../domain/trade'
 import { makeContext } from '../domain/scanner'
@@ -9,6 +9,7 @@ import { istDate } from '../domain/time'
 import { marketRegime, type Regime } from '../domain/regime'
 import { worstOpening } from '../domain/buying'
 import { bookOf, type Book } from '../domain/journal'
+import { poolOf, swingMoney, type Held, type SwingMoney } from '../domain/portfolio'
 import { applyRules, type RuleInput, type Ruled } from '../domain/rules'
 import { bestPlan, entryOpen, stockNote } from '../domain/words'
 import { useConfig } from '../stores/config'
@@ -48,6 +49,37 @@ export function heldSet(id: string): CandleSet | undefined {
   return set && !isSynthetic(set.source) ? set : marketSet(id)
 }
 
+export const NO_SECTOR = 'Sector not known'
+/** What you hold with its latest prices, and how many of those are live. */
+export function useHeld(): { held: Held[]; live: number } {
+  const { positions, pools } = useHoldings()
+  // What heldSet reads.
+  const sets = useLive(s => s.sets)
+  const extras = useLive(s => s.extras)
+  const counts = useMarket(s => s.market.counts)
+  return useMemo(() => {
+    let live = 0
+    const held = positions.filter(p => p.quantity > 0 || p.short > 0).map((position): Held => {
+      const set = heldSet(position.instrumentId)
+      const c = set?.candles.at(-1)
+      if (c && !c.closed && set!.source !== 'market' && position.quantity > 0) live++
+      // Brokers name sectors in their own way, or not at all, so the market data's come first.
+      const sector = marketSet(position.instrumentId)?.instrument.sector ?? set?.instrument.sector
+      return { position, pool: poolOf(pools, position.account, position.instrumentId), sector: sector && sector !== UNCLASSIFIED && sector !== 'Other' ? sector : NO_SECTOR, last: c ? { price: c.c, prev: set!.candles.at(-2)?.c ?? null, date: istDate(c.t) } : null }
+    })
+    return { held, live }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [positions, pools, sets, extras, counts])
+}
+
+/** What is in swing trades and what it is a part of. Null when that is not known. */
+export function useSwing(): SwingMoney | null {
+  const { held } = useHeld()
+  const trades = useJournal(s => s.trades)
+  const capital = useConfig(s => s.values.sizing.capital)
+  return useMemo(() => swingMoney(held, trades, capital), [held, trades, capital])
+}
+
 /** The group shown in the watchlist. Outside the screen, so it survives opening a stock and coming back. */
 export const useGroup = create<{ group: ShortlistStatus | 'all' }>(() => ({ group: 'all' }))
 
@@ -75,8 +107,10 @@ export function useRules(demo: boolean): RuleInput {
   const { sizing, charges, limits, regime: regimeRules } = useConfig(s => s.values)
   const own = useBook()
   const book = demo ? null : own
+  const money = useSwing()
+  const swing = demo ? null : money
   const { regime } = useRegime(demo)
-  return useMemo(() => ({ sizing, charges, regimeRules, regime, limits, book }), [sizing, charges, regimeRules, regime, limits, book])
+  return useMemo(() => ({ sizing, charges, regimeRules, regime, limits, book, swing }), [sizing, charges, regimeRules, regime, limits, book, swing])
 }
 
 export type Judged = TradePlan & Ruled & { kind: string }

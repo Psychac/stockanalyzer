@@ -18,6 +18,7 @@ limits:
   maxOpenRiskPct: 2 # of capital, lost if every open trade and the new one end at their stops
   maxMonthLossPct: 3 # of capital, lost on what was sold this month; no new trades until the next one
   maxFallPct: 10 # of capital, below the best result of all sales; no new trades until you write a review
+  maxSwingPct: 10 # of the long-term holdings and the capital together, in swing trades at the same time
 
 # When the portfolio warns that too much is in one place
 portfolio:

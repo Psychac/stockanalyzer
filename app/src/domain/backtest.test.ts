@@ -91,11 +91,11 @@ describe('the rules of today', () => {
     const r = simulate([...many(3), signal(D[4], 'NSE:BEST', { score: 99 })], flat, index, rules())
     expect(r.trades.map(t => t.instrumentId)).toEqual(['NSE:BEST', 'NSE:S0'])
     expect(r.refused).toEqual({ risk: 2 })
-    const limits = { maxOpen: 3, maxOpenRiskPct: 100, maxMonthLossPct: 3, maxFallPct: 10 }
+    const limits = { maxOpen: 3, maxOpenRiskPct: 100, maxMonthLossPct: 3, maxFallPct: 10, maxSwingPct: 10 }
     expect(simulate(many(5), flat, index, rules({ limits })).refused).toEqual({ open: 2 })
   })
   it('never spends money it does not have', () => {
-    const r = simulate(many(9), flat, index, rules({ limits: { maxOpen: 9, maxOpenRiskPct: 100, maxMonthLossPct: 100, maxFallPct: 10 }, sizing: { ...DEFAULT_CONFIG.sizing, capital: 100_000, riskPct: 5 } }))
+    const r = simulate(many(9), flat, index, rules({ limits: { maxOpen: 9, maxOpenRiskPct: 100, maxMonthLossPct: 100, maxFallPct: 10, maxSwingPct: 10 }, sizing: { ...DEFAULT_CONFIG.sizing, capital: 100_000, riskPct: 5 } }))
     // A cap of 25% each: three full ones, most of a fourth, and a share or two for what is left.
     expect(r.trades.map(t => t.quantity)).toEqual([250, 250, 250, 248, 1])
     expect(r.trades.reduce((n, t) => n + t.amountPaise, 0)).toBeLessThanOrEqual(10_000_000)

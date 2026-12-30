@@ -3,7 +3,7 @@ import type { Config } from './schema'
 /** What each value is called on screen, in the forms and in the history. */
 export const NAMES = {
   capital: 'Capital for trading', riskPct: 'Risk per trade', maxPositionPct: 'Most in one stock', rr1: 'First target, times risk', rr2: 'Second target, times risk', minNetReward: 'Least reward after charges, times loss', gapDays: 'Worst opening drop within, sessions',
-  maxOpen: 'Most open trades', maxOpenRiskPct: 'Most risk in all open trades', maxMonthLossPct: 'Stop for the month after losing', maxFallPct: 'Pause after a fall of', maxStockPct: 'Most in one company', maxSectorPct: 'Most in one sector',
+  maxOpen: 'Most open trades', maxOpenRiskPct: 'Most risk in all open trades', maxMonthLossPct: 'Stop for the month after losing', maxFallPct: 'Pause after a fall of', maxSwingPct: 'Most in swing trades', maxStockPct: 'Most in one company', maxSectorPct: 'Most in one sector',
   slippagePct: 'Orders filled worse by, %', firstTargetPct: 'Sold at the first target, %', holdoutPct: 'Judged separately, latest % of days', minTrades: 'Weak with fewer trades than', minYears: 'Weak with fewer years than', luckyTrades: 'Best trades left out to test for luck',
   index: 'Index for the market mood', fastDays: 'Fast average, days', slowDays: 'Slow average, days', turnSessions: 'Average is falling against, sessions ago', holdSessions: 'Mood changes after, sessions', cautionRiskPct: 'Risk in Caution, % of usual',
   minPrice: 'Lowest share price', minAvgTradedValueCr: 'Least traded a day', includeSme: 'Include SME stocks', skipT2t: 'Leave out trade-for-trade stocks', skipLocked: 'Leave out stocks at a price limit',

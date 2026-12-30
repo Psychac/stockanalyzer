@@ -2,12 +2,13 @@ import type { ChargesConfig, LimitsConfig, RegimeConfig, Sizing as SizingConfig 
 import { highestPrice } from './buying'
 import { planCosts, type PlanCosts } from './charges'
 import type { Book } from './journal'
+import type { SwingMoney } from './portfolio'
 import type { Regime } from './regime'
 import { sizePosition, type Sizing, type TradePlan } from './trade'
 
 /** Why a plan must not be taken, even though its setup is there. */
 export interface Refusal {
-  rule: 'regime' | 'drawdown' | 'month' | 'open' | 'risk' | 'reward'
+  rule: 'regime' | 'drawdown' | 'month' | 'open' | 'risk' | 'swing' | 'reward'
   /** Ends a sentence such as "Breakout entry is open, but …". */
   short: string
   why: string
@@ -22,6 +23,8 @@ export interface RuleInput {
   limits: LimitsConfig
   /** The trades you have taken. Null when they are not known, or for demo prices: the limits are not checked then. */
   book: Book | null
+  /** Null when it is not known, or for demo prices: the cap on swing trades is not checked then. */
+  swing: SwingMoney | null
 }
 
 export interface Ruled {
@@ -60,6 +63,18 @@ export function applyRules(plan: TradePlan, at: { lot?: number; exchange: 'NSE' 
 /** Percent of the capital, as text. */
 const share = (paise: number, capital: number) => `${Number((paise / capital).toFixed(2))}%`
 
+/** Too much of all your money in swing trades. */
+function overCap(shares: Sizing | null, { maxSwingPct }: LimitsConfig, { usedPaise, wholePaise }: SwingMoney): Refusal | null {
+  const need = Math.round((shares?.capitalNeeded ?? 0) * 100), most = Math.round((wholePaise * maxSwingPct) / 100)
+  if (need <= 0 || usedPaise + need <= most) return null
+  const limit = `your limit of ${inr(most)}, ${maxSwingPct}% of your money`
+  return {
+    rule: 'swing', short: 'it would put too much of your money in swing trades',
+    why: need > most ? `This trade needs ${inr(need)}. By itself that is more than ${limit}. A smaller capital or a lower most in one stock, under More, Risk and sizing, makes trades smaller.`
+      : `You have ${inr(usedPaise)} in swing trades and this one needs ${inr(need)}. Together that is more than ${limit}.`,
+  }
+}
+
 /** The first limit on your trades together that another one would break. */
 function overLimit(shares: Sizing | null, capital: number, { maxOpen, maxOpenRiskPct, maxMonthLossPct, maxFallPct }: LimitsConfig, book: Book): Refusal | null {
   // Percent of rupees is paise: capital × 3 / 100 rupees = capital × 3 paise.
@@ -77,10 +92,12 @@ function overLimit(shares: Sizing | null, capital: number, { maxOpen, maxOpenRis
   return null
 }
 
-function refuse(plan: TradePlan, shares: Sizing | null, costs: PlanCosts | null, { regime, limits, book, sizing: { capital, minNetReward: least } }: RuleInput): Refusal | null {
+function refuse(plan: TradePlan, shares: Sizing | null, costs: PlanCosts | null, { regime, limits, book, swing, sizing: { capital, minNetReward: least } }: RuleInput): Refusal | null {
   if (regime?.mood === 'off') return { rule: 'regime', short: 'the market is Risk-off', why: 'The market is Risk-off, so your rules allow no new trades.' }
   const over = book && capital > 0 ? overLimit(shares, capital, limits, book) : null
   if (over) return over
+  const capped = swing && overCap(shares, limits, swing)
+  if (capped) return capped
   // Judged on the last target: the first is 2 times the risk before charges, so it can never be 2 times after them.
   const target = plan.targets.at(-1), net = costs?.targets.at(-1)
   if (!costs || !target || !net || net.rr >= least) return null

@@ -52,7 +52,7 @@ export interface Run {
   /** Trades sold at the last known price, because the stock has none after it. */
   vanished: number
 }
-export interface Rules extends Omit<RuleInput, 'regime' | 'book'> { backtest: BacktestConfig }
+export interface Rules extends Omit<RuleInput, 'regime' | 'book' | 'swing'> { backtest: BacktestConfig }
 /** What a run is changed by, to see whether its result hangs on small things. */
 export interface Twist { slippagePct?: number; /** Multiplies the way to the targets. */ targets?: number; /** Multiplies the longest time held. */ hold?: number }
 
@@ -142,7 +142,7 @@ export function simulate(signals: Signal[], bars: (id: string) => Candle[], inde
 
     const today = byDay.get(day)
     if (!today || equity <= 0) continue
-    // The pause after a fall ends with a review, which a test cannot write, so it is left out.
+    // The pause after a fall ends with a review, which a test cannot write, so it is left out. So is the cap on swing trades: your other holdings of that time are not known.
     const book = { ...bookOf(run.trades, day), fallPaise: 0 }
     let spare = cash
     const taken = new Set(held.map(h => h.signal.instrument.id))
@@ -155,7 +155,7 @@ export function simulate(signals: Signal[], bars: (id: string) => Candle[], inde
       if (shut) { refuse(shut); continue }
       // Room for the charges is left in the cash.
       const maxPositionPct = Math.max(0, Math.min(rules.sizing.maxPositionPct, (spare / equity) * 99.5))
-      const r = applyRules(plan, { lot: instrument.lot, exchange: instrument.exchange, day }, { ...rules, sizing: { ...rules.sizing, capital: equity / 100, maxPositionPct }, regime, book })
+      const r = applyRules(plan, { lot: instrument.lot, exchange: instrument.exchange, day }, { ...rules, sizing: { ...rules.sizing, capital: equity / 100, maxPositionPct }, regime, book, swing: null })
       if (r.refusal) {
         const { rule } = r.refusal
         refuse(rule)

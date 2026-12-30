@@ -91,6 +91,7 @@ With ICICI Breeze connected, on a trading day:
 - [ ] **Pause after a fall.** On the same page, check that 10% below your best suits you. After that no new trades are suggested until you write a review under Swing → Your trades.
 - [ ] **Large holdings.** With your real holdings in, Portfolio warns about a stock above 12% or a sector above 30%. Check that the sectors are right, and change the limits under More → Risk and sizing if they do not suit you.
 - [ ] **Groups.** Open each stock you hold as a trade and mark it as Swing; everything else counts as long-term. Portfolio → Groups then shows how your money is divided, on both devices.
+- [ ] **Swing cap.** With your holdings in, Swing → Your trades shows how much may be in swing trades: 10% of your long-term holdings and swing capital together. Check that the capital under More → Risk and sizing is what you really plan to trade with. If plans are refused for being too large by themselves, lower that capital or the most in one stock.
 - [ ] **Test the strategies** (Swing → Test the strategies), on the phone with end-of-day prices. Note how long it takes and whether the page stays smooth. "Not proven" is expected: it has only a few months of prices. Take one trade under Best and worst trades and find its days on the chart.
 
 # Manual checks

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { Trade } from '../../api/_lib/private/records'
 import type { Lot, Position } from './holdings'
-import { ageOf, dayChange, holdingPeriods, longTermFrom, poolOf, stakes, tooMuch, totals, weights, type Held, type Last } from './portfolio'
+import { ageOf, dayChange, holdingPeriods, longTermFrom, poolOf, stakes, swingMoney, tooMuch, totals, weights, type Held, type Last } from './portfolio'
 
 let n = 0
 /** Lots as [date, shares, price in rupees]. */
@@ -90,4 +91,19 @@ describe('too much in one place', () => {
 it('takes a holding as long-term until its own account says otherwise', () => {
   const pools = [{ id: 'x', account: 'Groww', instrumentId: 'NSE:A', pool: 'swing' as const }]
   expect([poolOf(pools, 'Groww', 'NSE:A'), poolOf(pools, 'ICICI Direct', 'NSE:A'), poolOf(pools, 'Groww', 'NSE:B')]).toEqual(['swing', 'long', 'long'])
+})
+
+describe('money in swing trades', () => {
+  const trade = (id: string, quantity: number, sold = 0, account: Trade['account'] = 'real') => ({
+    account, instrumentId: `NSE:${id}`, quantity, amountPaise: quantity * 10_000, chargesPaise: 0, riskPaise: 1, exits: sold ? [{ date: DAY, quantity: sold, amountPaise: 1, chargesPaise: 0 }] : [],
+  }) as unknown as Trade
+  const long = held('L', [['2026-01-05', 10, 50]], at(200, 100)), bare = held('N', [['2026-01-05', 10, 50]], null)
+  it('counts open real trades at cost, and the same shares only once', () => {
+    // T: 10 bought, 4 sold: ₹600. S: a trade of ₹500 and holdings of ₹300 and ₹400: ₹700. Paper counts nothing.
+    const swing = (account: string, n: number) => held('S', [['2026-01-05', n, 100]], at(500, 100), { account, pool: 'swing' })
+    // The whole: ₹2,000 at today's price, ₹500 at cost without one, and ₹5,000 of capital.
+    expect(swingMoney([long, bare, swing('Groww', 3), swing('Direct', 4)], [trade('T', 10, 4), trade('S', 5), trade('P', 90, 0, 'paper')], 5000)).toEqual({ usedPaise: 130_000, wholePaise: 750_000 })
+  })
+  it('takes what is in trades when that is more than the capital', () => expect(swingMoney([long], [trade('T', 10)], 300)).toEqual({ usedPaise: 100_000, wholePaise: 300_000 }))
+  it('is not known without long-term holdings', () => expect(swingMoney([], [trade('T', 10)], 5000)).toBeNull())
 })

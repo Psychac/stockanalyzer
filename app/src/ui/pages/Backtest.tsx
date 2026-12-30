@@ -11,7 +11,7 @@ import { back } from '../../stores/nav'
 import { AreaLine, Disclaimer, Facts, Icon, PageTitle, Progress, Segmented } from '../components/bits'
 import { dateMs, dateOnly, dateTime, pct, rupees, tone } from '../format'
 
-const REFUSED: Record<Refusal['rule'], string> = { regime: 'market in Risk-off', drawdown: 'pause after a fall', month: 'loss limit for the month', open: 'too many open trades', risk: 'too much open risk', reward: 'too little reward after charges' }
+const REFUSED: Record<Refusal['rule'], string> = { regime: 'market in Risk-off', drawdown: 'pause after a fall', month: 'loss limit for the month', open: 'too many open trades', risk: 'too much open risk', swing: 'too much in swing trades', reward: 'too little reward after charges' }
 const many = (n: number) => n.toLocaleString('en-IN')
 const signed = (paise: number) => `${paise < 0 ? '−' : ''}${rupees(Math.abs(paise) / 100)}`
 

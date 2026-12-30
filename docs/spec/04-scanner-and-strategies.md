@@ -123,9 +123,10 @@ The first session with all the averages sets the mood. After that it changes onl
 3. what you sold this calendar month lost `limits.maxMonthLossPct` (3%) of the capital or more, after charges, or
 4. `limits.maxOpen` (5) trades are open, or
 5. the open trades and this one would together lose more than `limits.maxOpenRiskPct` (2%) of the capital at their stops, before charges, or
-6. its last target earns less than `sizing.minNetReward` (2) times the loss, both after charges.
+6. swing trades and this one would together take more than `limits.maxSwingPct` (10%) of your money, or
+7. its last target earns less than `sizing.minNetReward` (2) times the loss, both after charges.
 
-In Caution the risk per trade is `regime.cautionRiskPct` (50%) of the usual. A refused plan has no buy sentence and no lines on the chart, and never appears under Needs you. The first reason that applies is the one shown. Rules 2 to 5 count the real-money trades in the journal (`bookOf`), and are not checked for demo prices. When the mood or your trades are not known, the rules that need them are left out and the plan says so. When not even one share fits there are no charges to judge, and the plan says the limits are too small.
+In Caution the risk per trade is `regime.cautionRiskPct` (50%) of the usual. A refused plan has no buy sentence and no lines on the chart, and never appears under Needs you. The first reason that applies is the one shown. Rules 2 to 5 count the real-money trades in the journal (`bookOf`), and are not checked for demo prices. For rule 6 (`swingMoney`) your money is the long-term holdings at today's value plus the swing capital, and trades count at cost: the open real-money trades and the holdings marked as swing, the larger of the two for the same stock. It is not checked for demo prices or without long-term holdings. When the mood or your trades are not known, the rules that need them are left out and the plan says so. When not even one share fits there are no charges to judge, and the plan says the limits are too small.
 
 ## 4.11 Trade journal
 
@@ -155,7 +156,7 @@ A setup that is still forming has none of this yet, and is sized at its trigger.
 `src/domain/backtest.ts` replays past days, the strategies sharing one account and each by itself. The stocks are those on the device: every NSE stock in the published data, or the demo stocks. It starts on the first day the market mood is known.
 
 - **Signals**: every day a stock passes the universe filters and an entry is open, judged on the bars up to that day only.
-- **Orders**: that evening, by score and then by turnover, through the same `applyRules` as a plan. An order takes up room and cash at once. The drawdown pause is left out.
+- **Orders**: that evening, by score and then by turnover, through the same `applyRules` as a plan. An order takes up room and cash at once. The drawdown pause and the cap on swing trades are left out.
 - **Buying**: at the next opening, `backtest.slippagePct` (0.1%) worse, if it is within the buying range. A stock with one price all day is not filled.
 - **Selling**: at the stop, or at the opening if that is lower; `backtest.firstTargetPct` (50%) at the first target and the rest at the second; what is left after the strategy's `maxHold` (20 or 10 sessions) at the next opening. On a day that reached both, the stop counts. A price that only touches a target does not. A stock without prices any more is sold at its last one.
 - **Shown**: return, worst fall and the index beside it, for everything and for the latest `backtest.holdoutPct` (30%); the figures of 4.11; charges, longest time below a high, Sharpe ratio, best and worst trades, and what was not bought and why. A yearly return only from a year on.

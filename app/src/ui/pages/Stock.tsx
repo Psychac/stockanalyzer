@@ -206,6 +206,7 @@ function StockView({ set }: { set: CandleSet }) {
                 {regime?.mood === 'caution' && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">The market is in Caution, so this plan risks {riskPct}% of your capital instead of {rules.sizing.riskPct}%.</p>}
                 {!regime && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">The market mood is not known, so this plan does not take it into account.</p>}
                 {!demo && !rules.book && <p className="note mt-2">Your limits on open trades and losses are not checked, as your trades are not known here.</p>}
+                {!demo && rules.book && !rules.swing && <p className="note mt-2">Your limit on money in swing trades is not checked until your long-term holdings are in Portfolio.</p>}
                 {mayKeep && !demo && entryOpen(plan, now) && <div className="mt-3"><button className="btn" onClick={() => setTaking(true)}>I took this trade</button></div>}
                 {taking && <TradeSheet stock={{ id, name: set.instrument.name }} plan={plan} onClose={() => setTaking(false)} />}
               </>

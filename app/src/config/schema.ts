@@ -105,6 +105,7 @@ const limits = z.strictObject({
   maxOpenRiskPct: pct.default(2),
   maxMonthLossPct: pct.default(3),
   maxFallPct: pct.default(10),
+  maxSwingPct: pct.default(10),
 })
 export type LimitsConfig = z.infer<typeof limits>
 

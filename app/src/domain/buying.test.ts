@@ -13,7 +13,7 @@ const plan = (over: Partial<TradePlan> = {}): TradePlan => ({
   riskPerShare: 5, rewardRisk: 2, score: 80, checks: [], summary: '', level: 99, provisional: false, asOf: at('2026-12-29T09:15'), timeframe: '1D', holding: '', validBars: 2, validUntil: at('2026-12-31T09:15'), ...over,
 })
 const rules = (capital: number, over = {}): RuleInput =>
-  ({ sizing: { ...DEFAULT_CONFIG.sizing, capital, maxPositionPct: 100, ...over }, charges: DEFAULT_CONFIG.charges, regimeRules: DEFAULT_CONFIG.regime, regime: null, limits: DEFAULT_CONFIG.limits, book: null })
+  ({ sizing: { ...DEFAULT_CONFIG.sizing, capital, maxPositionPct: 100, ...over }, charges: DEFAULT_CONFIG.charges, regimeRules: DEFAULT_CONFIG.regime, regime: null, limits: DEFAULT_CONFIG.limits, book: null, swing: null })
 const where = { exchange: 'NSE', day: '2026-12-29' } as const
 
 describe('the most to pay', () => {

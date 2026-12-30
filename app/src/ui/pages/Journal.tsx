@@ -14,7 +14,7 @@ import { Locked } from '../components/Locked'
 import { TradeCard } from '../components/TradeCard'
 import { TradeSheet } from '../components/TradeSheet'
 import { dateOnly, rupees, tone } from '../format'
-import { useBook } from '../hooks'
+import { useBook, useSwing } from '../hooks'
 
 /** Finished trades shown before asking for the rest. */
 const FEW = 10
@@ -100,19 +100,22 @@ function Pause() {
 /** How much of your limits is used. */
 function Room() {
   const book = useBook()
+  const swing = useSwing()
   const { limits, sizing } = useConfig(s => s.values)
   if (!book || !sizing.capital) return null
+  const most = swing && (swing.wholePaise * limits.maxSwingPct) / 100
   const of = (paise: number) => `${(paise / sizing.capital).toFixed(1)}%`
   const lost = Math.max(0, -book.monthPaise)
-  const full = book.open >= limits.maxOpen || book.openRiskPaise >= sizing.capital * limits.maxOpenRiskPct || (lost > 0 && lost >= sizing.capital * limits.maxMonthLossPct)
+  const full = book.open >= limits.maxOpen || book.openRiskPaise >= sizing.capital * limits.maxOpenRiskPct || (lost > 0 && lost >= sizing.capital * limits.maxMonthLossPct) || (most !== null && swing!.usedPaise >= most)
   return (
     <section className="card mt-3" aria-label="Your limits">
       <h2 className="card-title">{full ? 'No room for a new trade' : 'Your limits'}</h2>
       <Facts items={[
         ['Open trades', `${book.open} of ${limits.maxOpen}`], ['Capital at risk', `${of(book.openRiskPaise)} of ${limits.maxOpenRiskPct}%`],
         ['Lost this month', `${of(lost)} of ${limits.maxMonthLossPct}%`], ['Below your best result', `${of(book.fallPaise)} of ${limits.maxFallPct}%`],
+        ['In swing trades', most === null ? 'Not checked' : `${rupees(swing!.usedPaise / 100)} of ${rupees(most / 100)}`],
       ]} />
-      <p className="note mt-3">At risk is what you lose if every open trade ends at its stop, before charges. The month counts what you sold, after charges. Change the limits under More, Risk and sizing.</p>
+      <p className="note mt-3">At risk is what you lose if every open trade ends at its stop, before charges. The month counts what you sold, after charges. {most === null ? 'What may be in swing trades is known once your long-term holdings are in Portfolio.' : `In swing trades you may have ${limits.maxSwingPct}% of your long-term holdings and swing capital together.`} Change the limits under More, Risk and sizing.</p>
     </section>
   )
 }

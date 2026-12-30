@@ -27,6 +27,11 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 | 2026-12-29 | Funds are told apart by ISIN (INF) and words in their name, and can be set by hand on a sale | No free list of fund kinds is in the data. The choice is kept in the config | Ask for every fund |
 | 2026-12-29 | Charges, reward after costs and the market regime of Phase 9 may start before the earlier phases are closed | Chosen by the owner. They are calculations on data that is already there | Wait |
 | 2026-12-29 | Charges start with Upstox's rates, per broker and dated in the config. They replace the flat 0.3% | Chosen by the owner. On ₹10,000 the real cost is 0.9%, three times the old estimate. A trade before the first date gets the first rates | A percentage |
+| 2026-12-30 | At most 10% of your money in swing trades at the same time (`limits.maxSwingPct`) | Chosen by the owner, at the low end of the plan's 10 to 20%, as no strategy is proven yet | 20% |
+| 2026-12-30 | Your money is the long-term holdings at today's value plus the capital for swing trades. Trades count at cost | The app does not know bank balances or funds held elsewhere | A field for all your savings |
+| 2026-12-30 | The cap is not checked without long-term holdings, and the plan says so | It would be 10% of the swing capital alone, and refuse nearly every trade | Refuse |
+| 2026-12-30 | An open trade and a holding marked as swing in the same stock count once, the larger of the two | They are the same shares, kept in two places | Add them up |
+| 2026-12-30 | The backtest leaves out the cap on swing trades | What you held at that time is not known | Assume an amount |
 | 2026-12-30 | Pool tags, a cap on swing trades (satellite size) and live prices for all holdings may start before the earlier phases are closed | Chosen by the owner. They do not touch the nightly job | Wait |
 | 2026-12-30 | Two groups: long-term, which is the default, and swing | It is all the limits need. Gold and silver ETFs follow from the stock itself | Groups you name yourself |
 | 2026-12-30 | A group belongs to a stock in one account, and is kept apart from its entries | An import replaces entries and would lose it. The same stock can be long-term in one account and a trade in another | A field on each entry; one group per stock |

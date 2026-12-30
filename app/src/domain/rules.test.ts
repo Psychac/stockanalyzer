@@ -15,7 +15,7 @@ const plan = (over: Partial<TradePlan> = {}): TradePlan => ({
 })
 const regime = (mood: Mood): Regime => ({ mood, since: 0, sinceStart: false, latest: mood, waiting: 0, asOf: 0, close: 1, fast: 1, slow: 1, falling: false })
 const rules = (capital: number, mood: Mood | null = 'on', over = {}): RuleInput => ({
-  sizing: { ...DEFAULT_CONFIG.sizing, capital, maxPositionPct: 100, ...over }, charges: DEFAULT_CONFIG.charges, regimeRules: DEFAULT_CONFIG.regime, regime: mood && regime(mood), limits: DEFAULT_CONFIG.limits, book: null,
+  sizing: { ...DEFAULT_CONFIG.sizing, capital, maxPositionPct: 100, ...over }, charges: DEFAULT_CONFIG.charges, regimeRules: DEFAULT_CONFIG.regime, regime: mood && regime(mood), limits: DEFAULT_CONFIG.limits, book: null, swing: null,
 })
 
 describe('trade rules', () => {
@@ -94,6 +94,21 @@ describe('limits on all trades together', () => {
   })
   it('checks nothing when your trades are not known', () => {
     expect(applyRules(plan(), at, rules(500_000)).refusal).toBeNull()
+  })
+})
+
+describe('the cap on swing trades', () => {
+  // This plan buys 1,000 shares at ₹100: ₹1,00,000. With 25 lakh in all, 10% is ₹2,50,000.
+  const why = (usedPaise: number, wholePaise: number) => applyRules(plan(), at, { ...rules(500_000), swing: { usedPaise, wholePaise } }).refusal
+  it('allows a trade that just fits', () => expect(why(15_000_000, 250_000_000)).toBeNull())
+  it('refuses one that goes over it with the others', () => {
+    expect(why(15_000_100, 250_000_000)).toEqual({
+      rule: 'swing', short: 'it would put too much of your money in swing trades',
+      why: 'You have ₹1,50,001 in swing trades and this one needs ₹1,00,000. Together that is more than your limit of ₹2,50,000, 10% of your money.',
+    })
+  })
+  it('says what to change when the trade is too large by itself', () => {
+    expect(why(0, 90_000_000)?.why).toMatch(/^This trade needs ₹1,00,000\. By itself that is more than your limit of ₹90,000, 10% of your money\. A smaller capital/)
   })
 })
 
