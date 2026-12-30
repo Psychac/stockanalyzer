@@ -9,7 +9,7 @@ const NOW = Date.parse('2026-12-24T18:00:00+05:30')
 const DAY = '2026-12-24'
 const at = { exchange: 'NSE', day: DAY } as const
 const plan = (over: Partial<TradePlan> = {}): TradePlan => ({
-  strategyId: 's', strategyVersion: 1, state: 'entry_eligible', entry: 100, entryZone: [99, 101], stop: 95, targets: [{ rr: 2, price: 110 }, { rr: 3, price: 115 }],
+  strategyId: 's', strategyVersion: 1, state: 'entry_eligible', entry: 100, entryZone: [99, 100], stop: 95, brokenBelow: 95, targets: [{ rr: 2, price: 110 }, { rr: 3, price: 115 }],
   riskPerShare: 5, rewardRisk: 2, score: 80, checks: [{ label: 'a', pass: true, detail: '', weight: 1 }],
   summary: '', level: null, provisional: false, asOf: NOW, timeframe: '1D', holding: '', validBars: 2, validUntil: NOW + 2 * 86_400_000, ...over,
 })

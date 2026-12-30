@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { STATUSES } from '../../db/db'
 import { marks } from '../../domain/board'
 import { circuitLock, lockMark } from '../../domain/circuit'
+import { exact } from '../../domain/buying'
 import { breadthWords, company, marketWords, say } from '../../domain/words'
 import { istDate } from '../../domain/time'
 import { isBehind, isGauge, type IndexLevel } from '../../indices'
@@ -119,7 +120,7 @@ function NeedsYou({ rows }: { rows: WatchRow[] }) {
         <button key={item.instrumentId} className="flex w-full items-center gap-3 px-[18px] py-3 text-left" onClick={() => openStock(item.instrumentId)}>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-semibold text-warn">{company(set!.instrument.name)}{rows.length === 1 ? ' needs you' : ''}</span>
-            <span className="mt-0.5 block font-semibold leading-snug">{plan!.kind} entry is open. Buy near {say(plan!.entry)}, get out below {say(plan!.stop)}.</span>
+            <span className="mt-0.5 block font-semibold leading-snug">{plan!.kind} entry is open. Buy {plan!.high ? `for up to ${exact(plan!.high)}` : `near ${say(plan!.entry)}`}, get out below {say(plan!.stop)}.</span>
             {plan!.provisional && <span className="mt-0.5 block text-[13px]">Not final until today&rsquo;s close.</span>}
           </span>
           <Icon name="next" className="size-5 text-warn" />

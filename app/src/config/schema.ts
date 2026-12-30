@@ -17,6 +17,7 @@ const sizing = z.preprocess(without('roundTripCostPct'), z.strictObject({
   rr1: z.number().nonnegative().default(2),
   rr2: z.number().nonnegative().default(3),
   minNetReward: z.number().min(0).max(20).default(2),
+  gapDays: z.number().int().min(20).max(1000).default(250),
 }))
 export type Sizing = z.infer<typeof sizing>
 

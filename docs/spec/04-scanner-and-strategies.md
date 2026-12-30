@@ -134,3 +134,16 @@ In Caution the risk per trade is `regime.cautionRiskPct` (50%) of the usual. A r
 - **Result** = what the sales brought in, less their charges, less what was paid with its charges. In R once every share is sold.
 - **Together**: share of wins with its 95% range (Wilson), average R with its 95% range (Student's t), rupees made, and what the same money made in the index of `regime.index` over the same days. Real and paper trades are never mixed.
 - An open trade says when its latest price is at or below the stop, or has reached the next target. A price from before the purchase is not used.
+
+## 4.12 Buying range and order note
+
+For an open entry (`src/domain/buying.ts`):
+
+- **Most to pay**: the highest price, on the exchange's price steps, that is inside the entry zone and at which the last target still earns `sizing.minNetReward` times the loss after charges. Targets and stop stay where they are.
+- **Shares, cost, charges and losses** are worked out at that price, so paying less only risks less.
+- **Skip** when it opens above that price, or below the point where the setup is gone: the broken high for a breakout, the stop for a pullback.
+- **Day**: the first trading day after the signal that is not over yet.
+- **Jump past the stop**: the loss, with charges, if it opens as far below the stop as its worst opening below its last close in `sizing.gapDays` (250) sessions.
+- **Order note**: all of this as text to copy. The app places no order.
+
+A setup that is still forming has none of this yet, and is sized at its trigger.

@@ -25,6 +25,8 @@ export interface TradePlan {
   entry: number
   entryZone: [number, number]
   stop: number
+  /** Opening below this, the setup is no longer there. */
+  brokenBelow: number
   targets: { rr: number; price: number }[]
   riskPerShare: number
   /** Reward/risk of the first target. */
@@ -84,7 +86,7 @@ function addTradingDays(t: number, n: number) {
 
 function finish(
   st: Strategy, set: CandleSet, params: StrategyParams,
-  checks: Check[], state: SignalState, entry: number, zone: [number, number], stop: number, level: number | null, summary: string,
+  checks: Check[], state: SignalState, entry: number, zone: [number, number], stop: number, level: number | null, summary: string, brokenBelow = stop,
 ): TradePlan {
   const totalW = checks.reduce((a, c) => a + c.weight, 0)
   const score = totalW ? (checks.filter(c => c.pass).reduce((a, c) => a + c.weight, 0) / totalW) * 100 : 0
@@ -92,7 +94,7 @@ function finish(
   const targets = risk > 0 ? buildTargets(entry, stop, params.rr) : []
   const lastCandle = set.candles[set.candles.length - 1]
   return {
-    strategyId: st.id, strategyVersion: st.version, state, entry, entryZone: zone, stop, targets,
+    strategyId: st.id, strategyVersion: st.version, state, entry, entryZone: zone, stop, brokenBelow, targets,
     riskPerShare: Math.max(risk, 0), rewardRisk: risk > 0 ? params.rr[0] : 0, score, checks, summary, level,
     provisional: !lastCandle.closed, asOf: lastCandle.t,
     timeframe: st.timeframe, holding: st.holding, validBars: st.validBars, validUntil: addTradingDays(lastCandle.t, st.validBars),
@@ -143,7 +145,8 @@ export const swingBreakout: Strategy = {
     else if (trend && broke && !notExtended) { state = 'missed_entry'; entry = close; summary = 'Broke out, but the price has already run more than one usual day’s range above the high. Buying here widens the risk.' }
     else if (trend && broke && !volOk) { state = 'setup_forming'; entry = close; summary = 'Closed above its 20-day high, but on ordinary volume. Wait for volume to confirm it.' }
     else if (trend && near) { state = 'setup_forming'; summary = `Within 3% of its 20-day high, ${rs(level)}. The trigger is a close above it on strong volume.` }
-    return finish(this, set, params, checks, state, entry, zone, stop, level, summary)
+    // Back below the high it broke out of, the breakout has failed. A pullback fails only at its stop.
+    return finish(this, set, params, checks, state, entry, zone, stop, level, summary, level)
   },
 }
 

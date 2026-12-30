@@ -10,6 +10,7 @@ sizing:
   rr1: 2 # first target, in multiples of the risk
   rr2: 3 # second target
   minNetReward: 2 # a plan is refused when its second target earns less than this many times the loss, after charges
+  gapDays: 250 # sessions in which to look for the worst opening drop, for the loss if a price jumps past the stop
 
 # When a new trade is refused because of the trades you already took with real money, as kept under Your trades
 limits:

@@ -7,6 +7,7 @@ import { STRATEGIES, type Strategy, type TradePlan } from '../domain/trade'
 import { makeContext } from '../domain/scanner'
 import { istDate } from '../domain/time'
 import { marketRegime, type Regime } from '../domain/regime'
+import { worstOpening } from '../domain/buying'
 import { bookOf, type Book } from '../domain/journal'
 import { applyRules, type RuleInput, type Ruled } from '../domain/rules'
 import { bestPlan, entryOpen, stockNote } from '../domain/words'
@@ -83,7 +84,7 @@ export type Judged = TradePlan & Ruled & { kind: string }
 export function judge(set: CandleSet, rules: RuleInput): Judged[] {
   const ctx = makeContext(set, null)
   const { id, exchange } = set.instrument
-  const at = { lot: isSynthetic(set.source) ? undefined : listingFor(id).lot, exchange, day: istDate(Date.now()) }
+  const at = { lot: isSynthetic(set.source) ? undefined : listingFor(id).lot, exchange, day: istDate(Date.now()), worst: worstOpening(set.candles, rules.sizing.gapDays) }
   const rr: [number, number] = [rules.sizing.rr1, rules.sizing.rr2]
   return STRATEGIES.map((st: Strategy) => { const plan = st.evaluate(set, { rr }, ctx); return { ...plan, ...applyRules(plan, at, rules), kind: st.kind } })
 }

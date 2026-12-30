@@ -1,6 +1,8 @@
+import { exact } from './buying'
 import type { PlanCosts } from './charges'
 import type { Candle } from './types'
 import type { Refusal } from './rules'
+import { isDailyBarClosed, istDate } from './time'
 import type { Sizing, TradePlan } from './trade'
 
 /** What the numbers say, in plain words. Every sentence is built from fixed rules, so the same data always reads the same. */
@@ -49,7 +51,7 @@ export const bestPlan = <P extends Pick<TradePlan, 'state' | 'score'> & { refusa
   [...plans].sort((a, b) => RANK[b.state] - RANK[a.state] || Number(!!a.refusal) - Number(!!b.refusal) || b.score - a.score)[0]
 
 /** An entry that is open now. A signal whose days have run out (old data) is not. */
-export const entryOpen = (p: Pick<TradePlan, 'state' | 'validUntil'>, now: number) => p.state === 'entry_eligible' && now < p.validUntil + 86_400_000
+export const entryOpen = (p: Pick<TradePlan, 'state' | 'validUntil'>, now: number) => p.state === 'entry_eligible' && !isDailyBarClosed(istDate(p.validUntil), now)
 
 type Refusable = TradePlan & { refusal?: Refusal | null }
 /** One line about a watched stock, and why its setup must not be taken, if so. `kind` is the strategy's short name, e.g. Breakout. */
@@ -89,19 +91,21 @@ export interface PlanWords {
   cost: string | null
 }
 /** The plan as sentences. Null when there is no setup to plan for, or its entry has expired. */
-export function planWords(plan: TradePlan, sizing: Sizing | null, riskPct: number, last: number, now: number, costs: PlanCosts | null = null): PlanWords | null {
+export function planWords(plan: TradePlan, sizing: Sizing | null, riskPct: number, last: number, now: number, costs: PlanCosts | null = null, high: number | null = null): PlanWords | null {
   const open = entryOpen(plan, now)
   if ((!open && plan.state !== 'setup_forming') || plan.riskPerShare <= 0 || !sizing) return null
   const n = sizing.shares
   const waits = plan.state === 'setup_forming'
+  const at = high !== null ? `for up to ${exact(high)}` : `near ${say(plan.entry)}`
+  const most = high !== null ? ' at most' : ''
   return {
     title: waits ? 'If it triggers' : 'If you take it',
     first: !waits ? null : plan.entry > last ? `Wait for a close above ${say(plan.entry)}.` : 'Wait until it is confirmed.',
-    buy: n > 0 ? `Buy ${n.toLocaleString('en-IN')} share${n === 1 ? '' : 's'} near ${say(plan.entry)}.` : `Buy near ${say(plan.entry)}.`,
+    buy: n > 0 ? `Buy ${n.toLocaleString('en-IN')} share${n === 1 ? '' : 's'} ${at}.` : `Buy ${at}.`,
     stop: say(plan.stop),
     targets: plan.targets.map(t => say(t.price)),
     cost: n > 0
-      ? `Costs about ${rupees(sizing.capitalNeeded)}. You would lose about ${rupees(sizing.plannedRisk)} if stopped${sizing.limitedBy === 'risk' ? `, ${riskPct}% of your capital` : ''}.${costs ? ` Charges add about ${rupees(costs.stoppedPaise / 100)}.` : ''}`
+      ? `Costs${most} about ${rupees(sizing.capitalNeeded)}. You would lose${most} about ${rupees(sizing.plannedRisk)} if stopped${sizing.limitedBy === 'risk' ? `, ${riskPct}% of your capital` : ''}.${costs ? ` Charges add about ${rupees(costs.stoppedPaise / 100)}.` : ''}`
       : null,
   }
 }

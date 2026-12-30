@@ -8,7 +8,7 @@ const DAY = 86_400_000
 const NOW = Date.parse('2026-12-24T18:00:00+05:30')
 const bars = (closes: number[]): Candle[] => closes.map((c, i) => ({ t: NOW - (closes.length - i) * DAY, o: c, h: c, l: c, c, v: 1, closed: true }))
 const plan = (over: Partial<TradePlan> = {}): TradePlan => ({
-  strategyId: 's', strategyVersion: 1, state: 'entry_eligible', entry: 392, entryZone: [380, 395], stop: 374, targets: [{ rr: 2, price: 428 }, { rr: 3, price: 446 }],
+  strategyId: 's', strategyVersion: 1, state: 'entry_eligible', entry: 392, entryZone: [380, 395], stop: 374, brokenBelow: 374, targets: [{ rr: 2, price: 428 }, { rr: 3, price: 446 }],
   riskPerShare: 18, rewardRisk: 2, score: 80, checks: [{ label: 'a', pass: true, detail: '', weight: 1 }, { label: 'b', pass: false, detail: '', weight: 1 }],
   summary: '', level: null, provisional: false, asOf: NOW, timeframe: '1D', holding: '', validBars: 2, validUntil: NOW + 2 * DAY, ...over,
 })

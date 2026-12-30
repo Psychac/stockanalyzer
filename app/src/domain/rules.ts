@@ -1,4 +1,5 @@
 import type { ChargesConfig, LimitsConfig, RegimeConfig, Sizing as SizingConfig } from '../config/schema'
+import { highestPrice } from './buying'
 import { planCosts, type PlanCosts } from './charges'
 import type { Book } from './journal'
 import type { Regime } from './regime'
@@ -26,9 +27,13 @@ export interface RuleInput {
 export interface Ruled {
   /** Percent of the capital this plan may lose, after the market mood. */
   riskPct: number
+  /** The most to pay for a share, when the entry is open. Shares, charges and losses are worked out at this price, so that no price up to it risks more. */
+  high: number | null
   /** Null when the stop is not below the entry. */
   shares: Sizing | null
   costs: PlanCosts | null
+  /** What is lost, with charges, if it opens as far below the stop as it ever opened below a close. Null when it never did. */
+  gap: { pct: number; lossPaise: number } | null
   refusal: Refusal | null
 }
 
@@ -37,13 +42,19 @@ const times = (n: number) => (Math.floor(n * 10 + 1e-9) / 10).toFixed(1)
 const inr = (paise: number) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`
 
 /** How many shares a plan may buy, what that costs, and whether your rules allow it. */
-export function applyRules(plan: TradePlan, at: { lot?: number; exchange: 'NSE' | 'BSE'; day: string }, rules: RuleInput): Ruled {
+export function applyRules(plan: TradePlan, at: { lot?: number; exchange: 'NSE' | 'BSE'; day: string; /** The worst opening drop, in percent. */ worst?: number | null }, rules: RuleInput): Ruled {
   const { sizing: s, charges, regime, regimeRules } = rules
   const riskPct = regime?.mood === 'caution' ? Number(((s.riskPct * regimeRules.cautionRiskPct) / 100).toFixed(4)) : s.riskPct
-  const shares = plan.riskPerShare > 0 ? sizePosition({ lot: at.lot, capital: s.capital, riskPct, entry: plan.entry, stop: plan.stop, maxPositionPct: s.maxPositionPct }) : null
-  const costs = shares && planCosts(plan, shares.shares, at.exchange, at.day, charges)
+  const buy = (entry: number) => {
+    const shares = plan.riskPerShare > 0 ? sizePosition({ lot: at.lot, capital: s.capital, riskPct, entry, stop: plan.stop, maxPositionPct: s.maxPositionPct }) : null
+    return { shares, costs: shares && planCosts({ ...plan, entry }, shares.shares, at.exchange, at.day, charges) }
+  }
+  const earns = (price: number) => (buy(price).costs?.targets.at(-1)?.rr ?? -Infinity) >= s.minNetReward
+  const high = plan.state === 'entry_eligible' && earns(plan.entry) ? highestPrice(plan, earns) : null
+  const { shares, costs } = buy(high ?? plan.entry)
+  const gapped = at.worst && shares ? planCosts({ entry: high ?? plan.entry, stop: plan.stop * (1 + at.worst / 100), targets: [] }, shares.shares, at.exchange, at.day, charges) : null
   const waits = plan.state === 'entry_eligible' || plan.state === 'setup_forming'
-  return { riskPct, shares, costs, refusal: waits ? refuse(plan, shares, costs, rules) : null }
+  return { riskPct, high, shares, costs, gap: gapped && { pct: at.worst!, lossPaise: gapped.lossPaise }, refusal: waits ? refuse(plan, shares, costs, rules) : null }
 }
 
 /** Percent of the capital, as text. */

@@ -3,6 +3,7 @@ import { STATUSES, type ShortlistStatus } from '../../db/db'
 import { boardWords, isSme } from '../../domain/board'
 import { circuitLock, lockWords } from '../../domain/circuit'
 import { itemKey, studyOf, whyNot, type ChartItem } from '../../domain/chartItems'
+import { buyingDay, exact, orderNote, skipWords } from '../../domain/buying'
 import { isIntraday, rangesFor } from '../../domain/timeframes'
 import type { CandleSet } from '../../domain/types'
 import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords } from '../../domain/words'
@@ -30,7 +31,7 @@ import { LazyPanel } from '../components/LazyPanel'
 import { TradeCard } from '../components/TradeCard'
 import { TradeSheet } from '../components/TradeSheet'
 import { TF_NAME, TimeframeBar, useTimeframeData } from '../components/timeframe'
-import { dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
+import { dateMs, dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
 import { judge, useLiveSince, useRules, useWide, type Judged } from '../hooks'
 
 const PriceChart = lazy(() => import('../components/PriceChart'))
@@ -168,8 +169,8 @@ function StockView({ set }: { set: CandleSet }) {
   const cost = demo ? null : averageOf(positions, id)
   const today = !last.closed && set.source !== 'market'
   const when = today && since ? <><span className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-up" />Live, {timeOnly(since)}</> : today && feed.mode === 'stale' && feed.updatedAt ? <span className="text-warn">Stale, last price at {timeOnly(feed.updatedAt)}</span> : `${last.closed ? 'Close' : 'Last price'} of ${dayLong(last.t)}${demo ? ', demo price' : ''}`
-  const { shares: sizing, costs, riskPct } = plan
-  const planned = planWords(plan, sizing, riskPct, last.c, now, costs)
+  const { shares: sizing, costs, riskPct, high, gap } = plan
+  const planned = planWords(plan, sizing, riskPct, last.c, now, costs, high)
   const refusal = planned && plan.refusal
   const words = refusal ? null : planned
   const brokerName = charges.brokers.find(b => b.id === charges.broker)?.name
@@ -200,6 +201,8 @@ function StockView({ set }: { set: CandleSet }) {
                   {words.first && `${words.first} `}{words.buy} Get out below <span className="text-down">{words.stop}</span>. Aim for <span className="text-up">{words.targets[0]}</span>{words.targets[1] ? `, then ${words.targets[1]}` : ''}.
                 </p>
                 <p className="mt-2.5 text-mute">{words.cost ?? `Your risk and position limits are too small for one ${lot ? `lot of ${lot.toLocaleString('en-IN')} shares` : 'share'} with this stop.`}{isSme(board) && !lot && ' Change the number of shares to whole lots before you order.'}</p>
+                {gap && <p className="mt-2 text-mute">A price can jump past the stop. Its worst opening in the last {rules.sizing.gapDays} sessions was {Math.abs(gap.pct).toFixed(1)}% down; that far below your stop, you would lose about {rupees(gap.lossPaise / 100)} with charges.</p>}
+                {high !== null && sizing!.shares > 0 && <Order plan={plan} id={id} high={high} shares={sizing!.shares} now={now} />}
                 {regime?.mood === 'caution' && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">The market is in Caution, so this plan risks {riskPct}% of your capital instead of {rules.sizing.riskPct}%.</p>}
                 {!regime && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">The market mood is not known, so this plan does not take it into account.</p>}
                 {!demo && !rules.book && <p className="note mt-2">Your limits on open trades and losses are not checked, as your trades are not known here.</p>}
@@ -225,6 +228,7 @@ function StockView({ set }: { set: CandleSet }) {
                   [plan.entry > last.c ? 'Trigger' : 'Entry', `₹${price(plan.entry)}`], ['Entry zone', `${price(plan.entryZone[0])} to ${price(plan.entryZone[1])}`],
                   ['Stop', `₹${price(plan.stop)}`, 'text-down'], ['Risk per share', `₹${price(plan.riskPerShare)}`],
                   ...plan.targets.map(t => [`Target, ${t.rr} times the risk`, `₹${price(t.price)}`, 'text-up'] as const),
+                  high !== null && ['Most to pay', exact(high)],
                   sizing && ['Shares', sizing.shares.toLocaleString('en-IN')], sizing && ['Cost to buy', rupees(sizing.capitalNeeded)],
                   sizing && ['Loss if stopped', rupees(sizing.plannedRisk), 'text-down'], sizing && ['Your risk limit', `${rupees(sizing.riskBudget)} (${riskPct}%)`],
                   costs && ['Charges if stopped', rupees(costs.stoppedPaise / 100)], costs && ['Loss with charges', rupees(costs.lossPaise / 100), 'text-down'],
@@ -232,7 +236,7 @@ function StockView({ set }: { set: CandleSet }) {
                   sizing && ['Shares limited by', sizing.limitedBy === 'capital' ? 'Position size' : 'Risk limit'],
                   ['Usually held', plan.holding], ['Signal from', dateOnly(plan.asOf)], ['Entry valid until about', dateOnly(plan.validUntil)], ['Candles', plan.timeframe === '1D' ? 'Daily' : plan.timeframe],
                 ]} />
-                <p className="note mt-3">Charges are {brokerName}&rsquo;s rates for buying and selling once. A price that jumps past the stop costs more. Change your capital and risk under More, Risk and sizing.</p>
+                <p className="note mt-3">{high !== null && 'Shares, losses and what the targets leave are worked out at the most to pay. '}Charges are {brokerName}&rsquo;s rates for buying and selling once. A price that jumps past the stop costs more. Change your capital and risk under More, Risk and sizing.</p>
               </details>
             )}
           </section>
@@ -241,6 +245,25 @@ function StockView({ set }: { set: CandleSet }) {
         <div><Why plan={plan} /><Delivery set={set} /></div>
       </div>
       <Disclaimer />
+    </>
+  )
+}
+
+/** The order for the next session, to copy into a broker's app. Nothing is sent anywhere. */
+function Order({ plan, id, high, shares, now }: { plan: Judged; id: string; high: number; shares: number; now: number }) {
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null)
+  const day = dayLong(dateMs(buyingDay(plan.asOf, now)))
+  const text = orderNote(plan, { id, shares, high, day })
+  const copy = () => navigator.clipboard.writeText(text).then(() => setCopied('yes'), () => setCopied('no'))
+  return (
+    <>
+      <p className="mt-2 font-semibold">On {day}: {skipWords(plan, high).replace(/^S/, 's')}</p>
+      <details>
+        <summary className="btn-text list-none">Order note</summary>
+        <p className="rounded-xl bg-soft p-3 text-sm whitespace-pre-line select-text">{text}</p>
+        <div className="mt-2 flex items-center gap-3"><button className="btn" onClick={() => void copy()}>Copy</button><span role="status" className="text-sm text-mute">{copied === 'yes' ? 'Copied' : copied === 'no' ? 'Not copied. Select the text instead.' : ''}</span></div>
+        <p className="note mt-2">Only text for your broker&rsquo;s app. Advofin places no order.</p>
+      </details>
     </>
   )
 }
