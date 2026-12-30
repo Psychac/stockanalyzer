@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Trade } from '../../../api/_lib/private/records'
 import { splitTrades, statsOf, statsWords, type Stats } from '../../domain/journal'
 import type { Candle } from '../../domain/types'
 import { useConfig } from '../../stores/config'
-import { followedExchanges, useHoldings } from '../../stores/holdings'
+import { useHoldings } from '../../stores/holdings'
 import { addReview, useJournal } from '../../stores/journal'
 import { useLive } from '../../stores/live'
-import { loadMarketData, useMarket } from '../../stores/market'
+import { useMarket } from '../../stores/market'
 import { back } from '../../stores/nav'
 import { errText } from '../../stores/problems'
 import { Disclaimer, Empty, Facts, Icon, PageTitle, Segmented } from '../components/bits'
@@ -14,7 +14,7 @@ import { Locked } from '../components/Locked'
 import { TradeCard } from '../components/TradeCard'
 import { TradeSheet } from '../components/TradeSheet'
 import { dateOnly, rupees, tone } from '../format'
-import { useBook, useSwing } from '../hooks'
+import { useBook, usePrices, useSwing } from '../hooks'
 
 /** Finished trades shown before asking for the rest. */
 const FEW = 10
@@ -32,9 +32,7 @@ export function JournalPage() {
   // What the cards read their prices from.
   useLive(s => s.sets)
   useLive(s => s.extras)
-  const counts = useMarket(s => s.market.counts)
-  const wanted = followedExchanges().filter(ex => counts[ex] === undefined).join()
-  useEffect(() => { if (wanted) void loadMarketData(wanted.split(',') as ('NSE' | 'BSE')[]) }, [wanted])
+  usePrices()
 
   const account = picked ?? (trades.some(t => t.account === 'real') || !trades.length ? 'real' : 'paper')
   const mine = useMemo(() => trades.filter(t => t.account === account), [trades, account])

@@ -11,6 +11,7 @@ Four destinations: a bar at the bottom on a phone, at the top on a wide screen (
 | `#/markets` | Markets: the day, your stocks, the whole market |
 | `#/stock/NSE:RELIANCE` | The one stock page, for any stock or index, wherever it was opened from |
 | `#/portfolio` | Portfolio: what you hold, and how it is divided |
+| `#/portfolio/metals` | Gold and silver: what to buy this week |
 | `#/swing` | Swing: scanners and their results |
 | `#/swing/journal` | Your trades: open, finished, and what they show (see 4.11). Real money and paper apart, with how much of your limits is used. A trade is added there, or with "I took this trade" on an open plan |
 | `#/swing/test` | Test the strategies: a replay of past days with your own rules (see 4.13) |
@@ -35,6 +36,7 @@ Four destinations: a bar at the bottom on a phone, at the top on a wide screen (
 - What all holdings are worth, the change of the last trading day, the gain or loss against what was paid (without charges), and the day of the prices or how many are live. The day's change covers shares still held; those bought that day count from what they cost.
 - How the value is divided over sectors, groups (long-term or swing) or accounts, as bars. Tapping one shows only its stocks; a sector, a group and an account can be combined.
 - **Too much in one place**: shown when a stock is more than `portfolio.maxStockPct` (12%) or a sector more than `portfolio.maxSectorPct` (30%) of the long-term holdings, with how much it is over. A fund does not count as one company.
+- **Gold and silver**: what to buy of each this week (`src/domain/metals.ts`). Each has a part of all holdings it should be and a range around it (`metals`: gold 10% ± 3, silver 5% ± 2). Below the range it is 1.5 times your usual weekly amount, inside it the usual, above it nothing; above the target by more than 2 times the band it says what to sell. What was bought since Monday is taken off. Funds are known by name, gold bonds too. The usual amounts start empty and are set on the page. It does not check the price against the fund's own value (iNAV), and says so.
 - The stocks, by value: shares, average price, part of the whole, value and gain. One held in several accounts is one line. Tapping it opens its stock page.
 - **Held over 12 months**: how many shares are long-term for tax, which come next and when, and which have no purchase date. The number of months is in the config (`tax.longTermMonths`).
 - **Add a stock you own**: bought, sold or already held; shares, price, date (may be left out for shares already held), charges if known, and the account. Selling more than was held on that day is refused. After a bonus or split the extra shares are added by hand at a price of 0.

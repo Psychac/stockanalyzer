@@ -9,14 +9,15 @@ import { istDate } from '../domain/time'
 import { marketRegime, type Regime } from '../domain/regime'
 import { worstOpening } from '../domain/buying'
 import { bookOf, type Book } from '../domain/journal'
+import { metalPlans, type MetalPlan } from '../domain/metals'
 import { poolOf, swingMoney, type Held, type SwingMoney } from '../domain/portfolio'
 import { applyRules, type RuleInput, type Ruled } from '../domain/rules'
 import { bestPlan, entryOpen, stockNote } from '../domain/words'
 import { useConfig } from '../stores/config'
-import { useHoldings } from '../stores/holdings'
+import { followedExchanges, useHoldings } from '../stores/holdings'
 import { useJournal } from '../stores/journal'
 import { useLive } from '../stores/live'
-import { listingFor, marketSet, useMarket } from '../stores/market'
+import { listingFor, loadMarketData, marketSet, useMarket } from '../stores/market'
 import { isSynthetic } from '../providers/registry'
 import { setFor } from '../stores/stocks'
 import { useWatchlist } from '../stores/watchlist'
@@ -49,6 +50,13 @@ export function heldSet(id: string): CandleSet | undefined {
   return set && !isSynthetic(set.source) ? set : marketSet(id)
 }
 
+/** Load the end-of-day prices of every exchange you follow, hold or trade on, where they are not here yet. */
+export function usePrices() {
+  const counts = useMarket(s => s.market.counts)
+  const wanted = followedExchanges().filter(ex => counts[ex] === undefined).join()
+  useEffect(() => { if (wanted) void loadMarketData(wanted.split(',') as ('NSE' | 'BSE')[]) }, [wanted])
+}
+
 export const NO_SECTOR = 'Sector not known'
 /** What you hold with its latest prices, and how many of those are live. */
 export function useHeld(): { held: Held[]; live: number } {
@@ -71,6 +79,14 @@ export function useHeld(): { held: Held[]; live: number } {
     return { held, live }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [positions, pools, sets, extras, counts])
+}
+
+/** Gold and silver this week. Null when nothing is held. */
+export function useMetals(): MetalPlan[] | null {
+  const { held } = useHeld()
+  const cfg = useConfig(s => s.values.metals)
+  const today = istDate(Date.now())
+  return useMemo(() => metalPlans(held, cfg, today), [held, cfg, today])
 }
 
 /** What is in swing trades and what it is a part of. Null when that is not known. */

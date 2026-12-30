@@ -112,6 +112,18 @@ export type LimitsConfig = z.infer<typeof limits>
 const portfolio = z.strictObject({ maxStockPct: pct.default(12), maxSectorPct: pct.default(30) })
 export type PortfolioConfig = z.infer<typeof portfolio>
 
+const metals = z.strictObject({
+  goldPct: pct.default(10),
+  goldBand: pct.default(3),
+  goldWeekly: fee.default(0),
+  silverPct: pct.default(5),
+  silverBand: pct.default(2),
+  silverWeekly: fee.default(0),
+  belowTimes: z.number().min(1).max(10).default(1.5),
+  sellBands: z.number().min(1).max(10).default(2),
+})
+export type MetalsConfig = z.infer<typeof metals>
+
 const backtest = z.strictObject({
   slippagePct: z.number().min(0).max(5).default(0.1),
   firstTargetPct: pct.default(50),
@@ -139,7 +151,7 @@ const jobs = z.strictObject({
   nightly: z.array(z.string()).refine(ids => new Set(ids).size === ids.length, 'a job is listed twice').default(['ingest']),
 })
 
-export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}), regime: regime.prefault({}), limits: limits.prefault({}), portfolio: portfolio.prefault({}), backtest: backtest.prefault({}) })
+export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}), regime: regime.prefault({}), limits: limits.prefault({}), portfolio: portfolio.prefault({}), metals: metals.prefault({}), backtest: backtest.prefault({}) })
 export type Config = z.infer<typeof configSchema>
 
 export const DEFAULT_CONFIG: Config = configSchema.parse({})

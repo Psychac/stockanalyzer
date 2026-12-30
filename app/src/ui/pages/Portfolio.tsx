@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { worth } from '../../domain/holdings'
 import { holdingPeriods, stakes, tooMuch, totals, valueOf, weights, type Held, type Stake, type Weight } from '../../domain/portfolio'
 import { isFund } from '../../domain/tax'
@@ -8,16 +8,18 @@ import type { ProviderEntry } from '../../providers/entry'
 import { PROVIDERS } from '../../providers/registry'
 import { useConfig } from '../../stores/config'
 import { useCurrentEntry } from '../../stores/connection'
-import { followedExchanges, useHoldings } from '../../stores/holdings'
-import { loadMarketData, useMarket } from '../../stores/market'
+import { useHoldings } from '../../stores/holdings'
+import { useMarket } from '../../stores/market'
+import { go } from '../../stores/nav'
 import { openMarketStock } from '../../stores/stocks'
-import { Change, Disclaimer, Empty, Segmented } from '../components/bits'
+import { Change, Disclaimer, Empty, Icon, Segmented } from '../components/bits'
 import { EntrySheet } from '../components/EntrySheet'
 import { missingWords, POOLS } from '../components/HoldingCard'
 import { ImportSheet } from '../components/ImportSheet'
 import { Locked } from '../components/Locked'
 import { dateMs, dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
-import { NO_SECTOR, useHeld, useLiveSince } from '../hooks'
+import { NO_SECTOR, useHeld, useLiveSince, useMetals, usePrices } from '../hooks'
+import { metalsLine } from './Metals'
 
 /** Weights shown before asking for the rest. */
 const FEW = 4
@@ -32,13 +34,11 @@ export function PortfolioPage() {
   const [adding, setAdding] = useState(false)
   const [from, setFrom] = useState<ProviderEntry | null>(null)
   const [filter, setFilter] = useState<Filter>({})
-  const counts = useMarket(s => s.market.counts)
   const demo = !!useCurrentEntry()?.synthetic
   const since = useLiveSince()
   const loading = useMarket(s => s.market.status === 'loading')
   const { held, live } = useHeld()
-  const wanted = followedExchanges().filter(ex => counts[ex] === undefined).join()
-  useEffect(() => { if (wanted) void loadMarketData(wanted.split(',') as ('NSE' | 'BSE')[]) }, [wanted])
+  usePrices()
 
   if (!open && !held.length) return <Locked known={open === false} what="holdings" />
   const add = (
@@ -78,6 +78,7 @@ export function PortfolioPage() {
         {t.without > 0 && !loading && t.day && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{t.without === 1 ? 'One holding has' : `${t.without} holdings have`} no price in the market data, so the total leaves {t.without === 1 ? 'it' : 'them'} out.</p>}
       </section>
       {t.day && <TooMuch held={held} onSector={sector => setFilter({ sector, pool: LONG })} />}
+      <MetalsLink />
       {t.day && <Weights held={held} filter={picked} onFilter={setFilter} />}
       <section className="card mt-3">
         <div className="flex items-center justify-between gap-3">
@@ -92,6 +93,16 @@ export function PortfolioPage() {
       {sheet}
       <Disclaimer />
     </>
+  )
+}
+
+function MetalsLink() {
+  const plans = useMetals()
+  return plans && (
+    <button className="card mt-3 flex w-full items-center gap-3 text-left" onClick={() => go('portfolio', 'metals')}>
+      <span className="min-w-0 flex-1"><span className="card-title block">Gold and silver</span><span className="note block">{metalsLine(plans)}</span></span>
+      <Icon name="next" className="size-5 text-mute" />
+    </button>
   )
 }
 

@@ -25,6 +25,17 @@ portfolio:
   maxStockPct: 12 # percent of the long-term holdings, in one company
   maxSectorPct: 30 # percent of the long-term holdings, in one sector
 
+# What to buy of gold and silver each week
+metals:
+  goldPct: 10 # percent of all holdings that gold should be
+  goldBand: 3 # points above or below that are fine
+  goldWeekly: 0 # rupees you usually buy each week; 0 is not set
+  silverPct: 5
+  silverBand: 2
+  silverWeekly: 0
+  belowTimes: 1.5 # times the usual amount, when below the range
+  sellBands: 2 # selling some is suggested this many times the band above the target
+
 # How strategies are tested on past prices
 backtest:
   slippagePct: 0.1 # percent, how much worse than the price every order is filled

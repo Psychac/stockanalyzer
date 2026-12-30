@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-/** `sub` is the stock on the stock page (NSE:RELIANCE) and the section under More or Swing. */
+/** `sub` is the stock on the stock page (NSE:RELIANCE) and the section under More, Swing or Portfolio. */
 export type Route = 'markets' | 'portfolio' | 'stock' | 'swing' | 'more'
 export interface Place { route: Route; sub: string | null }
 const ROUTES: Route[] = ['markets', 'portfolio', 'stock', 'swing', 'more']

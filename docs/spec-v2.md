@@ -391,6 +391,8 @@ Phase 5 turns holdings into a portfolio view, adds a watchlist, and produces the
 
 ## Phase 6 — Gold and silver review
 
+*Exception to the build order, 30 Dec 2026: the weekly amounts may be built before the earlier phases are closed. Built, worked out on the device from your holdings, targets and bands. Still to do: the Saturday job with its stored results, the premium to iNAV, the drivers panel and the tilts, which need outside data or a long history.*
+
 Phase 6 suggests each week’s gold and silver ETF buy from your targets and bands, and flags when an ETF trades at a premium.
 
 ### Modules and extension points
@@ -431,7 +433,7 @@ Portfolio → Metals: weight vs target band for each metal, this week’s amount
 
 ### Open items
 
-- Your targets, bands and current weekly amounts.
+- Your current weekly amounts (a setting that starts empty). The default targets and bands are accepted.
 - A free daily source for international gold and silver prices, and whether iNAV is available at end of day.
 
 ## Phase 7 — Fundamentals

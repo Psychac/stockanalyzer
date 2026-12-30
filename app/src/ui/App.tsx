@@ -9,6 +9,7 @@ import { useWatchRows, useWide } from './hooks'
 import { BacktestPage } from './pages/Backtest'
 import { JournalPage } from './pages/Journal'
 import { MarketsPage } from './pages/Markets'
+import { MetalsPage } from './pages/Metals'
 import { MorePage } from './pages/More'
 import { PortfolioPage } from './pages/Portfolio'
 import { StockPage } from './pages/Stock'
@@ -42,7 +43,7 @@ export function App() {
 
   const stock = route === 'stock' && sub
   const tab = route === 'stock' ? 'markets' : route
-  const page = route === 'portfolio' ? <PortfolioPage /> : route === 'swing' ? (sub === 'journal' ? <JournalPage /> : sub === 'test' ? <BacktestPage /> : <SwingPage />) : route === 'more' ? <MorePage sub={sub} /> : wide ? <SideBySide id={sub} /> : stock ? <StockPage id={stock} /> : <MarketsPage />
+  const page = route === 'portfolio' ? (sub === 'metals' ? <MetalsPage /> : <PortfolioPage />) : route === 'swing' ? (sub === 'journal' ? <JournalPage /> : sub === 'test' ? <BacktestPage /> : <SwingPage />) : route === 'more' ? <MorePage sub={sub} /> : wide ? <SideBySide id={sub} /> : stock ? <StockPage id={stock} /> : <MarketsPage />
 
   if (wide) {
     return (
@@ -61,7 +62,7 @@ export function App() {
   }
   return (
     <div className="flex min-h-full flex-col">
-      {searching ? <div className="px-4 pt-2"><SearchBox autoFocus onDone={() => setSearching(false)} /></div> : !stock && !((route === 'more' || route === 'swing') && sub) && (
+      {searching ? <div className="px-4 pt-2"><SearchBox autoFocus onDone={() => setSearching(false)} /></div> : !stock && !((route === 'more' || route === 'swing' || route === 'portfolio') && sub) && (
         <header className="flex min-h-12 items-center justify-between gap-2 pt-2 pr-1.5 pl-5"><DataLine /><button className="icon-btn" aria-label="Search stocks" onClick={() => setSearching(true)}><Icon name="search" /></button></header>
       )}
       <main className={`flex-1 px-4 pt-1.5 pb-28 ${searching ? 'hidden' : ''}`}><FeedBanner /><div key={`${route}/${sub ?? ''}`} className="rise">{page}</div></main>
