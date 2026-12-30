@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { STATUSES, type ShortlistItem } from '../../db/db'
 import { marks } from '../../domain/board'
 import { circuitLock, lockMark } from '../../domain/circuit'
+import { watchMark } from '../../domain/surveillance'
 import { exact } from '../../domain/buying'
 import { breadthWords, company, marketWords, say } from '../../domain/words'
 import { istDate } from '../../domain/time'
@@ -12,7 +13,7 @@ import { staleNote } from '../../market/freshness'
 import { isSynthetic } from '../../providers/registry'
 import { useCurrentEntry } from '../../stores/connection'
 import { useLive } from '../../stores/live'
-import { listingFor, useMarket } from '../../stores/market'
+import { listingFor, useMarket, watchFor } from '../../stores/market'
 import { go } from '../../stores/nav'
 import { openChart, openIndex, openMarketStock } from '../../stores/stocks'
 import { AreaLine, Change, Disclaimer, Empty, Icon, NoData, Segmented, Skeleton, Sparkline, exchangeOf } from '../components/bits'
@@ -156,6 +157,7 @@ function NeedsYou({ rows }: { rows: WatchRow[] }) {
 function Watchlist({ rows, onRemove }: { rows: WatchRow[]; onRemove: (r: WatchRow) => void }) {
   const { group } = useGroup()
   const loading = useMarket(s => s.market.status === 'loading')
+  useMarket(s => s.surveillance) // the marks below
   if (!rows.length) {
     return (
       <div className="mt-3">
@@ -184,7 +186,7 @@ function Watchlist({ rows, onRemove }: { rows: WatchRow[]; onRemove: (r: WatchRo
             <button className="row" onClick={() => openStock(r.item.instrumentId)}>
               <span className="min-w-0 flex-1 py-2">
                 <span className="line-clamp-2 text-base font-semibold leading-snug">{nameOf(r)}</span>
-                <span className={r.needsYou ? 'block text-[13px] font-semibold leading-snug' : 'note block'}>{r.set || r.index ? r.note : loading ? 'Loading prices…' : 'Tap to load its prices'}{!r.index && marks(r.item.instrumentId, isSynthetic(r.set?.source ?? 'market') ? undefined : r.set?.instrument.board ?? listingFor(r.item.instrumentId).board)}{r.set && lockMark(circuitLock(r.set.candles))}</span>
+                <span className={r.needsYou ? 'block text-[13px] font-semibold leading-snug' : 'note block'}>{r.set || r.index ? r.note : loading ? 'Loading prices…' : 'Tap to load its prices'}{!r.index && marks(r.item.instrumentId, isSynthetic(r.set?.source ?? 'market') ? undefined : r.set?.instrument.board ?? listingFor(r.item.instrumentId).board)}{!r.index && !isSynthetic(r.set?.source ?? 'market') && watchMark(watchFor(r.item.instrumentId))}{r.set && lockMark(circuitLock(r.set.candles))}</span>
               </span>
               {r.last > 0 && <>{r.spark.length > 1 && <Sparkline values={r.spark} plain={isGauge(r.item.instrumentId)} />}<span className="w-[76px] shrink-0 text-right"><span className="block text-base font-semibold">{price(r.last)}</span>{isGauge(r.item.instrumentId) ? <span className="text-[13px] font-semibold text-mute">{pct(r.changePct)}</span> : <Change value={r.changePct} />}</span></>}
             </button>

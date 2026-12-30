@@ -4,12 +4,13 @@ import { EXCHANGES, admissible, applyDay, cutFrom, emptyHistory, lastDate, merge
 import { buildPulse, type Pulse } from './pulse.js'
 import { afterClose, latestOf } from './refresh.js'
 import { buildSearchIndex, enrichHistory, enrichRow, type Meta } from './meta.js'
+import { buildSurveillance } from './surveillance.js'
 import { emptyManifest, type FileRef, type Manifest, type Store } from './store.js'
 import { holidayOn, isTradingDay, isWeekend } from '../../../src/domain/calendar.js'
 import { DEFAULT_CONFIG, type MarketConfig } from '../../../src/config/schema.js'
 import { registry } from '../registry.js'
 import type { SourceReport } from '../job.js'
-import type { CompanySource, IndexBars, IndexSource, Net, PriceSource, Source } from '../source.js'
+import type { CompanySource, IndexBars, IndexSource, Net, PriceSource, Source, SurveillanceSource } from '../source.js'
 import entries from '../sources/index.js'
 
 /**
@@ -32,6 +33,7 @@ export const SOURCES = registry<Source>('source', entries)
 const PRICES = SOURCES.list.filter((s): s is PriceSource => s.kind === 'prices')
 const INDEX_BARS = SOURCES.list.filter((s): s is IndexSource => s.kind === 'indices')
 const COMPANIES = SOURCES.list.filter((s): s is CompanySource => s.kind === 'companies')
+const SURVEILLANCE = SOURCES.list.filter((s): s is SurveillanceSource => s.kind === 'surveillance')
 
 export interface Deps extends Net {
   store: Store
@@ -87,6 +89,8 @@ export interface Result {
   industryIssues?: string[]
   /** Indices that failed to load or end before the stocks do. They keep their last known bars, under their own date. */
   indexIssues?: string[]
+  /** Why the surveillance list is older than it should be. The last one stays, under its own date. */
+  surveillanceIssue?: string
   latestDate: string | null
   wrote: string[]
 }
@@ -121,7 +125,7 @@ async function fetchDay(deps: Deps, source: PriceSource, date: string, config: M
 }
 
 const filesOf = (x: Manifest): string[] => [
-  ...Object.values(x.snapshots).map(r => r?.file), ...x.deltas.map(d => d.file), x.search?.file, x.pulse?.file, x.indices?.file, x.meta?.file,
+  ...Object.values(x.snapshots).map(r => r?.file), ...x.deltas.map(d => d.file), x.search?.file, x.pulse?.file, x.indices?.file, x.surveillance?.file, x.meta?.file,
 ].filter((f): f is string => !!f)
 
 type Histories = Record<Exchange, History>
@@ -201,6 +205,40 @@ async function refreshIndices(deps: Deps, target: string, stocksDate: string, pr
   if (file === previous.indices?.file) return { issues, file: null }
   const url = await deps.store.putJson(file, { date, items } satisfies IndexFile)
   return { issues, file: { file, date } satisfies FileRef, url }
+}
+
+/**
+ * The surveillance list of the newest session that has one. It can come out after the prices, so a day without it is not a fault
+ * until the day is over, and an earlier session's list is better than the one published before it.
+ */
+async function refreshSurveillance(deps: Deps, sessions: string[], meta: Meta | null, previous: Manifest, config: MarketConfig, report: (r: SourceReport) => void): Promise<{ issue?: string; file?: FileRef; url?: string }> {
+  const had = previous.surveillance?.date ?? ''
+  const days = sessions.filter(d => d > had).slice(-config.waitDays).reverse()
+  let issue: string | undefined
+  for (const source of SURVEILLANCE) {
+    for (const date of days) {
+      let nse: ReturnType<SurveillanceSource['parse']>
+      try {
+        const r = await source.fetch(deps, date, config)
+        if (r.status === 404 || (r.status === 200 && /^\s*</.test(r.text))) {
+          if (date < istDay(deps.now())) issue ??= `there is none for ${date}`
+          continue
+        }
+        if (r.status !== 200) throw new Error(`HTTP ${r.status}`)
+        nse = source.parse(r)
+        if (!nse) throw new Error('unexpected columns')
+      } catch (e) {
+        issue = `${date}: ${e instanceof Error ? e.message : String(e)}`
+        report({ id: source.id, error: issue })
+        return { issue }
+      }
+      report({ id: source.id, day: date })
+      const list = buildSurveillance(date, nse, meta)
+      const file = `surveillance-${date}-${createHash('sha256').update(JSON.stringify(list)).digest('hex').slice(0, 8)}.json.gz`
+      return { issue, file: { file, date }, url: await deps.store.putJson(file, list) }
+    }
+  }
+  return { issue }
 }
 
 /** Publish `manifest`, then delete what was retired long enough ago. Files in `drop` are retired now. */
@@ -328,18 +366,33 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   if (!newDays.length && !metaFresh) {
     // Indices are fetched again here when they are behind, so they catch up without waiting for the exchange files: the stocks
     // are only known once NSE and BSE publish, but an index bar for today exists as soon as the session is over.
+    const late: ['indices' | 'surveillance', FileRef, string][] = []
     const ixDate = previous.indices?.date ?? ''
     const target = afterClose(t0) && today > (previous.latestDate ?? '') ? today : previous.latestDate
     if (!rebuild && previous.latestDate && target && ixDate < target) {
       const ix = await refreshIndices(deps, target, previous.latestDate, previous, config, report)
       if (ix.issues.length) res.indexIssues = ix.issues
-      if (ix.file) {
-        const urls = { ...previous.urls, [ix.file.file]: ix.url }
-        const old = previous.indices ? [previous.indices.file] : []
-        for (const f of old) delete urls[f]
-        res.wrote.push(ix.file.file, 'manifest.json')
-        await publish(deps, { ...previous, indices: ix.file, urls, updatedAt: new Date(deps.now()).toISOString() }, old)
+      if (ix.file) late.push(['indices', ix.file, ix.url])
+    }
+    // The surveillance list too, which can come out after the prices.
+    if (!rebuild) {
+      const sv = await refreshSurveillance(deps, h.NSE.dates, meta, previous, config, report)
+      if (sv.issue) res.surveillanceIssue = sv.issue
+      if (sv.file) late.push(['surveillance', sv.file, sv.url!])
+    }
+    if (late.length) {
+      const urls = { ...previous.urls }
+      const fresh: Manifest = { ...previous, urls, updatedAt: new Date(deps.now()).toISOString() }
+      const old: string[] = []
+      for (const [part, ref, url] of late) {
+        const was = previous[part]
+        if (was) { old.push(was.file); delete urls[was.file] }
+        urls[ref.file] = url
+        fresh[part] = ref
+        res.wrote.push(ref.file)
       }
+      res.wrote.push('manifest.json')
+      await publish(deps, fresh, old)
     }
     return finish()
   }
@@ -422,6 +475,17 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
       // Nothing newer: keep what is published (a rebuild starts from an empty manifest, so it has to be carried over).
       next.indices = previous.indices
       urls[previous.indices.file] = previous.urls[previous.indices.file]
+    }
+    const sv = await refreshSurveillance(deps, h.NSE.dates, meta, previous, config, report)
+    if (sv.issue) res.surveillanceIssue = sv.issue
+    if (sv.file) {
+      urls[sv.file.file] = sv.url!
+      res.wrote.push(sv.file.file)
+      if (previous.surveillance) stale.push(previous.surveillance.file)
+      next.surveillance = sv.file
+    } else if (previous.surveillance) {
+      next.surveillance = previous.surveillance
+      urls[previous.surveillance.file] = previous.urls[previous.surveillance.file]
     }
   }
 

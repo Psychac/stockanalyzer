@@ -1,8 +1,9 @@
 import { applyDay, boardNow, type DayRow, type Exchange, type History } from '../../api/_lib/data/history'
 import type { Board } from '../domain/board'
+import type { Surveillance } from '../domain/surveillance'
 import { UNCLASSIFIED, type Candle, type CandleSet, type Instrument } from '../domain/types'
 import { sessionOpen } from '../domain/time'
-import { REFRESH_COOLDOWN_MS, lagging, latestOf, needsRefresh } from '../../api/_lib/data/refresh'
+import { cooldownFor, lagging, latestOf, needsRefresh } from '../../api/_lib/data/refresh'
 
 /** What `GET /api/data/manifest` returns. Mirrors the server's type (which cannot be imported: it pulls in Node modules). */
 export interface Manifest {
@@ -12,6 +13,7 @@ export interface Manifest {
   snapshots: Partial<Record<Exchange, { file: string; date: string; rev?: number }>>
   deltas: { file: string; date: string; ex: Exchange }[]
   indices: { file: string; date: string } | null
+  surveillance?: { file: string; date: string } | null
   search?: { file: string; date: string; rev?: number } | null
   pulse?: { file: string; date: string; rev?: number } | null
   rev?: number
@@ -66,7 +68,7 @@ const ASKED_KEY = 'refreshAskedAt'
 export async function catchUp(m: Manifest, now = Date.now(), post: (url: string) => Promise<{ changed?: boolean }> = realRefresh): Promise<boolean> {
   if (!needsRefresh(m, now)) return false
   try {
-    if (now - Number(localStorage.getItem(ASKED_KEY) ?? 0) < REFRESH_COOLDOWN_MS) return false
+    if (now - Number(localStorage.getItem(ASKED_KEY) ?? 0) < cooldownFor(m, now)) return false
     localStorage.setItem(ASKED_KEY, String(now))
   } catch { /* storage unavailable: the backend limit still applies */ }
   try { return !!(await post('/api/data/refresh')).changed } catch { return false }
@@ -141,6 +143,12 @@ export async function fetchIndexBars(m: Manifest, net: Net = realNet): Promise<{
 export async function fetchPulse(m: Manifest, net: Net = realNet): Promise<Pulse | null> {
   const f = m.pulse?.file
   return f && m.urls[f] ? net.gz<Pulse>(m.urls[f]) : null
+}
+
+/** Which stocks are under surveillance. Null when not published yet. */
+export async function fetchSurveillance(m: Manifest, net: Net = realNet): Promise<Surveillance | null> {
+  const f = m.surveillance?.file
+  return f && m.urls[f] ? net.gz<Surveillance>(m.urls[f]) : null
 }
 
 export type SearchItem = [id: string, symbol: string, name: string, isin: string, sector: string, board?: Board]

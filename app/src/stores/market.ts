@@ -1,10 +1,11 @@
 import { create } from 'zustand'
 import { boardNow, type Exchange, type History } from '../../api/_lib/data/history'
 import type { Board } from '../domain/board'
+import { watchOf, type Surveillance, type Watch } from '../domain/surveillance'
 import type { Candle, CandleSet } from '../domain/types'
 import { clearMarketCache, loadMarketMeta, marketCache, type MarketMeta } from '../db/db'
 import { latestOf } from '../../api/_lib/data/refresh'
-import { MarketUnavailable, behindNote, catchUp, fetchIndexBars, fetchManifest, fetchPulse, fetchSearchIndex, realNet, syncExchange, toCandleSet, type Pulse, type SearchItem } from '../market/client'
+import { MarketUnavailable, behindNote, catchUp, fetchIndexBars, fetchManifest, fetchPulse, fetchSearchIndex, fetchSurveillance, realNet, syncExchange, toCandleSet, type Manifest, type Pulse, type SearchItem } from '../market/client'
 import { loadMaster } from '../providers/breeze/master'
 import { clearProblem, errText, reportProblem } from './problems'
 
@@ -26,13 +27,15 @@ interface MarketState {
   indexSpark: Record<string, number[]>
   /** Whole-market summary; null until published. */
   pulse: Pulse | null
+  /** Undefined until asked for; null when there is none or it could not be read. */
+  surveillance: Surveillance | null | undefined
   /** What is saved on this device for each exchange. */
   marketMeta: Partial<Record<Exchange, MarketMeta>>
 }
 
 export const useMarket = create<MarketState>(() => ({
   market: { status: 'idle', message: null, progress: null, date: null, counts: {} },
-  searchIndex: null, marketSectors: [], indexHistory: new Map(), indexSpark: {}, publishedDate: null, behind: null, pulse: null, marketMeta: {},
+  searchIndex: null, marketSectors: [], indexHistory: new Map(), indexSpark: {}, publishedDate: null, behind: null, pulse: null, surveillance: undefined, marketMeta: {},
 }))
 const get = useMarket.getState
 const set = useMarket.setState
@@ -71,6 +74,15 @@ export const isinFor = (id: string): string | undefined =>
 export function listingFor(id: string): { board?: Board; lot?: number } {
   const s = historyOf(exchangeOf(id))?.stocks[id]
   return s ? { board: boardNow(s), lot: s.lot } : { board: get().searchIndex?.find(i => i[0] === id)?.[5] }
+}
+
+/** Whether an exchange is watching this stock. Undefined while there is no list, or a BSE stock's ISIN is still to be loaded. */
+export function watchFor(id: string): Watch | undefined {
+  const list = get().surveillance
+  if (!list) return undefined
+  if (id.startsWith('NSE:')) return watchOf(list, id)
+  const isin = isinFor(id)
+  return isin || historyOf('BSE')?.stocks[id] ? watchOf(list, id, isin) : undefined
 }
 
 /**
@@ -150,6 +162,19 @@ async function fetchIndex() {
 
 const INDICES = 'Index levels'
 const PULSE = 'Market summary'
+const SURVEILLANCE = 'Surveillance list'
+
+/** Which stocks an exchange is watching. When it cannot be read, the list already here stays, under its own date. */
+export async function loadSurveillance(manifest?: Manifest) {
+  try {
+    set({ surveillance: (await fetchSurveillance(manifest ?? (await fetchManifest()))) ?? get().surveillance ?? null })
+    clearProblem(SURVEILLANCE)
+  } catch (e) {
+    set({ surveillance: get().surveillance ?? null })
+    reportProblem(SURVEILLANCE, e)
+  }
+}
+
 /**
  * Index bars and the market summary: small files, so they load at startup for every data source. What is published shows right
  * away; if the backend then picks up today's close, the indices and any loaded stocks update.
@@ -164,6 +189,7 @@ export async function loadIndices(askBackend = true) {
       const exs = Object.keys(histories) as Exchange[]
       if (exs.length) void loadMarketData(exs)
     })
+    void loadSurveillance(manifest)
     void fetchPulse(manifest).then(pulse => { if (pulse) set({ pulse }); clearProblem(PULSE) }).catch(e => reportProblem(PULSE, e))
     const items = await fetchIndexBars(manifest)
     if (items.length) {

@@ -19,6 +19,8 @@ export interface Manifest {
   deltas: (FileRef & { ex: Part })[]
   /** `date` is the last session every index has; some may be newer. */
   indices: FileRef | null
+  /** Which stocks are under surveillance. NSE's list can come out hours after the prices, so it has a date of its own. */
+  surveillance?: FileRef | null
   /** Company metadata (ISIN, names, industries) and the search list, both rebuilt when a snapshot is written. */
   meta: FileRef | null
   search: FileRef | null

@@ -1,4 +1,5 @@
 import type { MarketConfig } from '../../src/config/schema.js'
+import type { Surveillance } from '../../src/domain/surveillance.js'
 import type { Exchange } from './data/history.js'
 import type { Meta } from './data/meta.js'
 import type { Parsed } from './data/parse.js'
@@ -39,5 +40,8 @@ export type IndexSource<Raw = unknown> = Base<'indices', Raw, (IndexBars | { id:
  */
 export type CompanySource<Raw = unknown> = Base<'companies', Raw, Omit<Meta, 'date'> & { problems?: string[] }>
 
+/** Which stocks are under surveillance on a day: symbol -> codes (see domain/surveillance.ts). Null when the columns are not the expected ones. */
+export type SurveillanceSource = Base<'surveillance', Fetched, Surveillance['nse'] | null>
+
 /** Where published market data comes from. Each file in `sources/` default-exports one. */
-export type Source = PriceSource | IndexSource | CompanySource
+export type Source = PriceSource | IndexSource | CompanySource | SurveillanceSource

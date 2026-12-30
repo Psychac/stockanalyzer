@@ -47,6 +47,8 @@ Merge only `advofin-phase-2-indicators`. It has everything built so far, all of 
 - [ ] After the rebuild, no warning says "Industries could not all be read". *(The Microcap 250 list has not been downloaded from here.)*
 - [ ] An NSE SME stock shows its company name, not only its symbol, and is marked SME in search and on its page. *(Names come from Upstox, whose codes for SME stocks are assumed.)*
 - [ ] Under More → **Scanners and market**, turn on **Include SME stocks** and run a scan on BSE: SME stocks can appear, marked. Turn it off again if you do not want them.
+- [ ] **Surveillance.** After the nightly run, More → Data and jobs says the NSE surveillance list is Working. *(It was only downloaded from the home PC, not yet from Vercel.)* A stock on NSE's ASM list says so on its page, with the stage and the day of the list, and has the mark ASM in Your stocks.
+- [ ] Run a scan on BSE: under the results it says how many stocks were left out as under surveillance or with unknown status. They can be included under More → **Scanners and market**.
 - [ ] More → **Data and jobs**, after a run: every line under **Sources** says Working, with the time and the day of its data. *("Not known yet" is normal until the first run.)*
 - [ ] **Fetch again**: pick a day about a week back. It ends with "Fetched again from …", and a stock you know has the same prices as before.
 - [ ] **Market holidays** there matches the exchange's list for 2027.

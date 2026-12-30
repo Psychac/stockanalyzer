@@ -8,6 +8,7 @@ import { DEFAULT_CONFIG } from '../../../src/config/schema.js'
 import { describe as describeRun, ingestJob } from '../jobs/ingest.js'
 import { buildSearchIndex, type Meta } from './meta.js'
 import { memoryStore } from './store.js'
+import type { Surveillance } from '../../../src/domain/surveillance.js'
 import { buildPulse } from './pulse.js'
 import { needsRefresh } from './refresh.js'
 
@@ -210,7 +211,8 @@ describe('history', () => {
 
 /** Fake exchanges: a map of date -> {nse, bse} availability, with a settable "now". */
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
-function world(opts: { today: string; metaFails?: boolean; htmlHolidays?: string[]; holidays?: string[]; nseOnly?: string[]; stale?: string[]; fail?: string[]; bseFails?: string[]; hour?: string; indexLast?: string; indexFails?: string[] }) {
+const surveillanceCsv = (asm: number) => ({ status: 200, text: `Symbol,GSM,Long_Term_Additional_X (Long Term ASM),Short_Term_Additional_X (Short Term ASM),ESM\nAAA,100,${asm},100,100\n` })
+function world(opts: { today: string; surveillance?: (d: string) => { status: number; text: string } | undefined; metaFails?: boolean; htmlHolidays?: string[]; holidays?: string[]; nseOnly?: string[]; stale?: string[]; fail?: string[]; bseFails?: string[]; hour?: string; indexLast?: string; indexFails?: string[] }) {
   const calls: string[] = []
   const nowMs = Date.parse(`${opts.today}T${opts.hour ?? '14:30'}:00Z`)
   const dateOf = (url: string) => {
@@ -222,6 +224,8 @@ function world(opts: { today: string; metaFails?: boolean; htmlHolidays?: string
     if (url.includes('niftyindices')) {
       return opts.metaFails ? { status: 503, text: '' } : { status: 200, text: 'Company Name,Industry,Symbol,Series,ISIN Code\nAAA Industries Ltd.,Capital Goods,AAA,EQ,INE000A01000\n' }
     }
+    const reg = /REG1_IND(\d{2})(\d{2})(\d{2})\.csv/.exec(url)
+    if (reg) return (opts.surveillance ?? (() => surveillanceCsv(100)))(`20${reg[3]}-${reg[2]}-${reg[1]}`) ?? { status: 404, text: '' }
     const d = dateOf(url)
     const isNse = url.includes('nsearchives')
     if (opts.fail?.includes(d) || (!isNse && opts.bseFails?.includes(d))) return { status: 503, text: '' }
@@ -314,16 +318,16 @@ describe('ingest', () => {
     const before = store.puts()
     const r = await advance({ store, ...world({ today: '2026-10-28' }) })
     expect(r.applied).toEqual(['2026-10-28'])
-    expect(r.wrote).toEqual(['delta-NSE-2026-10-28.json.gz', 'delta-BSE-2026-10-28.json.gz', 'pulse-2026-10-28-r1.json.gz', store.manifest()!.indices!.file, 'manifest.json'])
-    expect(store.puts() - before).toBe(5)
+    expect(r.wrote).toEqual(['delta-NSE-2026-10-28.json.gz', 'delta-BSE-2026-10-28.json.gz', 'pulse-2026-10-28-r1.json.gz', store.manifest()!.indices!.file, store.manifest()!.surveillance!.file, 'manifest.json'])
+    expect(store.puts() - before).toBe(6)
     expect(store.files.has('pulse-2026-10-27-r1.json.gz')).toBe(true) // replaced, but a cached manifest may still point at it
     expect(store.manifest()!.deltas.map(d => d.date)).toEqual(['2026-10-28', '2026-10-28'])
-    expect(store.manifest()!.retired!.map(r => r.file.slice(0, 18)).sort()).toEqual(['indices-2026-10-27', 'pulse-2026-10-27-r'])
+    expect(store.manifest()!.retired!.map(r => r.file.slice(0, 18)).sort()).toEqual(['indices-2026-10-27', 'pulse-2026-10-27-r', 'surveillance-2026-'])
 
     const again = await advance({ store, ...world({ today: '2026-10-28' }) })
     expect(again.applied).toEqual([])
     expect(again.stopped).toBeNull()
-    expect(store.puts() - before).toBe(5) // nothing written
+    expect(store.puts() - before).toBe(6) // nothing written
   })
 
   it('rebuilds the same history from snapshot plus deltas as from scratch', async () => {
@@ -583,6 +587,58 @@ describe('indices', () => {
   })
 })
 
+describe('surveillance list', () => {
+  const csv = surveillanceCsv
+  const read = async (store: ReturnType<typeof memoryStore>) => store.getJson<Surveillance>(store.manifest()!.surveillance!.file)
+
+  it('is published with the prices, for both exchanges', async () => {
+    const store = memoryStore()
+    const r = await advance({ store, ...world({ today: '2026-10-28', surveillance: () => csv(1) }) }, { startDate: '2026-10-27' })
+    expect(await read(store)).toEqual({ date: '2026-10-28', nse: { AAA: 'L1' }, isin: { INE000A01000: 'L1' } })
+    expect(r.surveillanceIssue).toBeUndefined()
+    expect(r.sources.find(s => s.id === 'surveillance')).toEqual({ id: 'surveillance', day: '2026-10-28' })
+  })
+  it('comes later the same evening when it was not out yet, and until then the last one stays', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-27', surveillance: () => csv(100) }) }, { startDate: '2026-10-27' })
+    const early = await advance({ store, ...world({ today: '2026-10-28', surveillance: d => (d < '2026-10-28' ? csv(100) : undefined) }) })
+    expect(early.surveillanceIssue).toBeUndefined()
+    expect(store.manifest()).toMatchObject({ latestDate: '2026-10-28', surveillance: { date: '2026-10-27' } })
+    expect(await read(store)).toMatchObject({ date: '2026-10-27' })
+    const evening = Date.parse('2026-10-28T19:29:00+05:30')
+    expect(needsRefresh(store.manifest(), evening)).toBe(false)
+    expect(needsRefresh(store.manifest(), evening + 60_000)).toBe(true)
+    const later = await advance({ store, ...world({ today: '2026-10-28', surveillance: () => csv(2) }) })
+    expect(later.applied).toEqual([])
+    expect(await read(store)).toMatchObject({ date: '2026-10-28', nse: { AAA: 'L2' } })
+    for (const f of Object.keys(store.manifest()!.urls)) expect(store.files.has(f), f).toBe(true)
+  })
+  it('takes the newest there is when the last session has none, and says so once that day is over', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-28', surveillance: () => undefined }) }, { startDate: '2026-10-26' })
+    expect(store.manifest()!.surveillance).toBeUndefined()
+    const r = await advance({ store, ...world({ today: '2026-10-29', holidays: ['2026-10-29'], surveillance: d => (d === '2026-10-27' ? csv(1) : undefined) }) })
+    expect(store.manifest()!.surveillance!.date).toBe('2026-10-27')
+    expect(r.surveillanceIssue).toBe('there is none for 2026-10-28')
+    expect(describeRun(r).warnings).toContain('The surveillance list is not up to date: there is none for 2026-10-28')
+  })
+  it('never holds up the prices, and stays as it was when the file cannot be read or during a rebuild', async () => {
+    const store = memoryStore()
+    await advance({ store, ...world({ today: '2026-10-27', surveillance: () => csv(1) }) }, { startDate: '2026-10-26' })
+    const { file } = store.manifest()!.surveillance!
+    for (const bad of [{ status: 403, text: '' }, { status: 200, text: 'a,b\n1,2' }]) {
+      const s = memoryStore()
+      const r = await advance({ store: s, ...world({ today: '2026-10-28', surveillance: () => bad }) }, { startDate: '2026-10-28' })
+      expect(r.latestDate).toBe('2026-10-28')
+      expect(r.sources.find(x => x.id === 'surveillance')!.error).toMatch(/^2026-10-28: (HTTP 403|unexpected columns)$/)
+    }
+    await advance({ store, ...world({ today: '2026-10-27', surveillance: () => undefined }) }, { rebuild: true, startDate: '2026-10-26' })
+    expect(store.manifest()!.surveillance!.file).toBe(file)
+    expect(store.manifest()!.urls[file]).toBeTruthy()
+    expect(store.files.has(file)).toBe(true)
+  })
+})
+
 describe('metadata: ISIN, names, industry, search list', () => {
   it('fills NSE ISIN and name from the instrument master, industry by ISIN for both exchanges, and ignores bonds and derivatives', async () => {
     const store = memoryStore()
@@ -650,8 +706,8 @@ describe('rebuild', () => {
     expect(now.rev).toBe(old.rev + 1)
     const nse = await store.getJson<{ dates: string[] }>(now.snapshots.NSE!.file)
     expect(nse!.dates).toHaveLength(3)
-    // Metadata is still valid and the indices have not changed, so both are kept.
-    expect(now.retired!.map(r => r.file).sort()).toEqual(oldFiles.filter(f => !f.startsWith('meta-') && !f.startsWith('indices-')).sort())
+    // Metadata is still valid, and the indices and the surveillance list have not changed, so they are kept.
+    expect(now.retired!.map(r => r.file).sort()).toEqual(oldFiles.filter(f => !/^(meta|indices|surveillance)-/.test(f)).sort())
     expect(now.meta).toEqual(old.meta)
     // Every file the manifest points at must be downloadable: a missing url is what made the index strip vanish.
     expect(now.urls[now.indices!.file]).toBeTruthy()

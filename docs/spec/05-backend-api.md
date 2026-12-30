@@ -7,7 +7,7 @@ Vercel serverless functions under `app/api/`. Public market data is in Vercel Bl
 | Endpoint | Auth | Purpose |
 |---|---|---|
 | `GET /api/data/manifest` | Public | Current manifest: which data files exist and their public URLs. 200 with the manifest; 404 if nothing is published or no Blob store is connected; 502 on a storage error. Edge-cached (`s-maxage=300`, `stale-while-revalidate=3600`). |
-| `GET /api/data/refresh` | Public | Catch-up when the app is opened while the data is behind. Runs the ingest job for up to 35 s, at most once in 10 minutes; does nothing when the data is current. |
+| `GET /api/data/refresh` | Public | Catch-up when the app is opened while the data is behind. Runs the ingest job for up to 35 s, at most once in 10 minutes (once an hour when only the surveillance list is behind, from 19:30 on); does nothing when the data is current. |
 | `GET /api/jobs` | Signed-in cookie | The jobs with their Run now options, the latest 30 runs, and for each source when it last worked, its newest day and its last problem. |
 | `POST /api/jobs` | Signed-in cookie | Body `{job, params, resume}`. Runs it for up to 240 s and answers `{state, summary, warnings, run}`; while `state` is `more`, call again with `resume: true`. 400 bad parameters, 404 no such job, 409 already running, 429 not needed yet, 502 the job failed. |
 | `GET /api/jobs?nightly=1` | `Authorization: Bearer $CRON_SECRET` only | The cron. Runs the jobs listed in the config (`jobs.nightly`), one after another. 502 if one failed. |
@@ -54,11 +54,12 @@ Its result is put into words for the run history by `api/_lib/jobs/ingest.ts`.
 | `delta-<EX>-<date>.json.gz` | One exchange, one day: `DayRow[]` |
 | `snapshot-<EX>-INACTIVE-…`, `delta-<EX>-INACTIVE-…` | The same for stocks that no longer trade enough. Only the ingest reads them |
 | `indices-<date>-<hash>.json.gz` | Index OHLC bars (about 270 each). `<date>` is the last session every index has; one that lags or fails keeps its older bars and is asked for again |
+| `surveillance-<date>-<hash>.json.gz` | ASM, GSM and ESM codes by NSE symbol and by ISIN (about 32 KB). `<date>` is the day of NSE's list, which can come out after the prices |
 | `search-<date>-r<rev>.json.gz` | `[id, symbol, name, isin, sector]` per stock |
 | `meta-<date>-r<rev>.json.gz` | NSE symbol to ISIN and name; ISIN to industry |
 | `pulse-<date>-r<rev>.json.gz` | Breadth, 52-week highs and lows, top movers per exchange |
 
-Manifest fields: `version`, `dataVersion`, `latestDate`, `latest{NSE,BSE}` (the last day of each exchange), `snapshots{NSE,BSE,NSE-INACTIVE,BSE-INACTIVE}`, `deltas[]`, `indices`, `meta`, `search`, `pulse`, `rev`, `updatedAt`, `urls{file: publicUrl}`, `retired[]`. A replaced file is retired, not deleted: it stays downloadable for at least 2 hours, because a cached manifest can be up to 65 minutes old, and a later run deletes it. Files are immutable per name and cached for a year; a same-date rewrite gets a new `-rN` name so neither the CDN nor a device cache serves stale bytes.
+Manifest fields: `version`, `dataVersion`, `latestDate`, `latest{NSE,BSE}` (the last day of each exchange), `snapshots{NSE,BSE,NSE-INACTIVE,BSE-INACTIVE}`, `deltas[]`, `indices`, `surveillance`, `meta`, `search`, `pulse`, `rev`, `updatedAt`, `urls{file: publicUrl}`, `retired[]`. A replaced file is retired, not deleted: it stays downloadable for at least 2 hours, because a cached manifest can be up to 65 minutes old, and a later run deletes it. Files are immutable per name and cached for a year; a same-date rewrite gets a new `-rN` name so neither the CDN nor a device cache serves stale bytes.
 
 ## 5.4 Hosting constraints (Vercel Hobby)
 

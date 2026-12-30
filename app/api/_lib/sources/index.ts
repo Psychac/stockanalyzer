@@ -2,6 +2,7 @@
 import _bse from './bse.js'
 import _companies from './companies.js'
 import _nse from './nse.js'
+import _surveillance from './surveillance.js'
 import _upstoxIndices from './upstoxIndices.js'
 
-export default [_bse, _companies, _nse, _upstoxIndices]
+export default [_bse, _companies, _nse, _surveillance, _upstoxIndices]

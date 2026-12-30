@@ -9,7 +9,7 @@ import { isSynthetic } from '../providers/registry'
 import { useConfig } from './config'
 import { useConnection } from './connection'
 import { benchmarkFor } from './live'
-import { historyOf, listingFor, loadMarketData, nseNamesNow } from './market'
+import { historyOf, listingFor, loadMarketData, loadSurveillance, nseNamesNow, useMarket, watchFor } from './market'
 import { setFor } from './stocks'
 import { watchedStocks } from './watchlist'
 
@@ -58,10 +58,18 @@ async function scan(cfg: ScannerConfig, o: Omit<LazyScan, 'cancelled'>, alsoCanc
   started.set(cfg.id, mine)
   const cancelled = () => started.get(cfg.id) !== mine || alsoCancelled()
   // The settings for every scan add to what the scanner itself asks for.
-  const { includeSme, skipT2t, skipLocked } = useConfig.getState().values.scanners
+  const real = !isSynthetic(o.source)
+  if (real && !useMarket.getState().surveillance) await loadSurveillance()
+  const list = real ? useMarket.getState().surveillance : undefined
+  const make: LazyScan['make'] = !list ? o.make : id => {
+    const s = o.make(id)
+    return s && { ...s, instrument: { ...s.instrument, watch: watchFor(id) } }
+  }
+  const { includeSme, skipT2t, skipLocked, includeWatched, includeUnchecked } = useConfig.getState().values.scanners
   const { universe } = cfg
-  const run = await runScannerLazy({ ...cfg, universe: { ...universe, includeSme: universe.includeSme || includeSme, skipT2t: universe.skipT2t || skipT2t, skipLocked: universe.skipLocked || skipLocked } }, { ...o, cancelled })
+  const run = await runScannerLazy({ ...cfg, universe: { ...universe, includeSme: universe.includeSme || includeSme, skipT2t: universe.skipT2t || skipT2t, skipLocked: universe.skipLocked || skipLocked, includeWatched: universe.includeWatched || includeWatched, includeUnchecked: universe.includeUnchecked || includeUnchecked } }, { ...o, make, cancelled })
   if (!run || cancelled()) return
+  if (real) run.surveillance = list?.date ?? null
   set({ runs: { ...get().runs, [cfg.id]: run } })
   await db.scanRuns.put({ ...run, id: cfg.id })
 }

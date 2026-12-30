@@ -4,6 +4,9 @@
 # The design spec has no extension; treat it as text.
 specs text
 
+# Files saved from the exchanges stay exactly as they were downloaded.
+docs/samples/** -text
+
 # Never diff or convert these.
 *.png binary
 *.ico binary

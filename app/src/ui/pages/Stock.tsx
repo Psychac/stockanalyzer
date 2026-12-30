@@ -5,6 +5,8 @@ import { boardWords, isSme } from '../../domain/board'
 import { circuitLock, lockWords } from '../../domain/circuit'
 import { itemKey, studyOf, whyNot, type ChartItem } from '../../domain/chartItems'
 import { buyingDay, exact, orderNote, skipWords } from '../../domain/buying'
+import { watchWords } from '../../domain/surveillance'
+import { sessionOpen } from '../../domain/time'
 import { isIntraday, rangesFor } from '../../domain/timeframes'
 import type { CandleSet } from '../../domain/types'
 import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords } from '../../domain/words'
@@ -16,7 +18,7 @@ import { useHoldings } from '../../stores/holdings'
 import { useJournal } from '../../stores/journal'
 import { layoutsFor, sameSetup, useLayouts } from '../../stores/layouts'
 import { useLive } from '../../stores/live'
-import { listingFor, marketSet, useMarket } from '../../stores/market'
+import { listingFor, marketSet, useMarket, watchFor } from '../../stores/market'
 import { back } from '../../stores/nav'
 import { errText, reportProblem } from '../../stores/problems'
 import { setFor, useStocks } from '../../stores/stocks'
@@ -167,6 +169,9 @@ function StockView({ set }: { set: CandleSet }) {
   const plan = plans.find(p => p.strategyId === picked) ?? bestPlan(plans)!
   const lock = circuitLock(set.candles)
   const { board, lot } = demo ? {} : listingFor(id)
+  const list = useMarket(s => s.surveillance)
+  const watch = demo ? undefined : watchFor(id)
+  const watchNote = list === null && !demo ? 'The surveillance list could not be read, so it is not known whether an exchange is watching this stock.' : list && watch !== undefined ? watchWords(watch, dayLong(sessionOpen(list.date))) : null
 
   const now = Date.now()
   const c = set.candles
@@ -186,7 +191,7 @@ function StockView({ set }: { set: CandleSet }) {
       <Bar id={id} />
       <Head name={company(set.instrument.name)} value={`₹${price(last.c)}`} change={(last.c / c[c.length - 2].c - 1) * 100} when={when}>
         <p className="mt-3 text-[19px] font-semibold leading-snug text-balance">{planHeadline(plan, plan.kind, c, now)}</p>
-        {[...(lock ? [lockWords(lock)] : []), ...boardWords(board, lot)].map(w => <p key={w} className="mt-2 rounded-xl bg-hint p-3 text-sm">{w}</p>)}
+        {[...(lock ? [lockWords(lock)] : []), ...(watchNote ? [watchNote] : []), ...boardWords(board, lot)].map(w => <p key={w} className="mt-2 rounded-xl bg-hint p-3 text-sm">{w}</p>)}
         {plan.provisional && plan.state !== 'watching' && <p className="mt-1 text-sm text-warn">Not final until today&rsquo;s close.</p>}
       </Head>
       {/* Lines only when there is something to act on: drawn for a stock with no setup, they would read as a suggestion. */}

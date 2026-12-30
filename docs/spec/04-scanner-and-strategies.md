@@ -58,6 +58,8 @@ Presets keep stable ids and are never edited. **Duplicate** deep-copies a preset
 
 Filters run before rules; the first that fails sets `excludedBy` (price below or above, sector not selected, or liquidity below minimum or unknown). A stock with fewer than 2 bars is skipped. Each `ScanResult` holds symbol, name, sector, close, day change, `matched`, `excludedBy`, `score`, `factors`, the evaluated `tree`, `warnings`, `asOf`. Warnings: missing history, latest candle still forming, no benchmark.
 
+Stocks under surveillance (ASM, GSM, ESM), and those whose status is not known, are left out unless the scanner or the settings include them; the scan says how many, and the day of the list. When no list can be read at all, nothing is left out for it and the scan says so.
+
 Results sort matched first, then score descending. A `ScanRun` records scanner id, name and version, time, universe label, universe size, data source, and `matchesOnly`. The lazy runner processes 120 stocks per chunk, reports progress, supports cancellation (not yet wired to a UI control), and keeps non-matches only for small universes.
 
 ## 4.6 Ranking (setup-quality score, 0 to 100, **not a probability**)

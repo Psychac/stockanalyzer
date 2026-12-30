@@ -26,6 +26,7 @@ function inWords(r: Result): JobResult {
     ...(one.length > 3 ? [`${one.length} days had a file from one exchange only, the last on ${one[one.length - 1].date}`] : one.map(d => `${d.date}: ${d.missing} had no file`)),
     ...(r.metaError ? [`Company info could not be refreshed: ${r.metaError}`] : []),
     ...(r.industryIssues?.length ? [`Industries could not all be read: ${r.industryIssues.join('; ')}`] : []),
+    ...(r.surveillanceIssue ? [`The surveillance list is not up to date: ${r.surveillanceIssue}`] : []),
     ...(r.indexIssues?.length ? [`Indices behind: ${r.indexIssues.join('; ')}`] : []),
   ]
   if (r.abandoned) return { state: 'failed', summary: `The days from ${r.refetch} on could not all be fetched again, so nothing was changed. ${r.stopped && !/not published yet/.test(r.stopped) ? r.stopped : (r.behind ?? []).map(b => `${b.ex}, ${b.date}: ${b.why}`).join('; ') || 'A file that was there before is missing'}.`, warnings }

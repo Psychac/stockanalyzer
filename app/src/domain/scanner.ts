@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { isSme, isT2t } from './board'
 import { circuitLock, type Lock } from './circuit'
+import { watchNames } from './surveillance'
 import { UNCLASSIFIED, type Candle, type CandleSet, type Instrument, type Series, type Timeframe } from './types'
 import { FIELDS } from './fields'
 import type { EvalContext } from './indicator'
@@ -67,6 +68,10 @@ export const scannerSchema = z.object({
     skipT2t: z.boolean().optional(),
     /** Leave out stocks that look to have closed at their price limit. */
     skipLocked: z.boolean().optional(),
+    /** Stocks an exchange keeps under surveillance are left out unless this is on. */
+    includeWatched: z.boolean().optional(),
+    /** So are those whose surveillance status is not known. */
+    includeUnchecked: z.boolean().optional(),
   }),
   root: groupSchema,
   ranking: z.object({ trend: z.number(), relStrength: z.number(), volume: z.number(), momentum: z.number() }),
@@ -277,7 +282,7 @@ export function combineScore(factors: Factor[]): number | null {
 /* ───────────────────────── Running a scan ───────────────────────── */
 
 /** Left out for what kind of stock it is, or because that is not known: worth a mention, unlike a price outside the range. */
-export type LeftOut = 'sector' | 'sme' | 't2t' | 'locked'
+export type LeftOut = 'sector' | 'sme' | 't2t' | 'locked' | 'watched' | 'unchecked'
 
 export interface ScanResult {
   instrumentId: string
@@ -287,6 +292,7 @@ export interface ScanResult {
   close: number
   changePct: number
   board?: Instrument['board']
+  watch?: Instrument['watch']
   /** It looks to have closed at its price limit. */
   lock?: Lock
   matched: boolean
@@ -313,6 +319,8 @@ export interface ScanRun {
   /** Large scans keep only the matches, so the saved run stays small. */
   matchesOnly?: boolean
   leftOut?: Partial<Record<LeftOut, number>>
+  /** The day of the surveillance list used, or null when there was none. Left out for demo prices. */
+  surveillance?: string | null
   results: ScanResult[]
 }
 
@@ -325,7 +333,7 @@ export function scanStock(config: ScannerConfig, set: CandleSet, benchmark: Cand
   const close = ctx.closes[n - 1]
   const lock = set.timeframe === '1D' ? circuitLock(set.candles) ?? undefined : undefined
   const base = {
-    lock, instrumentId: inst.id, symbol: inst.symbol, name: inst.name, sector: inst.sector, board: inst.board, close,
+    lock, instrumentId: inst.id, symbol: inst.symbol, name: inst.name, sector: inst.sector, board: inst.board, watch: inst.watch, close,
     changePct: (close / ctx.closes[n - 2] - 1) * 100, asOf: set.asOf,
   }
   const u = config.universe
@@ -342,6 +350,8 @@ export function scanStock(config: ScannerConfig, set: CandleSet, benchmark: Cand
   } else if (isSme(inst.board) && !u.includeSme) { excludedBy = 'SME stock'; leftOut = 'sme' }
   else if (isT2t(inst.board) && u.skipT2t) { excludedBy = 'Trade-for-trade stock'; leftOut = 't2t' }
   else if (lock && u.skipLocked) { excludedBy = 'Closed at its price limit'; leftOut = 'locked' }
+  else if (inst.watch && !u.includeWatched) { excludedBy = `Under surveillance (${watchNames(inst.watch)})`; leftOut = 'watched' }
+  else if (inst.watch === null && !u.includeUnchecked) { excludedBy = 'Surveillance status not known'; leftOut = 'unchecked' }
   if (excludedBy) return { ...base, matched: false, excludedBy, leftOut, score: null, factors: [], tree: null, warnings: [] }
 
   const tree = evalNode(ctx, config.root) as GroupResult
@@ -362,7 +372,7 @@ const count = (n: NonNullable<ScanRun['leftOut']>, r: ScanResult | null) => { if
 
 /** "Left out: 12 whose sector is not known, 34 SME." Null when there is nothing to say. */
 export function leftOutWords(n: ScanRun['leftOut']): string | null {
-  const parts = ([['sector', 'whose sector is not known'], ['sme', 'SME'], ['t2t', 'trade-for-trade'], ['locked', 'at a price limit']] as const).flatMap(([k, words]) => (n?.[k] ? [`${n[k].toLocaleString('en-IN')} ${words}`] : []))
+  const parts = ([['sector', 'whose sector is not known'], ['sme', 'SME'], ['t2t', 'trade-for-trade'], ['locked', 'at a price limit'], ['watched', 'under surveillance'], ['unchecked', 'whose surveillance status is not known']] as const).flatMap(([k, words]) => (n?.[k] ? [`${n[k].toLocaleString('en-IN')} ${words}`] : []))
   return parts.length ? `Left out: ${parts.join(', ')}.` : null
 }
 

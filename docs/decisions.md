@@ -4,6 +4,12 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-31 | The surveillance list is a published file of its own, by NSE symbol and ISIN, not part of the price history | It can come out after the prices, and this needs no rebuild and no second change to a day already published. It is one small upload a day | A field on each stock's day |
+| 2026-12-31 | Only the newest surveillance list is kept | The app only needs today's status. Backtests do not use it, as today's list says nothing about the past. NSE keeps the old files if they are wanted later | A history per stock |
+| 2026-12-31 | ESM counts as surveillance, besides ASM and GSM | It is in the same file and warns of the same risk. On 24 Dec it added 19 of about 1,750 actively traded main-board stocks | ASM and GSM only, as the plan says |
+| 2026-12-31 | Scans leave out stocks under surveillance unless a setting includes them | Those with unknown status are already left out, and it would be odd to show the ones known to be watched | Show them with a mark |
+| 2026-12-31 | When no surveillance list can be read at all, scans leave nothing out for it and say so | Every stock would be unknown, so no scan would find anything | Refuse to scan |
+| 2026-12-31 | Without the day's list, opening the app asks for it from 19:30 IST, at most once an hour | The nightly run is at 20:00, and the list came out at 19:40 and 19:55 on the days checked. It may not come at all, so it is not asked for as often as prices | A second scheduled run |
 | 2026-12-30 | "Nothing changed" is kept as one record for each account in a new private table, `checks` | In most weeks nothing is bought or sold, and without it the reminder would never go away | Hide it on this device only; add an empty entry |
 | 2026-12-30 | The reminder is on Portfolio, for accounts kept by hand only. The days are in `portfolio.staleDays`, not the plan's `holdings.stale_days` | The plan asks for it there; one section holds all of the portfolio's warnings | Also for imported accounts, which are only as new as the last import |
 | 2026-12-30 | A long-term holding is weak when it closed below its 200-day average for 60 sessions in a row and is over 30% under its high, the plan's two tests together. One close above the average starts the count again | It is the "Trend" check of the holdings review, and needs prices only | Count 60 of the last so many sessions |

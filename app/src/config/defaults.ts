@@ -132,6 +132,8 @@ scanners:
   includeSme: false # stocks on the SME platforms
   skipT2t: false # trade-for-trade stocks
   skipLocked: false # stocks that look to have closed at their price limit
+  includeWatched: false # stocks an exchange keeps under surveillance: ASM, GSM or ESM
+  includeUnchecked: false # stocks not on NSE's surveillance list, so only on BSE
   # Weights, 0 to 5
   ranking:
     trend: 3

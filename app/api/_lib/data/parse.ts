@@ -33,7 +33,7 @@ const percent = (s: string | undefined) => {
   return n >= 0 && n <= 100 ? Math.round(n) : undefined
 }
 
-function table(csv: string): { col: Record<string, number>; rows: string[][] } {
+export function table(csv: string): { col: Record<string, number>; rows: string[][] } {
   const lines = csv.split(/\r?\n/).filter(l => l.trim())
   const header = splitCsv(lines[0] ?? '')
   const col: Record<string, number> = {}
