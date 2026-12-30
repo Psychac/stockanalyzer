@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from '../config/schema'
 import { buyingDay, highestPrice, orderNote, skipWords, stepDown, stepUp, worstOpening } from './buying'
 import { applyRules, type RuleInput } from './rules'
-import type { TradePlan } from './trade'
+import { ema } from './indicators/ema'
+import { trendPullback, type TradePlan } from './trade'
 import { entryOpen } from './words'
 import type { Candle } from './types'
 
@@ -42,6 +43,25 @@ describe('the most to pay', () => {
   it('is there only for an open entry that earns enough', () => {
     expect(applyRules(plan({ state: 'setup_forming' }), where, rules(500_000)).high).toBeNull()
     expect(applyRules(plan(), where, rules(10_000))).toMatchObject({ high: null, refusal: { rule: 'reward' } })
+  })
+})
+
+describe('the pullback zone', () => {
+  it('reaches 2.5% above the 20-day average, as far as the check allows', () => {
+    // A steady rise, one small dip, and a day that turns up again: about 2% above the average.
+    const closes = [...Array.from({ length: 220 }, (_, i) => 100 + i * 0.5), 209, 210]
+    const candles = closes.map((c, i): Candle => ({ t: at('2026-01-01T09:15') + i * 86_400_000, o: c - 0.4, h: c + 1, l: c - 1, c, v: 1000, closed: true }))
+    const p = trendPullback.evaluate({ instrument: { id: 'NSE:T', exchange: 'NSE', symbol: 'T', name: 'T', sector: 'X', kind: 'equity' }, timeframe: '1D', candles, source: 'demo', asOf: 0 })
+    const average = ema(closes, 20).at(-1)!
+    expect(p.state).toBe('entry_eligible')
+    expect(210 / average).toBeGreaterThan(1.01)
+    expect(210 / average).toBeLessThan(1.025)
+    expect(p.entryZone[0]).toBeCloseTo(average, 9)
+    expect(p.entryZone[1]).toBeCloseTo(average * 1.025, 9)
+    // There is room above the close now, and never beyond the zone.
+    const { high } = applyRules(p, where, rules(500_000))
+    expect(high).toBeGreaterThan(210)
+    expect(high).toBeLessThanOrEqual(p.entryZone[1])
   })
 })
 

@@ -83,7 +83,7 @@ Two strategies, both `1D`, version 1, minimum 210 bars (otherwise state `data_in
 |---|---|---|
 | Idea | Close above prior 20-day high on volume inside an uptrend | Uptrend, pullback to EMA20, bullish bar |
 | Holding / validity | 5 to 20 trading days / 3 bars | 3 to 10 trading days / 2 bars |
-| Entry zone | Broken level to level + 1 ATR | Between close and EMA20 (to EMA20 x 1.01) |
+| Entry zone | Broken level to level + 1 ATR | Between close and EMA20 (to EMA20 x 1.025; x 1.01 in version 1) |
 | Stop | Level minus 1 ATR | Lowest low of the last 5 bars minus 0.25 ATR |
 | Eligible when | Uptrend (close above SMA50 above SMA200), close above level, relative volume at least 1.5, not more than 1 ATR above level | SMA50 above SMA200 and close above SMA50, within 2.5% of EMA20, close above open and prior close, RSI at least 40 and rising |
 | Forming when | Broke out without volume, or within 3% of the level in an uptrend | Uptrend and near EMA20 but no confirmation |

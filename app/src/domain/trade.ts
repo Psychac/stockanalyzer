@@ -152,8 +152,12 @@ export const swingBreakout: Strategy = {
 
 /* ── Trend pullback ─────────────────────────────────────────────── */
 
+/** How far from its 20-day average, in percent, a price still counts as having come back to it. */
+const NEAR_PCT = 2.5
+
+/** Version 2: the entry zone reaches as far above the average as the check allows. It ended 1% above it, so many plans had no room above the last close. */
 export const trendPullback: Strategy = {
-  id: 'trend-pullback', version: 1, name: 'Trend pullback', kind: 'Pullback', timeframe: '1D', holding: '3–10 trading days', validBars: 2, minBars: 210,
+  id: 'trend-pullback', version: 2, name: 'Trend pullback', kind: 'Pullback', timeframe: '1D', holding: '3–10 trading days', validBars: 2, minBars: 210,
   description: 'Uptrend with a pullback to the 20 EMA and a bullish confirmation bar. Stop sits below the recent 5-day low.',
   evaluate(set, params = DEFAULT_PARAMS, ctx = makeContext(set, null)) {
     if (set.candles.length < this.minBars) return insufficient(this, set, params, this.minBars)
@@ -174,14 +178,14 @@ export const trendPullback: Strategy = {
 
     const dist = (close / ema20 - 1) * 100
     const trend = s50 > s200 && close > s50
-    const near = Math.abs(dist) <= 2.5
+    const near = Math.abs(dist) <= NEAR_PCT
     const bullish = close > c[n].o && close > c[n - 1].c
     const rsiOk = rsi >= 40 && rsi > rsiPrev
     const stop = Math.min(...c.slice(n - 4).map(x => x.l)) - 0.25 * atr
     const checks: Check[] = [
       { label: 'Uptrend', pass: trend, detail: `Price ${rs(close)}, 50-day average ${rs(s50)}, 200-day average ${rs(s200)}`, weight: 3 },
       { label: 'Rose well above its 20-day average first', pass: ran, detail: ran ? 'Closed at least 4% above it in the last 10 days' : 'Never 4% above it in the last 10 days', weight: 1 },
-      { label: 'Came back to within 2.5% of that average', pass: near, detail: `The average (EMA) is ${rs(ema20)}; the close is ${dist.toFixed(1)}% from it`, weight: 2 },
+      { label: `Came back to within ${NEAR_PCT}% of that average`, pass: near, detail: `The average (EMA) is ${rs(ema20)}; the close is ${dist.toFixed(1)}% from it`, weight: 2 },
       { label: 'Turned up on the last day', pass: bullish, detail: bullish ? 'Closed above its open and the day before' : 'Did not close above both its open and the day before', weight: 2 },
       { label: 'Momentum (RSI) at least 40 and rising', pass: rsiOk, detail: `${rsi.toFixed(0)}, was ${rsiPrev.toFixed(0)} the day before`, weight: 1 },
     ]
@@ -190,7 +194,7 @@ export const trendPullback: Strategy = {
     if (trend && near && bullish && rsiOk) { state = 'entry_eligible'; summary = `Bounced from its 20-day average, ${rs(ema20)}, with momentum turning up.` }
     else if (trend && near) { state = 'setup_forming'; summary = 'Resting near its 20-day average. Waiting for a day that closes up with momentum rising.' }
     const entry = close
-    const zone: [number, number] = [Math.min(close, ema20), Math.max(close, ema20 * 1.01)]
+    const zone: [number, number] = [Math.min(close, ema20), Math.max(close, ema20 * (1 + NEAR_PCT / 100))]
     return finish(this, set, params, checks, state, entry, zone, stop, ema20, summary)
   },
 }
