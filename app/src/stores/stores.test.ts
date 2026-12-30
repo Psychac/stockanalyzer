@@ -35,6 +35,8 @@ vi.mock('../market/client', async original => ({
 import { setSource, star, unstar } from './app'
 import { dropSession, loginOf, patchLogin, useConnection } from './connection'
 import { benchmarkFor, loadMarket, reconnectLive, resetLive, tendLive, useLive } from './live'
+import { positionsOf } from '../domain/holdings'
+import { useHoldings } from './holdings'
 import { clearMarketData, historyOf, loadMarketData, useMarket } from './market'
 import { openMarketStock, setFor, useStocks } from './stocks'
 import { runWatchlistScan, useScanners } from './scanners'
@@ -344,6 +346,72 @@ describe('market-wide data', () => {
     expect(setFor('NSE:X')?.candles.at(-1)?.c).toBe(99)
     await update([10, 11, 12], '2026-12-23')
     expect(setFor('NSE:X')?.candles.at(-1)?.c).toBe(12)
+  })
+  describe('live prices for holdings', () => {
+    const hold = (...ids: string[]) => useHoldings.setState({ positions: positionsOf(ids.map((instrumentId, i) => ({ id: String(i), account: 'Groww', instrumentId, name: instrumentId, side: 'buy', date: '2026-01-05', quantity: 1, amountPaise: 100, chargesPaise: 0, addedAt: 1, source: 'manual' }))) })
+    const asked = vi.fn((_i: Instrument) => undefined)
+    const quoted = vi.fn((_i: string[]) => undefined)
+    const connect = async (over: Partial<MarketDataProvider> = {}) => {
+      h.provider = fakeProvider({ getHistoricalCandles: async i => { asked(i); return setOf(i, 'fyers') }, getQuotes: async l => { quoted(l.map(i => i.id)); return l.map(i => quote(i.id, 150)) }, ...over })
+      await setSource('fyers')
+      await settle()
+    }
+    const pass = () => vi.advanceTimersByTimeAsync(60_000)
+    const closes = (id: string) => setFor(id)?.candles.map(c => c.c)
+    beforeEach(() => {
+      watch()
+      asked.mockClear()
+      quoted.mockClear()
+      h.sync = async () => ({ history: stock([10, 11]), date: '2026-12-22', kind: 'snapshot' })
+    })
+    afterEach(() => useHoldings.setState({ positions: [] }))
+
+    it('go on top of the end-of-day prices, without asking the source for candles', async () => {
+      hold('NSE:X', 'BSE:Y')
+      await connect()
+      // At once, not a minute later.
+      expect(closes('NSE:X')).toEqual([10, 11, 150])
+      expect(setFor('NSE:X')?.candles.at(-1)?.closed).toBe(false)
+      expect(asked.mock.calls.map(([i]) => i.id)).not.toContain('NSE:X')
+      // BSE has no live source, and is not asked for.
+      expect(quoted.mock.calls.flat(2)).not.toContain('BSE:Y')
+    })
+    it('start from the source when the end-of-day prices are a day behind, or do not have the stock', async () => {
+      h.sync = async () => ({ history: stock([10]), date: '2026-12-21', kind: 'snapshot' })
+      hold('NSE:X', 'NSE:TINY')
+      await connect()
+      await pass()
+      expect(closes('NSE:X')).toEqual([100, 101, 150])
+      expect(closes('NSE:TINY')).toEqual([100, 101, 150])
+    })
+    it('come for a stock added while connected, and stay when it leaves the watchlist', async () => {
+      await connect()
+      hold('NSE:X')
+      await settle()
+      await pass()
+      expect(closes('NSE:X')).toEqual([10, 11, 150])
+      await star('NSE:X', 't')
+      useHoldings.setState({ positions: [...useHoldings.getState().positions] })
+      await settle()
+      await unstar('NSE:X')
+      await pass()
+      expect(closes('NSE:X')?.at(-1)).toBe(150)
+    })
+    it('of one stock that fails do not hold up the others', async () => {
+      hold('NSE:GONE', 'NSE:X')
+      await connect({ getHistoricalCandles: async i => { if (i.id === 'NSE:GONE') throw new Error('no such stock'); return setOf(i, 'fyers') } })
+      await pass()
+      expect(closes('NSE:GONE')).toBeUndefined()
+      expect(closes('NSE:X')).toEqual([10, 11, 150])
+    })
+    it('are dropped with the source that brought them', async () => {
+      hold('NSE:X')
+      await connect()
+      await pass()
+      await setSource('market')
+      await loadMarketData(['NSE'])
+      expect(closes('NSE:X')).toEqual([10, 11])
+    })
   })
   it('says so when a stock is not in the data that is loaded', async () => {
     h.sync = async () => ({ history: stock([10, 11]), date: '2026-12-22', kind: 'snapshot' })

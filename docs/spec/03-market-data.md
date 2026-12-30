@@ -38,9 +38,11 @@ Errors are `ProviderError` with kind `auth | rate | network | api`; `auth` and `
 
 `Feed.mode` is one of `demo | eod | live | cached | stale | none`, shown as a badge (`DEMO DATA`, `EOD`, `LIVE`, `CACHED`, `STALE`, `NO DATA`). A banner appears for `cached`, `stale` and `none` states or whenever a message needs attention. A line at the top says which prices these are and from when, and a chip on it shows the market: Pre-open (09:00), Open (09:15), Closing (15:15, the closing auction included), Closed (15:40) or Holiday. Live prices run only from 09:15 to 15:40 on trading days, and only while the app is visible. During 09:15 to 15:15, `live.staleSec` (30) seconds without a price turn the badge to `STALE` with the time of the last one; a source that is polled is given two turns. A dropped connection or no network does so at once, at any hour. It goes back to `LIVE` with the next price. `src/domain/calendar.ts` lists the holidays and special sessions of 2026 and 2027; a year without a list is treated as plain weekdays. A daily bar is treated as final at 15:40, when the closing auction is over.
 
-## 3.3 Watchlist live prices
+## 3.3 What gets live prices
 
 Starring an NSE stock while FYERS or Breeze is connected fetches only that stock's history and joins it to the live feed; un-starring drops it. BSE stocks, and everything scanned market-wide, are end-of-day only. Stocks found through Breeze-only search are fetched on demand and are never scanned.
+
+NSE stocks you hold or have an open trade in get live prices too (`joinOwned` in `src/stores/live.ts`), on top of the shared end-of-day candles. Only when those are missing or a day behind is the source asked for candles of that stock. A stock it cannot price keeps its last close and is named in More, under "Some data could not be loaded". They are not part of a watchlist scan.
 
 ## 3.4 Market-wide end-of-day data
 

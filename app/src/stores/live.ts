@@ -4,7 +4,7 @@ import { isMarketOpen, istDate, lastSessionClose, marketPhase } from '../domain/
 import { cacheFor } from '../db/db'
 import { indexLevel, sortLevels, type IndexLevel } from '../indices'
 import { BENCHMARK_FOR } from '../market/client'
-import { applyQuote } from '../providers/candles'
+import { applyQuote, finalizeCandles } from '../providers/candles'
 import type { ProviderEntry, Session } from '../providers/entry'
 import { ProviderError } from '../providers/errors'
 import { loadMarket as loadHistories } from '../providers/loader'
@@ -16,7 +16,8 @@ import { activeSession, canConnect, createProvider, currentEntry, dropSession, u
 import { loadMarketData, marketSet, useMarket } from './market'
 import { clearProblem, errText, reportProblem } from './problems'
 import { isWatched, useWatchlist } from './watchlist'
-import { followedExchanges } from './holdings'
+import { followedExchanges, ownedIds, useHoldings } from './holdings'
+import { useJournal } from './journal'
 
 const DEMO_BARS = 400
 /** One year of dailies: a single history request at every provider so far. */
@@ -46,7 +47,7 @@ interface LiveState {
   instruments: Instrument[]
   sets: Map<string, CandleSet>
   benchmark: CandleSet | null
-  /** Stocks and indices opened to look at, beyond the watchlist. Never fed to scanners. */
+  /** Stocks and indices opened to look at, held or traded, beyond the watchlist. Never fed to scanners. */
   extras: Map<string, CandleSet>
   indexLevels: IndexLevel[]
 }
@@ -85,6 +86,8 @@ let stopped = false
 const indexTicks = new Map<string, IndexTick>()
 /** What was last folded into the candles per instrument, so a repeated tick is not re-applied or re-rendered. */
 const applied = new Map<string, string>()
+/** The holdings and open trades that were joined to the live feed, or are being. */
+const joined = new Set<string>()
 
 export const currentProvider = () => provider
 
@@ -94,6 +97,7 @@ export function stopLive(): number {
   provider = null
   session = null
   applied.clear()
+  joined.clear()
   indexTicks.clear()
   return ++token
 }
@@ -337,7 +341,71 @@ export function detachLive(id: string) {
   if (currentEntry()?.synthetic) return
   const sets = new Map(get().sets)
   if (sets.delete(id)) set({ sets, instruments: get().instruments.filter(i => i.id !== id) })
+  void joinOwned()
 }
+
+/** Daily candles of one stock from the live source, asked for once a day. */
+export async function ownHistory(p: MarketDataProvider, source: DataSource, inst: Instrument): Promise<CandleSet> {
+  const cache = cacheFor(source)
+  const now = Date.now()
+  const cached = await cache.get(inst.id)
+  let candles = cached && cached.fetchedAt >= lastSessionClose(now) ? cached.candles : undefined
+  if (!candles) {
+    candles = (await p.getHistoricalCandles(inst, '1D', LIVE_BARS)).candles
+    if (candles.length) await cache.put(inst.id, candles, now)
+  }
+  if (candles.length < 2) throw new ProviderError(`${inst.symbol} has no daily history there.`, 'api')
+  return { instrument: inst, timeframe: '1D', candles: finalizeCandles(candles, now), source, asOf: candles[candles.length - 1].t }
+}
+
+/**
+ * What you hold or trade gets live prices too. They go on top of the shared end-of-day candles, which costs no request; the source is
+ * asked for candles only when those are missing or a day behind, as today's change would then be measured from the wrong close.
+ */
+async function joinOwned() {
+  const t = token
+  const p = provider
+  const entry = currentEntry()
+  if (!p || !entry || !wanted) return
+  const ids = ownedIds().filter(id => id.startsWith('NSE:') && !joined.has(id) && !get().sets.has(id))
+  if (!ids.length) return
+  for (const id of ids) joined.add(id)
+  const what = 'Live prices for your holdings'
+  const missing: string[] = []
+  const s = session
+  try {
+    const list = await liveInstruments(entry, ids)
+    if (!isCurrent(t)) return
+    if (list.length) await loadMarketData(['NSE'])
+    for (const inst of list) {
+      if (!isCurrent(t)) return
+      const recent = (cs?: CandleSet) => !!cs && istDate(cs.candles.at(-1)!.t) >= istDate(lastSessionClose(Date.now()))
+      try {
+        if (!recent(get().extras.get(inst.id))) {
+          const shared = marketSet(inst.id)
+          const cs = shared && recent(shared) ? shared : await ownHistory(p, entry.id, inst)
+          if (!isCurrent(t)) return
+          addExtra(inst.id, cs)
+        }
+        p.watch?.(inst)
+      } catch (e) {
+        if (e instanceof ProviderError && (e.kind === 'auth' || e.kind === 'rate')) throw e
+        missing.push(inst.symbol)
+      }
+    }
+    // A source that is polled may not be asked again for a minute.
+    if (!streaming) void pollQuotes(t)
+    if (missing.length) reportProblem(what, new Error(`Not for ${missing.join(', ')}.`))
+    else clearProblem(what)
+  } catch (e) {
+    // The next change to your holdings, or the next load, tries again.
+    if (isCurrent(t)) for (const id of ids) joined.delete(id)
+    reportProblem(what, e)
+    if (e instanceof ProviderError && e.kind === 'auth') await onAuthLost(t, s, e.message)
+  }
+}
+useHoldings.subscribe((s, prev) => { if (s.positions !== prev.positions) void joinOwned() })
+useJournal.subscribe((s, prev) => { if (s.trades !== prev.trades) void joinOwned() })
 
 export const addExtra = (id: string, cs: CandleSet) => {
   applied.delete(id)
@@ -429,6 +497,7 @@ export async function loadMarket() {
     // Stocks starred while this load was running were not part of it.
     const loaded = new Set(instruments.map(i => i.id))
     for (const w of useWatchlist.getState().shortlist) if (!loaded.has(w.instrumentId)) void attachLive(w.instrumentId)
+    void joinOwned()
   } catch (e) {
     if (e instanceof ProviderError && e.kind === 'auth') await onAuthLost(t, s, e.message)
     if (!isCurrent(t)) return

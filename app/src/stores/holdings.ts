@@ -24,9 +24,11 @@ export async function loadHoldings() {
   if (JSON.stringify(entries) !== JSON.stringify(get().entries)) useHoldings.setState({ entries, positions: positionsOf(entries) })
 }
 
+/** The stocks you hold, or have an open trade in. */
+export const ownedIds = (): string[] =>
+  [...new Set([...get().positions.filter(p => p.quantity > 0), ...useJournal.getState().trades.filter(t => resultOf(t).left > 0)].map(x => x.instrumentId))]
 /** The exchanges whose prices the app needs: those of the stocks you follow, hold or trade. */
-export const followedExchanges = (): Exchange[] =>
-  [...new Set([...watchedExchanges(), ...get().positions.filter(p => p.quantity > 0).map(p => p.instrumentId.slice(0, 3) as Exchange), ...useJournal.getState().trades.filter(t => resultOf(t).left > 0).map(t => t.instrumentId.slice(0, 3) as Exchange)])]
+export const followedExchanges = (): Exchange[] => [...new Set([...watchedExchanges(), ...ownedIds().map(id => id.slice(0, 3) as Exchange)])]
 
 /** An account by its name: "groww" and "Groww" are one. */
 export const accountNamed = (name: string) => get().entries.find(x => x.account.toLowerCase() === name.trim().toLowerCase())?.account ?? name.trim()

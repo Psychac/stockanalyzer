@@ -167,7 +167,7 @@ function StockView({ set }: { set: CandleSet }) {
   const c = set.candles
   const last = c[c.length - 1]
   const cost = demo ? null : averageOf(positions, id)
-  const today = !last.closed && set.source !== 'market'
+  const today = !last.closed
   const when = today && since ? <><span className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-up" />Live, {timeOnly(since)}</> : today && feed.mode === 'stale' && feed.updatedAt ? <span className="text-warn">Stale, last price at {timeOnly(feed.updatedAt)}</span> : `${last.closed ? 'Close' : 'Last price'} of ${dayLong(last.t)}${demo ? ', demo price' : ''}`
   const { shares: sizing, costs, riskPct, high, gap } = plan
   const planned = planWords(plan, sizing, riskPct, last.c, now, costs, high)

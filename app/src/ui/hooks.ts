@@ -62,7 +62,8 @@ export function useHeld(): { held: Held[]; live: number } {
     const held = positions.filter(p => p.quantity > 0 || p.short > 0).map((position): Held => {
       const set = heldSet(position.instrumentId)
       const c = set?.candles.at(-1)
-      if (c && !c.closed && set!.source !== 'market' && position.quantity > 0) live++
+      // The market data has finished days only, so an unfinished one is from a live source.
+      if (c && !c.closed && position.quantity > 0) live++
       // Brokers name sectors in their own way, or not at all, so the market data's come first.
       const sector = marketSet(position.instrumentId)?.instrument.sector ?? set?.instrument.sector
       return { position, pool: poolOf(pools, position.account, position.instrumentId), sector: sector && sector !== UNCLASSIFIED && sector !== 'Other' ? sector : NO_SECTOR, last: c ? { price: c.c, prev: set!.candles.at(-2)?.c ?? null, date: istDate(c.t) } : null }

@@ -1,12 +1,9 @@
 import { create } from 'zustand'
 import type { Exchange } from '../../api/_lib/data/history'
 import type { CandleSet } from '../domain/types'
-import { lastSessionClose } from '../domain/time'
-import { cacheFor } from '../db/db'
-import { finalizeCandles } from '../providers/candles'
 import { ProviderError } from '../providers/errors'
 import { activeSession, canConnect, currentEntry } from './connection'
-import { LIVE_BARS, addExtra, currentProvider, currentToken, indexCandles, indexName, isCurrent, onAuthLost, useLive } from './live'
+import { addExtra, currentProvider, currentToken, indexCandles, indexName, isCurrent, onAuthLost, ownHistory, useLive } from './live'
 import { loadMarketData, marketSet, useMarket } from './market'
 import { go } from './nav'
 import { errText } from './problems'
@@ -87,17 +84,9 @@ export async function openFromProvider(id: string) {
   try {
     const [inst] = await entry.instruments([id.slice(4)])
     if (!inst) throw new ProviderError(`${entry.short} does not know ${id.slice(4)}.`, 'api')
-    const cache = cacheFor(entry.id)
-    const now = Date.now()
-    const cached = await cache.get(inst.id)
-    let candles = cached && cached.fetchedAt >= lastSessionClose(now) ? cached.candles : undefined
-    if (!candles) {
-      candles = (await provider.getHistoricalCandles(inst, '1D', LIVE_BARS)).candles
-      if (candles.length) await cache.put(inst.id, candles, now)
-    }
+    const cs = await ownHistory(provider, entry.id, inst)
     if (!isCurrent(t)) return settle(id, { id, state: 'error', message: 'The data source changed while this stock was loading. Open it again.' })
-    if (candles.length < 2) throw new ProviderError(`${entry.short} returned no daily history for ${inst.symbol}.`, 'api')
-    addExtra(id, { instrument: inst, timeframe: '1D', candles: finalizeCandles(candles, now), source: entry.id, asOf: candles[candles.length - 1].t })
+    addExtra(id, cs)
     settle(id, null)
     provider.watch?.(inst)
   } catch (e) {
