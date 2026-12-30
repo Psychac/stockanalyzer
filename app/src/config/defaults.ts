@@ -27,10 +27,15 @@ bets:
   minDays: 60 # with fewer in common, the prices are not compared
   splitPct: 25 # a move this large in one day is taken for a split and left out
 
-# When the portfolio warns that too much is in one place
+# When the portfolio warns: too much in one place, or a long-term holding that has been weak for long
 portfolio:
   maxStockPct: 12 # percent of the long-term holdings, in one company
   maxSectorPct: 30 # percent of the long-term holdings, in one sector
+  # Weak is both: closes below this average for this many sessions in a row, and this far under the highest price
+  weakAverage: 200 # days
+  weakSessions: 60 # together with the average, no more than the sessions of prices there are (about 270)
+  weakFallPct: 30
+  weakHighSessions: 250 # sessions to look back for the highest price, about a year
 
 # What to buy of gold and silver each week
 metals:

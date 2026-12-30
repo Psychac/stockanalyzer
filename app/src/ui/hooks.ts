@@ -12,6 +12,8 @@ import type { Bet } from '../domain/bets'
 import { bookOf, type Book } from '../domain/journal'
 import { metalPlans, type MetalPlan } from '../domain/metals'
 import { poolOf, swingMoney, swingParts, type Held, type SwingMoney } from '../domain/portfolio'
+import { longTrend, type NotJudged, type Trend, type WeakRules } from '../domain/weak'
+import { isFund } from '../domain/tax'
 import { applyRules, type RuleInput, type Ruled } from '../domain/rules'
 import { bestPlan, entryOpen, stockNote } from '../domain/words'
 import { useConfig } from '../stores/config'
@@ -85,6 +87,25 @@ export function useHeld(): { held: Held[]; live: number } {
     return { held, live }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [positions, pools, sets, extras, counts])
+}
+
+export function useWeakRules(): WeakRules {
+  const portfolio = useConfig(s => s.values.portfolio), splitPct = useConfig(s => s.values.bets.splitPct)
+  return useMemo(() => ({ ...portfolio, splitPct }), [portfolio, splitPct])
+}
+export interface Trending { id: string; name: string; trend: Trend | NotJudged }
+/** How the price of each company you hold for the long term has done. Funds are left out: an index or a metal has no business to check. */
+export function useTrends(): Trending[] {
+  const { held } = useHeld()
+  const rules = useWeakRules()
+  return useMemo(() => {
+    const own = held.filter(h => h.pool === 'long' && h.position.quantity > 0 && !isFund({ name: h.position.name, isin: h.position.entries.find(e => e.isin)?.isin }))
+    return [...new Map(own.map(h => [h.position.instrumentId, h.position.name]))].flatMap(([id, name]) => {
+      // The market data has the longest history.
+      const candles = (marketSet(id) ?? heldSet(id))?.candles
+      return candles?.length ? [{ id, name, trend: longTrend(candles, rules) }] : []
+    })
+  }, [held, rules])
 }
 
 /** Gold and silver this week. Null when nothing is held. */

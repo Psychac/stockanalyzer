@@ -109,7 +109,14 @@ const limits = z.strictObject({
 })
 export type LimitsConfig = z.infer<typeof limits>
 
-const portfolio = z.strictObject({ maxStockPct: pct.default(12), maxSectorPct: pct.default(30) })
+const portfolio = z.strictObject({
+  maxStockPct: pct.default(12),
+  maxSectorPct: pct.default(30),
+  weakAverage: z.number().int().min(20).max(250).default(200),
+  weakSessions: z.number().int().min(1).max(250).default(60),
+  weakFallPct: pct.default(30),
+  weakHighSessions: z.number().int().min(20).max(1000).default(250),
+})
 export type PortfolioConfig = z.infer<typeof portfolio>
 
 const bets = z.strictObject({

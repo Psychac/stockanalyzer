@@ -4,6 +4,9 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-30 | A long-term holding is weak when it closed below its 200-day average for 60 sessions in a row and is over 30% under its high, the plan's two tests together. One close above the average starts the count again | It is the "Trend" check of the holdings review, and needs prices only | Count 60 of the last so many sessions |
+| 2026-12-30 | The warning does not suggest selling | Price alone cannot tell a bad business from a bad year. The review decides that with fundamentals | Say Trim or Exit |
+| 2026-12-30 | A stock with a one-day move of `bets.splitPct` or more is not judged, and is named | Splits are not adjusted yet, so its fall may be false. A real crash is then missed, but not silently | Judge it anyway |
 | 2026-12-30 | The tax in "What if I sell?" is the year's estimate with the sale less the estimate without it | It then counts losses, the free part and sales in other accounts, with the same rules as the tax report | The rate times the gain |
 | 2026-12-30 | Waiting is shown only when it lowers the tax, for the day with the least, at the same price, with the fall that would use up the saving | A saving in tax alone could make a falling stock look worth keeping | Always show the long-term day |
 | 2026-12-30 | "What if I sell?" leaves the transaction tax out for funds, and uses the configured broker's charges for every account | Funds pay 0.001% or none. Only Upstox's rates are in the config, and the sheet says so | Ask for the charges |

@@ -474,7 +474,7 @@ Phase 7 collects the fundamentals the holdings review needs, for held and watchl
 
 ## Phase 8 — Holdings review
 
-*Exception to the build order, 30 Dec 2026: the warnings for a stock above 12% or a sector above 30% may be built before the earlier phases are closed. Built, on the long-term holdings. Overlap groups are still to do, and so is the rest of this phase.*
+*Exception to the build order, 30 Dec 2026: the warnings for a stock above 12% or a sector above 30% may be built before the earlier phases are closed. Built, on the long-term holdings. The Trend check's Fail is built too, as a warning on Portfolio and the stock page. Overlap groups are still to do, and so is the rest of this phase.*
 
 Phase 8 reviews every long-term holding each week and suggests one action with its reasons: Buy more, Average down, Hold, Trim or Exit.
 

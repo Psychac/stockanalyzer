@@ -7,6 +7,8 @@ import { useConfig } from '../../stores/config'
 import { removeEntry, setPool, useHoldings } from '../../stores/holdings'
 import { errText } from '../../stores/problems'
 import { dateMs, dateOnly, pct, price, rupees, tone } from '../format'
+import { trendWords } from '../../domain/weak'
+import { useTrends, useWeakRules } from '../hooks'
 import { AskDate } from './AskDate'
 import { Facts, Segmented } from './bits'
 import { EntrySheet } from './EntrySheet'
@@ -25,10 +27,22 @@ export function HoldingCard({ id, name, last }: { id: string; name: string; last
   return (
     <>
       {mine.map(p => <Held key={p.account} p={p} last={last} />)}
+      {mine.length > 0 && <LongTrend id={id} />}
       {open && <div className="mt-3"><button className="btn" onClick={() => setAdding(true)}>{mine.length ? 'Add a buy or sell' : 'I own this'}</button></div>}
       {adding && <EntrySheet stock={{ id, name }} onClose={() => setAdding(false)} />}
     </>
   )
+}
+
+/** How its price has done for long, when that says something. */
+function LongTrend({ id }: { id: string }) {
+  const trend = useTrends().find(t => t.id === id)?.trend
+  const rules = useWeakRules()
+  if (!trend || trend.state === 'fine') return null
+  if (trend.state === 'short') return <p className="note mt-3 px-1.5">Too few days of prices to say whether it has been weak for long: {trend.needs} are needed.</p>
+  if (trend.state === 'jump') return <p className="note mt-3 px-1.5">Not checked for a long fall: the price moved {pct(trend.pct, 0)} on {dateOnly(dateMs(trend.day))}, which may be a split or bonus.</p>
+  if (trend.state === 'below') return <p className="note mt-3 px-1.5">It {trendWords(trend, rules)}.</p>
+  return <section aria-label="Weak for a long time" className="mt-3 rounded-[18px] bg-hint px-[18px] py-3.5"><h2 className="font-semibold">Weak for a long time</h2><p className="mt-1 text-sm">It {trendWords(trend, rules)}. This looks at the price only: find out whether the business has become worse before you buy more.</p></section>
 }
 
 function Lots({ lots }: { lots: Lot[] }) {

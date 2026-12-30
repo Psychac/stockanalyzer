@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { listed } from '../../domain/bets'
 import { worth } from '../../domain/holdings'
 import { holdingPeriods, stakes, tooMuch, totals, valueOf, weights, type Held, type Stake, type Weight } from '../../domain/portfolio'
 import { isFund } from '../../domain/tax'
 import { istDate } from '../../domain/time'
+import { trendWords, type Trend } from '../../domain/weak'
 import { company } from '../../domain/words'
 import type { ProviderEntry } from '../../providers/entry'
 import { PROVIDERS } from '../../providers/registry'
@@ -19,7 +21,7 @@ import { ImportSheet } from '../components/ImportSheet'
 import { PasteSheet } from '../components/PasteSheet'
 import { Locked } from '../components/Locked'
 import { dateMs, dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
-import { NO_SECTOR, useHeld, useLiveSince, useMetals, usePrices } from '../hooks'
+import { NO_SECTOR, useHeld, useLiveSince, useMetals, usePrices, useTrends, useWeakRules } from '../hooks'
 import { metalsLine } from './Metals'
 
 /** Weights shown before asking for the rest. */
@@ -81,6 +83,7 @@ export function PortfolioPage() {
         {t.without > 0 && !loading && t.day && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{t.without === 1 ? 'One holding has' : `${t.without} holdings have`} no price in the market data, so the total leaves {t.without === 1 ? 'it' : 'them'} out.</p>}
       </section>
       {t.day && <TooMuch held={held} onSector={sector => setFilter({ sector, pool: LONG })} />}
+      {t.day && <Weak newest={t.day} />}
       <MetalsLink />
       {t.day && <Weights held={held} filter={picked} onFilter={setFilter} />}
       <section className="card mt-3">
@@ -126,6 +129,31 @@ function TooMuch({ held, onSector }: { held: Held[]; onSector: (sector: string) 
         ))}
       </ul>
       <p className="note mt-1">One bad surprise there would hurt more than you planned. Buying other stocks brings it down too. Selling may cost tax: see how long you have held it.</p>
+    </section>
+  )
+}
+
+/** Only there when a long-term holding has been weak for long, or could not be checked. */
+function Weak({ newest }: { newest: string }) {
+  const trends = useTrends()
+  const rules = useWeakRules()
+  const weak = trends.flatMap(t => (t.trend.state === 'weak' ? [{ ...t, trend: t.trend as Trend }] : [])).sort((a, b) => b.trend.fallPct - a.trend.fallPct)
+  const names = (state: 'short' | 'jump') => listed(trends.filter(t => t.trend.state === state).map(t => company(t.name)))
+  const short = names('short'), jump = names('jump')
+  const skipped = (short || jump) && <p className="note mt-2">{short && `Not checked for a long fall, as there are too few days of prices: ${short}.`}{short && jump && ' '}{jump && `Not checked, as the price jumped in one day, which may be a split or bonus and not a real move: ${jump}.`}</p>
+  if (!weak.length) return skipped ? <div className="px-1">{skipped}</div> : null
+  return (
+    <section aria-label="Weak for a long time" className="mt-3 rounded-[18px] bg-hint px-[18px] py-3.5">
+      <h2 className="font-semibold">Weak for a long time</h2>
+      <ul>
+        {weak.map(w => (
+          <li key={w.id}><button className="block min-h-11 w-full py-1.5 text-left text-sm" onClick={() => void openMarketStock(w.id)}>
+            <span className="font-semibold">{company(w.name)}</span> {trendWords(w.trend, rules)}.{w.trend.asOf < newest && ` Its last price is of ${dayLong(dateMs(w.trend.asOf))}.`}
+          </button></li>
+        ))}
+      </ul>
+      <p className="note mt-1">This looks at the price only. Find out whether the business has become worse before you buy more or keep it out of habit. A recent bonus issue can also look like a fall.</p>
+      {skipped}
     </section>
   )
 }
