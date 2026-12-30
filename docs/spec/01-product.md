@@ -12,6 +12,7 @@ Four destinations: a bar at the bottom on a phone, at the top on a wide screen (
 | `#/stock/NSE:RELIANCE` | The one stock page, for any stock or index, wherever it was opened from |
 | `#/portfolio` | Portfolio: what you hold, and how it is divided |
 | `#/swing` | Swing: scanners and their results |
+| `#/swing/journal` | Your trades: open, finished, and what they show (see 4.11). Real money and paper apart. A trade is added there, or with "I took this trade" on an open plan |
 | `#/more`, `#/more/<section>` | More: `devices`, `data`, `source`, `sizing`, `config`, `appearance`, `backup` |
 
 - On a phone, search opens from the icon at the top. On a wide screen it is always there, and Markets shows the list on the left with the chosen stock on the right.
@@ -96,4 +97,4 @@ More, Tax report. For each financial year with a sale: the gains by kind, an est
 
 ## 1.8 Not built
 
-Portfolio, journal and paper trading, alerts, a persisted signal lifecycle (target hit, stop hit), backtesting, fundamentals, intraday scanners, streaming for FYERS (quotes are polled each minute), live BSE prices. The plan for each is in [`../spec-v2.md`](../spec-v2.md).
+Automatic paper trading, alerts, a persisted signal lifecycle (target hit, stop hit), backtesting, fundamentals, intraday scanners, streaming for FYERS (quotes are polled each minute), live BSE prices. The plan for each is in [`../spec-v2.md`](../spec-v2.md).

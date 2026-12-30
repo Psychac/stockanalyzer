@@ -107,6 +107,19 @@ describe('sync', () => {
     expect((await sync(db, [{ ...buy, value: { ...value, amountPaise: 1.5 } }, { ...buy, value: { ...value, date: '2026-02-30' } }], true)).rejected).toHaveLength(2)
     expect((await sync(db, [])).entries).toBeNull()
   })
+  it('keeps trades only where holdings may be kept, and gives them back unchanged', async () => {
+    const value = {
+      id: 't', account: 'paper', instrumentId: 'NSE:TCS', name: 'TCS', strategy: { id: 'swing-breakout', version: 1 }, configVersion: 3, opened: '2026-12-01', quantity: 10, amountPaise: 100_000, chargesPaise: 10,
+      stopPaise: 9500, targetsPaise: [11_000], riskPaise: 5100, exits: [], note: 'x', addedAt: 1,
+    }
+    const put = (v: object) => ({ table: 'trades', op: 'put', value: v })
+    expect(await sync(db, [put(value)])).toMatchObject({ trades: null, rejected: [{ index: 0, why: expect.stringContaining('6-digit code') }] })
+    expect((await sync(db, [put(value)], true)).trades).toEqual([value])
+    const sold = { ...value, exits: [{ date: '2026-12-05', quantity: 10, amountPaise: 110_000, chargesPaise: 20 }] }
+    expect((await sync(db, [put(sold), put({ ...value, id: 'bad', riskPaise: 0 })], true))).toMatchObject({ trades: [sold], rejected: [{ index: 1 }] })
+    expect((await sync(db, [])).trades).toBeNull()
+    expect((await sync(db, [{ table: 'trades', op: 'delete', id: 't' }], true)).trades).toEqual([])
+  })
   it('refuses a bad change by position and applies the rest', async () => {
     const r = await sync(db, [watch('add', { instrumentId: 'nonsense' }), watch('add'), { table: 'config_versions', op: 'delete', id: '1' }, scanner('put', { blob: 'x'.repeat(100_001) })])
     expect(r.rejected.map(x => x.index)).toEqual([0, 2, 3])

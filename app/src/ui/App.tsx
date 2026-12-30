@@ -6,6 +6,7 @@ import { useLive } from '../stores/live'
 import { DataLine, FeedBanner, Icon, type IconName } from './components/bits'
 import { SearchBox } from './components/SearchBox'
 import { useWatchRows, useWide } from './hooks'
+import { JournalPage } from './pages/Journal'
 import { MarketsPage } from './pages/Markets'
 import { MorePage } from './pages/More'
 import { PortfolioPage } from './pages/Portfolio'
@@ -40,7 +41,7 @@ export function App() {
 
   const stock = route === 'stock' && sub
   const tab = route === 'stock' ? 'markets' : route
-  const page = route === 'portfolio' ? <PortfolioPage /> : route === 'swing' ? <SwingPage /> : route === 'more' ? <MorePage sub={sub} /> : wide ? <SideBySide id={sub} /> : stock ? <StockPage id={stock} /> : <MarketsPage />
+  const page = route === 'portfolio' ? <PortfolioPage /> : route === 'swing' ? (sub === 'journal' ? <JournalPage /> : <SwingPage />) : route === 'more' ? <MorePage sub={sub} /> : wide ? <SideBySide id={sub} /> : stock ? <StockPage id={stock} /> : <MarketsPage />
 
   if (wide) {
     return (
@@ -59,7 +60,7 @@ export function App() {
   }
   return (
     <div className="flex min-h-full flex-col">
-      {searching ? <div className="px-4 pt-2"><SearchBox autoFocus onDone={() => setSearching(false)} /></div> : !stock && !(route === 'more' && sub) && (
+      {searching ? <div className="px-4 pt-2"><SearchBox autoFocus onDone={() => setSearching(false)} /></div> : !stock && !((route === 'more' || route === 'swing') && sub) && (
         <header className="flex min-h-12 items-center justify-between gap-2 pt-2 pr-1.5 pl-5"><DataLine /><button className="icon-btn" aria-label="Search stocks" onClick={() => setSearching(true)}><Icon name="search" /></button></header>
       )}
       <main className={`flex-1 px-4 pt-1.5 pb-28 ${searching ? 'hidden' : ''}`}><FeedBanner /><div key={`${route}/${sub ?? ''}`} className="rise">{page}</div></main>

@@ -11,6 +11,7 @@ import { errText } from './problems'
 import { loadConfig, setSettings, useConfig } from './config'
 import { signOut } from '../market/auth'
 import { followedExchanges, forgetHoldings, loadHoldings } from './holdings'
+import { loadJournal } from './journal'
 import { loadLayouts } from './layouts'
 import { loadScanners, loadUserScanners } from './scanners'
 import { startSync } from './sync'
@@ -69,14 +70,14 @@ async function selectAfterLogin(source: DataSource) {
 }
 
 async function reloadUserData() {
-  await Promise.all([loadConfig(), loadWatchlist(), loadScanners(), loadLayouts(), loadHoldings(), loadConnection()])
+  await Promise.all([loadConfig(), loadWatchlist(), loadScanners(), loadLayouts(), loadHoldings(), loadJournal(), loadConnection()])
 }
 
 /** Show what a sync brought: stocks added on another device get prices here, removed ones go. */
 async function showShared() {
   const before = useWatchlist.getState().shortlist.map(s => s.instrumentId)
   const had = followedExchanges()
-  await Promise.all([loadWatchlist(), loadUserScanners(), loadLayouts(), loadHoldings()])
+  await Promise.all([loadWatchlist(), loadUserScanners(), loadLayouts(), loadHoldings(), loadJournal()])
   const after = useWatchlist.getState().shortlist.map(s => s.instrumentId)
   const added = after.filter(id => !before.includes(id))
   for (const id of before) if (!after.includes(id)) detachLive(id)
@@ -127,7 +128,7 @@ export async function unstar(instrumentId: string) {
   detachLive(instrumentId)
 }
 
-/** Holdings leave this device with the sign-in. */
+/** Holdings and trades leave this device with the sign-in. */
 export async function signOutHere() {
   await signOut()
   await forgetHoldings()

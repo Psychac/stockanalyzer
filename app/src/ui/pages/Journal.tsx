@@ -1,0 +1,88 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { Trade } from '../../../api/_lib/private/records'
+import { splitTrades, statsOf, statsWords, type Stats } from '../../domain/journal'
+import type { Candle } from '../../domain/types'
+import { useConfig } from '../../stores/config'
+import { followedExchanges, useHoldings } from '../../stores/holdings'
+import { useJournal } from '../../stores/journal'
+import { useLive } from '../../stores/live'
+import { loadMarketData, useMarket } from '../../stores/market'
+import { back } from '../../stores/nav'
+import { Disclaimer, Empty, Facts, Icon, PageTitle, Segmented } from '../components/bits'
+import { Locked } from '../components/Locked'
+import { TradeCard } from '../components/TradeCard'
+import { TradeSheet } from '../components/TradeSheet'
+import { rupees, tone } from '../format'
+
+/** Finished trades shown before asking for the rest. */
+const FEW = 10
+const NONE: Candle[] = []
+
+/** The trades you took, and whether they beat simply holding the index. */
+export function JournalPage() {
+  const trades = useJournal(s => s.trades)
+  const open = useHoldings(s => s.open)
+  const [picked, setPicked] = useState<Trade['account'] | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [all, setAll] = useState(false)
+  const market = useConfig(s => s.values.regime.index)
+  const index = useMarket(s => s.indexHistory.get(market))
+  // What the cards read their prices from.
+  useLive(s => s.sets)
+  useLive(s => s.extras)
+  const counts = useMarket(s => s.market.counts)
+  const wanted = followedExchanges().filter(ex => counts[ex] === undefined).join()
+  useEffect(() => { if (wanted) void loadMarketData(wanted.split(',') as ('NSE' | 'BSE')[]) }, [wanted])
+
+  const account = picked ?? (trades.some(t => t.account === 'real') || !trades.length ? 'real' : 'paper')
+  const mine = useMemo(() => trades.filter(t => t.account === account), [trades, account])
+  const lists = useMemo(() => splitTrades(mine), [mine])
+  const stats = useMemo(() => statsOf(mine, index?.candles ?? NONE), [mine, index])
+  const bar = <button className="icon-btn -ml-2.5" aria-label="Back" onClick={() => back('swing')}><Icon name="back" /></button>
+  if (!open && !trades.length) return <>{bar}<Locked known={open === false} what="trades" /></>
+  const add = <div className="mt-4"><button className="btn btn-primary" onClick={() => setAdding(true)}>Add a trade</button></div>
+  const n = lists.open.length
+  return (
+    <>
+      {bar}
+      <PageTitle title={n ? `${n} open trade${n === 1 ? '' : 's'}` : 'Your trades'}>What you bought on a plan, how it ended, and whether it beats just holding {index?.name ?? 'the index'}.</PageTitle>
+      {trades.length > 0 && <div className="mt-4"><Segmented label="Kind of trade" value={account} onPick={setPicked} options={[{ key: 'real', label: 'Real money' }, { key: 'paper', label: 'On paper' }]} /></div>}
+      {!mine.length ? <div className="mt-3"><Empty title={trades.length ? 'None of this kind yet' : 'Record your first trade'}>When you take a trade, tap &ldquo;I took this trade&rdquo; on its plan, or add it here. Paper trades cost nothing and count the same way.{add}</Empty></div> : (
+        <>
+          <div className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-3">
+            <div>{lists.open.map(t => <TradeCard key={t.id} t={t} />)}</div>
+            <div>{stats && <StatsCard s={stats} index={index?.name ?? 'the index'} />}</div>
+          </div>
+          {add}
+          {lists.done.length > 0 && (
+            <>
+              <h2 className="mt-6 px-1 text-[19px] font-semibold">Finished</h2>
+              {lists.done.slice(0, all ? undefined : FEW).map(t => <TradeCard key={t.id} t={t} />)}
+              {lists.done.length > FEW && <button className="btn-text px-1" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${lists.done.length}`}</button>}
+            </>
+          )}
+        </>
+      )}
+      {adding && <TradeSheet onClose={() => setAdding(false)} />}
+      <Disclaimer />
+    </>
+  )
+}
+
+const money = (paise: number) => `${paise < 0 ? '−' : ''}${rupees(Math.abs(paise) / 100)}`
+function StatsCard({ s, index }: { s: Stats; index: string }) {
+  const part = s.index && s.index.trades < s.closed
+  return (
+    <section className="card mt-3" aria-label="Results">
+      <h2 className="card-title">{s.closed} finished trade{s.closed === 1 ? '' : 's'}</h2>
+      <p className="mt-1.5">{statsWords(s)}</p>
+      <Facts items={[
+        ['Won', `${s.wins} of ${s.closed}, ${Math.round(s.winPct)}%`], ['True share of wins, probably', `${Math.round(s.winRange[0])} to ${Math.round(s.winRange[1])}%`],
+        ['Made, after charges', money(s.netPaise), tone(s.netPaise)], ['Average per trade', money(s.netPaise / s.closed), tone(s.netPaise)],
+        s.index && [part ? `Your trades that can be compared (${s.index.trades})` : 'Your trades', money(s.index.netPaise), tone(s.index.netPaise)],
+        s.index && [`The same money in ${index}`, money(s.index.indexPaise), tone(s.index.indexPaise)],
+      ]} />
+      <p className="note mt-3">{s.index ? `${index} is taken from the close of the day you bought to that of the day you sold, without charges.` : `They cannot be compared with ${index} yet: its prices do not cover these days.`} &ldquo;Probably&rdquo; means 95 times in 100. Tax is not counted.</p>
+    </section>
+  )
+}

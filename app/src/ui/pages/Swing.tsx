@@ -3,12 +3,15 @@ import { REQUIRES_LABEL, blankScanner, duplicateScanner, isPreset } from '../../
 import { marks } from '../../domain/board'
 import { lockMark } from '../../domain/circuit'
 import { fmtNum, leftOutWords, ruleLabel, scannerSchema, type Group, type Node, type NodeResult, type ScanResult, type ScannerConfig } from '../../domain/scanner'
+import { resultOf } from '../../domain/journal'
 import { company } from '../../domain/words'
 import { staleNote } from '../../market/freshness'
 import { isSynthetic } from '../../providers/registry'
 import { useConfig } from '../../stores/config'
+import { useJournal } from '../../stores/journal'
 import { useLive } from '../../stores/live'
 import { useMarket } from '../../stores/market'
+import { go } from '../../stores/nav'
 import { allScanners, deleteScanner, runMarketScan, runWatchlistScan, saveScanner, useScanners } from '../../stores/scanners'
 import { openChart } from '../../stores/stocks'
 import { useWatchlist } from '../../stores/watchlist'
@@ -21,6 +24,18 @@ import { useWide } from '../hooks'
 type Universe = 'watchlist' | 'NSE' | 'BSE' | 'ALL'
 const recall = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
 const remember = (key: string, v: string) => { try { localStorage.setItem(key, v) } catch { /* lasts until the app is closed */ } }
+
+/** The way to the trades you took, with how many are open. */
+function JournalLink() {
+  const trades = useJournal(s => s.trades)
+  const open = trades.filter(t => resultOf(t).left > 0).length
+  return (
+    <button className="card mt-3 flex w-full items-center gap-3 text-left" onClick={() => go('swing', 'journal')}>
+      <span className="min-w-0 flex-1"><span className="card-title block">Your trades</span><span className="note block">{trades.length ? `${open} open, ${trades.length - open} finished` : 'Keep a record of what you take, and see if it works'}</span></span>
+      <Icon name="next" className="size-5 text-mute" />
+    </button>
+  )
+}
 
 /** How many scanners show before "All scanners" is tapped. */
 const FIRST = 4
@@ -92,6 +107,7 @@ export function SwingPage() {
     <>
       <PageTitle title={title}>{run ? sel.description : 'Pick a scanner and run it to see which stocks fit.'}</PageTitle>
       <MoodCard />
+      <JournalLink />
       <div className="wide:grid wide:grid-cols-[340px_1fr] wide:items-start wide:gap-4">
         <div>
           <div role="group" aria-label="Scanners" className="mt-4 grid grid-cols-2 gap-2.5">

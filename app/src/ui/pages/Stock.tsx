@@ -8,7 +8,9 @@ import type { CandleSet } from '../../domain/types'
 import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords } from '../../domain/words'
 import { indexStats, isGauge } from '../../indices'
 import { averageOf } from '../../domain/holdings'
+import { resultOf } from '../../domain/journal'
 import { useHoldings } from '../../stores/holdings'
+import { useJournal } from '../../stores/journal'
 import { layoutsFor, sameSetup, useLayouts } from '../../stores/layouts'
 import { useLive } from '../../stores/live'
 import { listingFor, marketSet, useMarket } from '../../stores/market'
@@ -25,6 +27,8 @@ import { SaveBar } from '../components/form'
 import { IndicatorChips, IndicatorSheet } from '../components/Indicators'
 import { LayoutSheet } from '../components/LayoutSheet'
 import { LazyPanel } from '../components/LazyPanel'
+import { TradeCard } from '../components/TradeCard'
+import { TradeSheet } from '../components/TradeSheet'
 import { TF_NAME, TimeframeBar, useTimeframeData } from '../components/timeframe'
 import { dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
 import { judge, useLiveSince, useRules, useWide, type Judged } from '../hooks'
@@ -149,6 +153,10 @@ function StockView({ set }: { set: CandleSet }) {
   const positions = useHoldings(s => s.positions)
   const watched = useWatchlist(s => s.shortlist.some(x => x.instrumentId === id))
   const plans = useMemo(() => judge(set, rules), [set, rules])
+  const mayKeep = useHoldings(s => s.open)
+  const trades = useJournal(s => s.trades)
+  const openTrades = trades.filter(t => t.instrumentId === id && resultOf(t).left > 0)
+  const [taking, setTaking] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
   const plan = plans.find(p => p.strategyId === picked) ?? bestPlan(plans)!
   const lock = circuitLock(set.candles)
@@ -177,6 +185,7 @@ function StockView({ set }: { set: CandleSet }) {
       </Head>
       {/* Lines only when there is something to act on: drawn for a stock with no setup, they would read as a suggestion. */}
       <Chart set={set} plan={words ? plan : null} cost={cost} />
+      {!demo && openTrades.map(t => <TradeCard key={t.id} t={t} here />)}
       {!demo && <HoldingCard id={id} name={set.instrument.name} last={last.c} />}
 
       <div className="mt-3"><Segmented label="Strategy" value={plan.strategyId} onPick={setPicked} options={plans.map(p => ({ key: p.strategyId, label: p.kind, hint: p.refusal && (entryOpen(p, now) || p.state === 'setup_forming') ? 'refused' : entryOpen(p, now) ? 'open' : p.state === 'setup_forming' ? 'forming' : p.state === 'missed_entry' ? 'missed' : 'no setup' }))} /></div>
@@ -193,6 +202,8 @@ function StockView({ set }: { set: CandleSet }) {
                 <p className="mt-2.5 text-mute">{words.cost ?? `Your risk and position limits are too small for one ${lot ? `lot of ${lot.toLocaleString('en-IN')} shares` : 'share'} with this stop.`}{isSme(board) && !lot && ' Change the number of shares to whole lots before you order.'}</p>
                 {regime?.mood === 'caution' && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">The market is in Caution, so this plan risks {riskPct}% of your capital instead of {rules.sizing.riskPct}%.</p>}
                 {!regime && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">The market mood is not known, so this plan does not take it into account.</p>}
+                {mayKeep && !demo && entryOpen(plan, now) && <div className="mt-3"><button className="btn" onClick={() => setTaking(true)}>I took this trade</button></div>}
+                {taking && <TradeSheet stock={{ id, name: set.instrument.name }} plan={plan} onClose={() => setTaking(false)} />}
               </>
             ) : refusal ? (
               <>

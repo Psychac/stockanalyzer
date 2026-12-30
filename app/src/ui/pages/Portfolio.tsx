@@ -11,13 +11,12 @@ import { useCurrentEntry } from '../../stores/connection'
 import { followedExchanges, useHoldings } from '../../stores/holdings'
 import { useLive } from '../../stores/live'
 import { loadMarketData, marketSet, useMarket } from '../../stores/market'
-import { go } from '../../stores/nav'
 import { openMarketStock } from '../../stores/stocks'
-import { useSync } from '../../stores/sync'
 import { Change, Disclaimer, Empty, Segmented } from '../components/bits'
 import { EntrySheet } from '../components/EntrySheet'
 import { missingWords } from '../components/HoldingCard'
 import { ImportSheet } from '../components/ImportSheet'
+import { Locked } from '../components/Locked'
 import { dateMs, dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
 import { heldSet, useLiveSince } from '../hooks'
 
@@ -56,7 +55,7 @@ export function PortfolioPage() {
   const wanted = followedExchanges().filter(ex => counts[ex] === undefined).join()
   useEffect(() => { if (wanted) void loadMarketData(wanted.split(',') as ('NSE' | 'BSE')[]) }, [wanted])
 
-  if (!open && !held.length) return <Locked known={open === false} />
+  if (!open && !held.length) return <Locked known={open === false} what="holdings" />
   const add = (
     <div className="mt-4 flex flex-wrap justify-center gap-2 wide:justify-start">
       <button className="btn btn-primary" onClick={() => setAdding(true)}>Add a stock you own</button>
@@ -174,18 +173,5 @@ function Periods() {
         </div>
       )}
     </section>
-  )
-}
-
-/** Holdings are private, so they wait until the app is properly locked. */
-function Locked({ known }: { known: boolean }) {
-  const status = useSync(s => s.status)
-  if (!known && (status === 'off' || status === 'syncing')) return <p className="px-1 text-mute">Checking…</p>
-  return (
-    <Empty title={known ? 'One step before your holdings' : 'Sign in to see your holdings'}>
-      {known ? 'Holdings are private, so signing in must first need a 6-digit code as well as the password. The steps are in the README, under "The 6-digit code".'
-        : 'They are kept in your private database, and are the same on all your devices.'}
-      {!known && <div className="mt-4"><button className="btn btn-primary" onClick={() => go('more', 'devices')}>Your devices</button></div>}
-    </Empty>
   )
 }

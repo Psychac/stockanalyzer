@@ -515,7 +515,7 @@ Adds are suggested in steps of at most a third of the gap to the cap. A Trim or 
 
 ## Phase 9 — Swing planning
 
-*Exception to the build order, 29 Dec 2026: the charges, reward after costs and the market regime may be built before the earlier phases are closed. Built: the charges, refusing a plan whose second target earns less than 2 times the loss after charges, and the regime. The regime's hand check on 3 past dates with real index data is still to do.*
+*Exception to the build order, 29 Dec 2026: the charges, reward after costs, the market regime and the trade journal may be built before the earlier phases are closed. Built: the charges, refusing a plan whose second target earns less than 2 times the loss after charges, and the regime. The regime's hand check on 3 past dates with real index data is still to do. The journal of trades you take is built too; signal tracking is not.*
 
 Phase 9 puts the existing scanner and trade planner inside the risk framework from `v2-proposal.md`, and starts a journal that records whether its calls work. Capital preservation comes first; “no trade” is a valid answer.
 
@@ -537,7 +537,7 @@ The scanner (typed rule tree, 7 presets, your own scanners, a plain-language che
 
 ### Data
 
-`signals` (scanner, version, instrument, date, plan, state, state\_date) and `journal_trades` (account paper or real, instrument, entry, stop, exit, fees\_paise, r\_multiple, strategy\_version, notes) in the private database.
+`signals` (scanner, version, instrument, date, plan, state, state\_date) and `trades`, the journal (account paper or real, instrument, entry, stop, exit, fees\_paise, r\_multiple, strategy\_version, notes) in the private database.
 
 ### Screens
 

@@ -4,10 +4,12 @@ import type { Entry } from '../../api/_lib/private/records'
 import { istDate } from '../domain/time'
 import { dateProblem, entryProblem, positionsOf, type Position } from '../domain/holdings'
 import type { BrokerRow, ImportChange, Stock } from '../domain/importing'
+import { resultOf } from '../domain/journal'
 import { uid } from '../domain/scanner'
-import { clearEntries, db, holdingsOpen, record } from '../db/db'
+import { clearPrivate, db, holdingsOpen, record } from '../db/db'
 import type { ProviderEntry } from '../providers/entry'
 import { loginOf } from './connection'
+import { loadJournal, useJournal } from './journal'
 import { isinFor, loadSearchIndex, useMarket } from './market'
 import { watchedExchanges } from './watchlist'
 
@@ -21,9 +23,9 @@ export async function loadHoldings() {
   if (JSON.stringify(entries) !== JSON.stringify(get().entries)) useHoldings.setState({ entries, positions: positionsOf(entries) })
 }
 
-/** The exchanges whose prices the app needs: those of the stocks you follow or hold. */
+/** The exchanges whose prices the app needs: those of the stocks you follow, hold or trade. */
 export const followedExchanges = (): Exchange[] =>
-  [...new Set([...watchedExchanges(), ...get().positions.filter(p => p.quantity > 0).map(p => p.instrumentId.slice(0, 3) as Exchange)])]
+  [...new Set([...watchedExchanges(), ...get().positions.filter(p => p.quantity > 0).map(p => p.instrumentId.slice(0, 3) as Exchange), ...useJournal.getState().trades.filter(t => resultOf(t).left > 0).map(t => t.instrumentId.slice(0, 3) as Exchange)])]
 
 /** An account by its name: "groww" and "Groww" are one. */
 export const accountNamed = (name: string) => get().entries.find(x => x.account.toLowerCase() === name.trim().toLowerCase())?.account ?? name.trim()
@@ -82,8 +84,8 @@ export async function applyImport(accountName: string, source: string, changes: 
   await loadHoldings()
 }
 
-/** After signing out, holdings do not stay behind on this device. Those the server does not have yet do, or they would be lost. */
+/** After signing out, holdings and trades do not stay behind on this device. Those the server does not have yet do, or they would be lost. */
 export async function forgetHoldings() {
-  await clearEntries()
-  await loadHoldings()
+  await clearPrivate()
+  await Promise.all([loadHoldings(), loadJournal()])
 }

@@ -122,3 +122,12 @@ The first session with all the averages sets the mood. After that it changes onl
 2. its last target earns less than `sizing.minNetReward` (2) times the loss, both after charges.
 
 In Caution the risk per trade is `regime.cautionRiskPct` (50%) of the usual. A refused plan has no buy sentence and no lines on the chart, and never appears under Needs you. When the mood is not known, only the second rule applies and the plan says so. When not even one share fits there are no charges to judge, and the plan says the limits are too small.
+
+## 4.11 Trade journal
+
+`src/domain/journal.ts` works everything out from the trades you recorded:
+
+- **1 R** is what the trade would lose at its stop, charges of both orders included. It is fixed when the trade is entered.
+- **Result** = what the sales brought in, less their charges, less what was paid with its charges. In R once every share is sold.
+- **Together**: share of wins with its 95% range (Wilson), average R with its 95% range (Student's t), rupees made, and what the same money made in the index of `regime.index` over the same days. Real and paper trades are never mixed.
+- An open trade says when its latest price is at or below the stop, or has reached the next target. A price from before the purchase is not used.

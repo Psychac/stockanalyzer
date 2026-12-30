@@ -97,7 +97,7 @@ function Devices() {
   return (
     <section className="card mt-3 space-y-3">
       <p className={`font-semibold ${status === 'failed' ? 'text-down' : ''}`} role="status">{text}{pending > 0 && ` ${pending} change${pending === 1 ? '' : 's'} waiting to be sent.`}</p>
-      <p className="note">Your stocks, holdings, scanners, chart layouts and settings are the same wherever you sign in. Broker logins and downloaded prices stay on each device. Signing out takes your holdings off this one.</p>
+      <p className="note">Your stocks, holdings, trades, scanners, chart layouts and settings are the same wherever you sign in. Broker logins and downloaded prices stay on each device. Signing out takes your holdings and trades off this one.</p>
       {!auth.signedIn && status !== 'ok' && <SignIn why="Sign in to share them." />}
       <div className="flex flex-wrap gap-2">
         {(status === 'ok' || status === 'offline' || status === 'failed') && <button className="btn btn-primary" onClick={() => void syncNow()}>Sync now</button>}

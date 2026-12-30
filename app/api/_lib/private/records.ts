@@ -47,12 +47,43 @@ export const entryRecord = z.object({
 })
 export type Entry = z.infer<typeof entryRecord>
 
+const paise = z.number().int().nonnegative()
+const exit = z.object({ date: z.iso.date(), quantity: z.number().int().positive(), amountPaise: paise, chargesPaise: paise })
+export type TradeExit = z.infer<typeof exit>
+/**
+ * One trade you took by hand, with real money or on paper. What it made is worked out (src/domain/journal.ts), except `riskPaise`:
+ * what it would have lost at its stop when it was bought, charges included, which must not move with later rates.
+ */
+export const tradeRecord = z.object({
+  id: z.string().min(1).max(100),
+  account: z.enum(['real', 'paper']),
+  instrumentId: watchItem.shape.instrumentId,
+  name: z.string().min(1).max(200),
+  /** The strategy whose plan it was, or null for one of your own. */
+  strategy: z.object({ id: z.string().min(1).max(100), version: z.number().int().min(1) }).nullable(),
+  /** The config the plan was made with, or null for the built-in one. */
+  configVersion: z.number().int().nullable(),
+  opened: z.iso.date(),
+  quantity: z.number().int().positive(),
+  amountPaise: paise,
+  chargesPaise: paise,
+  /** For one share. */
+  stopPaise: z.number().int().positive(),
+  targetsPaise: z.array(z.number().int().positive()).max(5),
+  riskPaise: z.number().int().positive(),
+  /** In the order they were made. */
+  exits: z.array(exit).max(50),
+  note: z.string().max(20_000),
+  addedAt: z.number().int().nonnegative(),
+})
+export type Trade = z.infer<typeof tradeRecord>
+
 /** `add` never replaces what is there, so adding the same stock on two devices keeps both notes. `put` replaces. */
 const op = <N extends string, T extends z.ZodType>(table: N, value: T) => [
   z.object({ table: z.literal(table), op: z.enum(['add', 'put']), value }),
   z.object({ table: z.literal(table), op: z.literal('delete'), id: z.string().min(1).max(100) }),
 ] as const
-export const change = z.union([...op('watchlist', watchItem), ...op('scanners', scannerRecord), ...op('layouts', layoutRecord), ...op('entries', entryRecord)])
+export const change = z.union([...op('watchlist', watchItem), ...op('scanners', scannerRecord), ...op('layouts', layoutRecord), ...op('entries', entryRecord), ...op('trades', tradeRecord)])
 export type Change = z.infer<typeof change>
 
 /** The most changes in one request; the app sends the rest in the next one. */
@@ -65,6 +96,8 @@ export interface SyncResponse<Config = unknown> {
   layouts: LayoutRecord[]
   /** Null where holdings are not kept: a deployment whose sign-in has no 6-digit code. */
   entries: Entry[] | null
+  /** Null in the same case. */
+  trades: Trade[] | null
   /** Positions in the request of changes that were refused, and why. The rest were applied. */
   rejected: { index: number; why: string }[]
   /** `version` is null when nothing has been saved yet, or `problem` says why the built-in values are in use. */

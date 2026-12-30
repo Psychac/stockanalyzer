@@ -24,6 +24,7 @@ import { deleteLayout, layoutsFor, loadLayouts, ownLayout, sameSetup, saveLayout
 import { defaultItems } from '../domain/chartItems'
 import { planImport } from '../domain/importing'
 import { addEntry, applyImport, forgetHoldings, loadHoldings, removeEntry, useHoldings } from './holdings'
+import { addExit, addTrade, loadJournal, noteTrade, removeTrade, undoExit, useJournal } from './journal'
 import { syncNow, useSync } from './sync'
 import { addItem, loadWatchlist, removeItem, updateItem, useWatchlist } from './watchlist'
 
@@ -271,6 +272,49 @@ describe('holdings', () => {
     await sent()
     await forgetHoldings()
     expect(useHoldings.getState()).toMatchObject({ entries: [], positions: [], open: null })
+    expect(await kept()).toHaveLength(1)
+  })
+})
+
+describe('the trade journal', () => {
+  const bought = {
+    account: 'real' as const, instrumentId: 'NSE:TCS', name: 'TCS', strategy: null, opened: '2026-01-05', quantity: 10, amountPaise: 100_000, chargesPaise: 0,
+    stopPaise: 9500, targetsPaise: [11_000], riskPaise: 5000, note: '',
+  }
+  const sale = { date: '2026-01-09', quantity: 4, amountPaise: 44_000, chargesPaise: 0 }
+  const trades = () => useJournal.getState().trades
+  const kept = async () => (await sync(server, [], true)).trades!
+  const sent = async () => { await syncNow(); await loadHoldings(); await loadJournal() }
+  beforeEach(async () => { h.post = async (c: unknown[]) => wire(await sync(server, wire(c), true)); await loadJournal() })
+  afterEach(async () => { await db.trades.clear(); await db.settings.clear(); await loadHoldings(); await loadJournal() })
+
+  it('keeps a trade, its sales and notes here at once and then in the private database', async () => {
+    expect(await addTrade(bought)).toBeNull()
+    const [{ id }] = trades()
+    expect(await addExit(id, sale)).toBeNull()
+    expect(await addExit(id, { ...sale, quantity: 7 })).toBe('That is 1 more than this trade has left.')
+    expect(await noteTrade(id, 'too early')).toBeNull()
+    await sent()
+    expect(await kept()).toMatchObject([{ id, exits: [sale], note: 'too early', configVersion: null }])
+    expect(await undoExit(id)).toBeNull()
+    await sent()
+    expect(await kept()).toMatchObject([{ exits: [] }])
+    await removeTrade(id)
+    await sent()
+    expect([trades(), await kept()]).toEqual([[], []])
+    expect(await noteTrade(id, 'x')).toMatch(/no longer there/)
+  })
+  it('refuses a stop above the price, and saves nothing', async () => {
+    expect(await addTrade({ ...bought, stopPaise: 12_000 })).toMatch(/below the price/)
+    expect(await pendingChanges()).toEqual([])
+  })
+  it('leaves the device when signing out, except what the server does not have yet', async () => {
+    await addTrade(bought)
+    await forgetHoldings()
+    expect(trades()).toHaveLength(1)
+    await sent()
+    await forgetHoldings()
+    expect(trades()).toEqual([])
     expect(await kept()).toHaveLength(1)
   })
 })
