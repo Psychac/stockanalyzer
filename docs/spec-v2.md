@@ -518,7 +518,7 @@ Adds are suggested in steps of at most a third of the gap to the cap. A Trim or 
 
 ### Open items
 
-- Overlap groups for your portfolio.
+- Sectors, put off by the owner on 30 Dec 2026. Only about a third of the stocks have one. Proposed: first let the owner choose one of the 22 official NSE and BSE sectors for a stock that has none, kept private; then a slow nightly lookup of the missing ones on BSE's site, which gives all four official levels but is undocumented (its terms and whether it answers Vercel are to be checked first; stop if it refuses). NSE's site blocks such requests. With the finer levels, overlap groups such as private banks are probably not needed.
 
 ## Phase 9 — Swing planning
 
