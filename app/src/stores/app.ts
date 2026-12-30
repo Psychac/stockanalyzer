@@ -14,7 +14,7 @@ import { followedExchanges, forgetHoldings, loadHoldings } from './holdings'
 import { loadJournal } from './journal'
 import { loadLayouts } from './layouts'
 import { loadScanners, loadUserScanners } from './scanners'
-import { startSync } from './sync'
+import { dropSync, startSync } from './sync'
 import { openAddress, useStocks } from './stocks'
 import { addItem, loadWatchlist, removeItem, restoreItem, useWatchlist } from './watchlist'
 
@@ -133,10 +133,13 @@ export async function restar(item: ShortlistItem) {
   void attachLive(item.instrumentId)
 }
 
-/** Holdings and trades leave this device with the sign-in. */
-export async function signOutHere() {
-  await signOut()
+/** Holdings and trades leave this device with the sign-in. Gives what went wrong, or null; then nothing was removed, as the next sync would bring it back. */
+export async function signOutHere(): Promise<string | null> {
+  const problem = await signOut()
+  if (problem) return problem
+  dropSync()
   await forgetHoldings()
+  return null
 }
 
 export async function removeMarketData() {

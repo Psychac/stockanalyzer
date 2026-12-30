@@ -25,6 +25,7 @@ import { defaultItems } from '../domain/chartItems'
 import { planImport } from '../domain/importing'
 import { addEntry, applyImport, forgetHoldings, loadHoldings, PASTED, removeEntry, setPool, useHoldings } from './holdings'
 import { addExit, addReview, addTrade, loadJournal, noteTrade, removeTrade, undoExit, useJournal } from './journal'
+import { signOutHere } from './app'
 import { syncNow, useSync } from './sync'
 import { addItem, loadWatchlist, removeItem, updateItem, useWatchlist } from './watchlist'
 
@@ -297,6 +298,32 @@ describe('holdings', () => {
     await forgetHoldings()
     expect(useHoldings.getState()).toMatchObject({ entries: [], positions: [], open: null })
     expect(await kept()).toHaveLength(1)
+  })
+  it('do not come back with an answer that was on its way when you signed out', async () => {
+    open()
+    await addEntry(buy)
+    await sent()
+    vi.stubGlobal('fetch', async () => new Response('{}'))
+    let answer: (() => void) | undefined
+    const post = h.post as (c: unknown[]) => Promise<unknown>
+    h.post = async (c: unknown[]) => { const r = await post(c); await new Promise<void>(go => { answer = go }); return r }
+    const syncing = syncNow()
+    await vi.waitFor(() => expect(answer).toBeDefined())
+    expect(await signOutHere()).toBeNull()
+    answer!()
+    await syncing
+    expect(await db.entries.count()).toBe(0)
+    expect(useSync.getState().status).toBe('signedOut')
+    vi.unstubAllGlobals()
+  })
+  it('stay when the server could not be told, as the next sync would bring them back', async () => {
+    open()
+    await addEntry(buy)
+    await sent()
+    vi.stubGlobal('fetch', async () => { throw new TypeError('offline') })
+    expect(await signOutHere()).toMatch(/still signed in/)
+    expect(await db.entries.count()).toBe(1)
+    vi.unstubAllGlobals()
   })
 })
 

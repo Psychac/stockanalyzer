@@ -31,6 +31,11 @@ describe('importing holdings', () => {
   it('removes what the broker no longer has, but keeps the record of what you sold', () => {
     expect(brief([], [entry('A', 'buy', 10, 1000), entry('B', 'buy', 5, 1000), entry('B', 'sell', 5, 2000)])).toEqual([['A', 'gone', 10, 0, 0]])
   })
+  it('says so when a stock sold completely before is held again, as its old sales would go', () => {
+    const [c] = plan([row('A', 8)], [entry('A', 'buy', 10, 1_000_000), entry('A', 'sell', 10, 1_200_000)])
+    expect(c).toMatchObject({ kind: 'changed', was: 0, quantity: 8 })
+    expect(c.old).toHaveLength(2)
+  })
   it('leaves an unknown price open, and joins two rows of one stock', () => {
     expect(brief([row('A', 1, null)])).toEqual([['A', 'new', 0, 1, null]])
     expect(brief([row('A', 1, 100), row('A', 3, 200)])).toEqual([['A', 'new', 0, 4, 700]])

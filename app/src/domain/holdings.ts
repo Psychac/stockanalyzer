@@ -51,13 +51,13 @@ const inOrder = (a: Entry, b: Entry) =>
 const part = (paise: number, quantity: number, of: number) => (quantity === of ? paise : Math.round((paise * quantity) / of))
 
 /** Take the shares of one sale out of the lots. What no purchase accounts for comes last. */
-function sell(lots: Lot[], e: Entry, boughtThatDay: (l: Lot) => boolean): Sale[] {
+function sell(lots: Lot[], e: Entry, isin: string | undefined, boughtThatDay: (l: Lot) => boolean): Sale[] {
   const out: Sale[] = []
   let left = e.quantity, proceeds = e.amountPaise, charges = e.chargesPaise
   const take = (lot: Lot | null, quantity: number, intraday: boolean) => {
     const got = part(proceeds, quantity, left), paid = part(charges, quantity, left)
     const cost = lot ? part(lot.costPaise, quantity, lot.quantity) : 0, buyCharges = lot ? part(lot.chargesPaise, quantity, lot.quantity) : 0
-    out.push({ account: e.account, instrumentId: e.instrumentId, name: e.name, ...(e.isin ? { isin: e.isin } : {}), quantity, sold: e.date!, bought: lot?.date ?? null, boughtBy: lot?.id ?? null, costPaise: cost, proceedsPaise: got, buyChargesPaise: buyCharges, sellChargesPaise: paid, intraday })
+    out.push({ account: e.account, instrumentId: e.instrumentId, name: e.name, ...(isin ? { isin } : {}), quantity, sold: e.date!, bought: lot?.date ?? null, boughtBy: lot?.id ?? null, costPaise: cost, proceedsPaise: got, buyChargesPaise: buyCharges, sellChargesPaise: paid, intraday })
     left -= quantity
     proceeds -= got
     charges -= paid
@@ -84,8 +84,9 @@ export function positionsOf(entries: Entry[]): Position[] {
     const lots: Lot[] = []
     const sales: Sale[] = []
     const boughtOn = new Map(sorted.flatMap(e => (e.side === 'buy' ? [[e.id, e.date] as const] : [])))
+    const isin = sorted.findLast(e => e.isin)?.isin
     for (const e of sorted) {
-      if (e.side === 'sell') sales.push(...sell(lots, e, l => boughtOn.get(l.id) === e.date))
+      if (e.side === 'sell') sales.push(...sell(lots, e, e.isin ?? isin, l => boughtOn.get(l.id) === e.date))
       else lots.push({ id: e.id, date: e.date, quantity: e.quantity, costPaise: e.amountPaise, chargesPaise: e.chargesPaise })
     }
     const { account, instrumentId, name } = sorted[sorted.length - 1]

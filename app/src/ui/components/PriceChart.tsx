@@ -30,6 +30,8 @@ interface Built {
   chart: IChartApi
   id: string
   count: number
+  /** The oldest bar. */
+  first: string
   candles: ISeriesApi<'Candlestick'>
   plots: Drawn[]
   colors: Palette
@@ -40,6 +42,8 @@ const time = (set: CandleSet, i: number): Time =>
   isIntraday(set.timeframe) ? ((Math.floor(set.candles[i].t / 1000) + IST_SHIFT_S) as UTCTimestamp) : (istDate(set.candles[i].t) as Time)
 /** Identifies what the chart is drawing; a change means a rebuild rather than a live update. */
 const keyOf = (set: CandleSet) => `${set.instrument.id}|${set.timeframe}`
+/** It changes when the older bars do: after a split they all get new prices, and with a new day the oldest can drop off. */
+const firstOf = ({ candles: [c] }: CandleSet) => `${c?.t}|${c?.c}`
 const candle = (set: CandleSet, i: number) => { const c = set.candles[i]; return { time: time(set, i), open: c.o, high: c.h, low: c.l, close: c.c } }
 /** One plotted value, or null where the indicator has none yet (warm-up). */
 function point(set: CandleSet, plot: Plot, values: Series, i: number, C: Palette) {
@@ -91,7 +95,7 @@ export default function PriceChart({ set, items, plan, cost, height, show, onPoi
       localization: { locale: 'en-IN' },
     })
     const candles = chart.addSeries(CandlestickSeries, { upColor: C.up, downColor: C.down, borderUpColor: C.up, borderDownColor: C.down, wickUpColor: C.up, wickDownColor: C.down })
-    const b: Built = { chart, id: keyOf(data), count: data.candles.length, candles, plots: [], colors: C }
+    const b: Built = { chart, id: keyOf(data), count: data.candles.length, first: firstOf(data), candles, plots: [], colors: C }
 
     let panes = 0
     for (const item of items) {
@@ -135,10 +139,11 @@ export default function PriceChart({ set, items, plan, cost, height, show, onPoi
     const b = built.current
     if (!b || b.id !== keyOf(set)) return
     const n = set.candles.length
-    if (n < b.count || n > b.count + 1) {
+    if (n < b.count || n > b.count + 1 || firstOf(set) !== b.first) {
       // History was replaced (a refresh after a gap), not just extended by a tick: refill everything once.
       fill(b, set)
       b.count = n
+      b.first = firstOf(set)
       return
     }
     const ctx = makeContext(set, null)

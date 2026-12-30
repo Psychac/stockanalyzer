@@ -31,6 +31,20 @@ describe('how a holding is taxed', () => {
   })
 })
 
+describe('what a sale is taxed on', () => {
+  const sale = (over: Partial<Entry>, sold: Partial<Entry> = {}) =>
+    yearReport(positionsOf([entry('X', 'buy', '2026-04-06', 10, 1000, { chargesPaise: 2000, ...over }), entry('X', 'sell', '2026-05-06', 10, 1100, { chargesPaise: 2000, ...over, ...sold })]), 2026, cfg).sales[0]
+  it('leaves the transaction tax out of the charges of shares, but not of funds, which pay next to none', () => {
+    // 0.1% of 10,000 and of 11,000 is 10 and 11 rupees, out of 20 and 20.
+    expect(sale({ isin: 'INE025B01025' })).toMatchObject({ group: 'equityShort', chargesPaise: 1900, gainPaise: 98_100 })
+    expect(sale({ isin: 'INF204KB14I2' })).toMatchObject({ group: 'equityShort', chargesPaise: 4000, gainPaise: 96_000 })
+  })
+  it('knows a fund by the ISIN of any of its entries', () => {
+    const name = 'GOLDBEES'
+    expect(sale({ name, isin: 'INF204KB17I5' }, { isin: undefined }).kind).toBe('other')
+  })
+})
+
 describe('the estimate', () => {
   it('taxes long-term gains on shares over the free part', () => {
     // 3 lakh less 1.25 lakh = 1.75 lakh at 12.5% = 21,875. With 4% cess 22,750.

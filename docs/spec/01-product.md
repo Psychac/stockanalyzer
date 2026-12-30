@@ -44,7 +44,7 @@ Four destinations: a bar at the bottom on a phone, at the top on a wide screen (
 - **Paste a list** (`src/domain/pasting.ts`): one stock on each line with its shares and average price, typed or copied from a spreadsheet, with or without column names. Read on the device; the text itself is not kept. Lines that are unclear are listed with the reason, stocks are known by ISIN, symbol or whole name, and the same preview as for Breeze follows. Stocks not in the list stay, unless you say it is the whole account.
 - The stock page shows your average cost as a line on the chart (it can be turned off), and what you hold of it, each purchase with the day it becomes long-term, whether it is long-term or swing in that account, a field for a missing purchase date, its entries, and a button to add one.
 - Always real prices, also in demo mode. A stock without a price in the market data is listed, and left out of the total.
-- Only on a deployment with the 6-digit code; otherwise the tab says what to do. Holdings leave the device when signing out.
+- Only on a deployment with the 6-digit code; otherwise the tab says what to do. Holdings leave the device when signing out, which needs a connection.
 
 ## 1.3 Stock page
 

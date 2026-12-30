@@ -26,6 +26,14 @@ const REFUSED = 'Changes the server refused'
 
 let running: Promise<void> | null = null
 let again = false
+/** Counts the sign-outs. */
+let signOuts = 0
+/** After signing out: an answer still on its way would put holdings back on this device. */
+export function dropSync() {
+  signOuts++
+  set({ status: 'signedOut', message: null })
+}
+
 let onPulled: () => Promise<void> = async () => undefined
 
 /** One at a time. Called while one is running, it runs once more afterwards. */
@@ -38,6 +46,7 @@ export function syncNow(): Promise<void> {
 }
 
 async function once() {
+  const before = signOuts
   set({ status: 'syncing', message: null })
   try {
     let more = true
@@ -46,6 +55,8 @@ async function once() {
       const batch = queue.slice(0, MAX_CHANGES)
       const had = useConfig.getState().version
       const r = await postChanges(batch.map(q => q.change))
+      // What was sent stays queued: sending it again changes nothing.
+      if (signOuts !== before) return
       const refused = new Set(r.rejected.map(x => x.index))
       await applyShared(r, batch.filter((_, i) => !refused.has(i)).map(q => q.seq))
       if (r.rejected.length) reportProblem(REFUSED, r.rejected[0].why)
@@ -57,6 +68,7 @@ async function once() {
     await onPulled()
     set({ status: 'ok', at: Date.now(), pending: (await pendingChanges()).length })
   } catch (e) {
+    if (signOuts !== before) return
     set({ status: e instanceof PrivateError ? e.kind : 'failed', message: errText(e), pending: (await pendingChanges()).length })
   }
 }

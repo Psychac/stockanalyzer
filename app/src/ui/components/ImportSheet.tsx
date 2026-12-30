@@ -128,6 +128,7 @@ export function ImportReview({ title, account, source, noPrice, rows, setRows, u
                       ) : kind !== 'gone' && kind !== 'same' && <p className="note">₹{price(c.amountPaise! / 100 / c.quantity)} on average, {rupees(c.amountPaise! / 100)} in all</p>}
                       {unread && (lines.length > 1 || lines.some(r => !saysSo(r.code, c))) && <p className="note">You wrote {lines.map(r => r.code).join(' and ')}{lines.length > 1 && ', added together'}</p>}
                       {kind === 'changed' && c.old.some(e => e.source !== source || e.date) && <p className="text-[13px] text-warn">Replaces {c.old.length === 1 ? 'your entry' : `your ${c.old.length} entries`}, with {c.old.length === 1 ? 'its date' : 'their dates'}.{c.old.some(e => e.side === 'sell') && ' The sales among them leave the tax report.'}</p>}
+                      {kind === 'changed' && c.quantity > c.was && c.old.some(e => e.side === 'sell') && <p className="text-[13px] text-warn">To keep those sales, close this and enter the {(c.quantity - c.was).toLocaleString('en-IN')} you bought since then first.</p>}
                       {c.kind !== 'same' && c.quantity < c.was && <p className="text-[13px] text-warn">If you sold {c.was - c.quantity === 1 ? 'one' : (c.was - c.quantity).toLocaleString('en-IN')}, close this and enter the sale first: then it counts in the tax report, and your dates are kept.</p>}
                     </li>
                   )

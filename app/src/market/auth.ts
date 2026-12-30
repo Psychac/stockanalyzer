@@ -47,9 +47,12 @@ export async function signIn(password: string, code = '', fetchFn: FetchFn = fet
   }
 }
 
-export async function signOut(fetchFn: FetchFn = fetch): Promise<void> {
-  try { await fetchFn('/api/auth', { method: 'DELETE' }) } catch { /* the cookie simply stays until it expires */ }
+/** Only the server can remove the cookie, so without it you stay signed in. Resolves to what went wrong, or null when signed out. */
+export async function signOut(fetchFn: FetchFn = fetch): Promise<string | null> {
+  const ok = await fetchFn('/api/auth', { method: 'DELETE' }).then(r => r.ok, () => false)
+  if (!ok) return 'Could not reach the server, so you are still signed in. Try again when you are online.'
   set({ signedIn: false })
+  return null
 }
 
 /** Called when the server says this browser is signed in, having not been before. */

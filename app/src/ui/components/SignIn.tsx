@@ -42,5 +42,11 @@ export function SignIn({ why }: { why: string }) {
 }
 
 export function SignOutButton() {
-  return <button className="btn" onClick={() => void signOutHere()}>Sign out</button>
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <>
+      <button className="btn" onClick={() => void signOutHere().then(setError)}>Sign out</button>
+      {error && <p role="status" className="w-full text-[13px] text-down">{error}</p>}
+    </>
+  )
 }

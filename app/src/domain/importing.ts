@@ -49,7 +49,8 @@ export function planImport(rows: MatchedRow[], held: Position[], source: string)
     before.delete(instrumentId)
     const amountPaise = averagePaise === null ? null : Math.round(averagePaise * quantity)
     const base = { instrumentId, name, isin, quantity, amountPaise, was: p?.quantity ?? 0, old: p?.entries ?? [] }
-    if (!p || (p.quantity === 0 && p.short === 0)) return { ...base, kind: 'new' }
+    if (!p) return { ...base, kind: 'new' }
+    // Also one sold completely before: its entries would go, and the sales with them, which must be said.
     if (p.quantity !== quantity || p.short > 0) return { ...base, kind: 'changed' }
     const imported = p.entries.every(e => e.source === source)
     return { ...base, kind: imported && amountPaise !== null && amountPaise !== p.costPaise ? 'changed' : 'same' }

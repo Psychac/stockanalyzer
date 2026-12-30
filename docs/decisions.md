@@ -4,6 +4,9 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-30 | Signing out needs the server. Without it you stay signed in, are told so, and nothing is removed | Only the server can remove the sign-in cookie, so the next sync would bring the holdings back | Clear the device anyway |
+| 2026-12-30 | An import says so when it would remove the past sales of a stock you had sold completely and hold again | Those sales are needed for the tax report. Keeping them beside an undated import would match them with the wrong shares | Remove them unsaid; keep both |
+| 2026-12-30 | On share funds the transaction tax is not taken out of the charges | It is 0.001% of a sale there, not 0.1% | A second rate in the config |
 | 2026-12-29 | Hand-entered holdings, the Portfolio tab and the 6-digit code may start before the earlier phases are closed | Chosen by the owner. They do not touch the nightly job | Wait |
 | 2026-12-29 | One table of entries (bought, sold, already held) instead of the plan's accounts, holdings, lots and transactions. The rest is worked out from it | Nothing can disagree: two devices can add entries offline, and removing a wrong one puts everything right | The four tables |
 | 2026-12-29 | An entry stores the total amount in whole paise, not the price of a share | An average such as 123.4567 would lose rupees on a large holding when rounded to paise | Price a share in paise |

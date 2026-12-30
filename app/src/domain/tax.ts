@@ -36,8 +36,9 @@ export interface TaxedSale extends Sale {
 }
 export function taxSale(s: Sale, cfg: TaxConfig): TaxedSale {
   const kind = kindOf(s, cfg)
-  // The transaction tax is inside the charges a broker shows, but may not be deducted from a capital gain on shares.
-  const allowed = (charges: number, value: number) => (kind === 'equity' && !s.intraday ? Math.max(0, charges - Math.round((value * cfg.sttPct) / 100)) : charges)
+  // The transaction tax is inside the charges a broker shows, but may not be deducted from a capital gain on shares. On a share fund it is
+  // only 0.001% of a sale, too little to matter.
+  const allowed = (charges: number, value: number) => (kind === 'equity' && !isFund(s) && !s.intraday ? Math.max(0, charges - Math.round((value * cfg.sttPct) / 100)) : charges)
   const chargesPaise = allowed(s.buyChargesPaise, s.costPaise) + allowed(s.sellChargesPaise, s.proceedsPaise)
   const long = s.bought !== null && s.sold >= longTermFrom(s.bought, cfg.longTermMonths)
   const group: Group = s.boughtBy === null ? 'unmatched' : s.intraday ? 'intraday' : kind === 'debt' ? 'slab' : s.bought === null ? 'undated'
