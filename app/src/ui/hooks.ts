@@ -16,11 +16,13 @@ import { bestPlan, entryOpen, stockNote } from '../domain/words'
 import { useConfig } from '../stores/config'
 import { followedExchanges, useHoldings } from '../stores/holdings'
 import { useJournal } from '../stores/journal'
-import { useLive } from '../stores/live'
+import { indexName, useLive } from '../stores/live'
 import { listingFor, loadMarketData, marketSet, useMarket } from '../stores/market'
 import { isSynthetic } from '../providers/registry'
 import { setFor } from '../stores/stocks'
-import { useWatchlist } from '../stores/watchlist'
+import { isIndex, useWatchlist } from '../stores/watchlist'
+import { useConnection } from '../stores/connection'
+import { indexStats } from '../indices'
 
 const wide = matchMedia('(min-width: 64rem)')
 const onWide = (f: () => void) => { wide.addEventListener('change', f); return () => wide.removeEventListener('change', f) }
@@ -142,6 +144,8 @@ export function judge(set: CandleSet, rules: RuleInput): Judged[] {
 
 export interface WatchRow {
   item: ShortlistItem
+  /** What it is called, when it is an index. An index has no set, plan or note of a setup. */
+  index?: string
   /** Undefined until its exchange's data is on this device. */
   set: CandleSet | undefined
   last: number
@@ -159,11 +163,24 @@ export function useWatchRows(): WatchRow[] {
   const sets = useLive(s => s.sets)
   const extras = useLive(s => s.extras)
   const counts = useMarket(s => s.market.counts)
+  const levels = useLive(s => s.indexLevels)
+  const histories = useMarket(s => s.indexHistory)
+  const demoOn = useConnection(s => isSynthetic(s.source))
   const real = useRules(false)
   const demo = useRules(true)
   return useMemo(() => {
     const now = Date.now()
     const rows = items.map((item): WatchRow => {
+      if (isIndex(item.instrumentId)) {
+        const level = demoOn ? undefined : levels.find(l => l.id === item.instrumentId)
+        const candles = histories.get(item.instrumentId)?.candles ?? []
+        const average = indexStats(candles)?.sma50
+        return {
+          item, set: undefined, index: indexName(item.instrumentId) ?? item.instrumentId.slice(4), plan: undefined, needsYou: false,
+          last: level?.ltp ?? 0, changePct: level?.prevClose ? (level.ltp / level.prevClose - 1) * 100 : 0, spark: level ? candles.slice(-30).map(x => x.c) : [],
+          note: demoOn ? 'Index, not shown beside demo prices' : level && average ? `Index, ${level.ltp >= average ? 'above' : 'below'} its 50-day average` : 'Index',
+        }
+      }
       const set = setFor(item.instrumentId)
       const c = set?.candles
       if (!set || !c || c.length < 2) return { item, set: undefined, last: 0, changePct: 0, spark: [], plan: undefined, note: '', needsYou: false }
@@ -178,5 +195,5 @@ export function useWatchRows(): WatchRow[] {
     return rows.sort((a, b) => rank(a) - rank(b))
     // sets, extras and counts are what setFor reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, sets, extras, counts, real, demo])
+  }, [items, sets, extras, counts, real, demo, levels, histories, demoOn])
 }

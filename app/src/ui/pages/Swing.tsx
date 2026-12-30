@@ -14,7 +14,7 @@ import { useMarket } from '../../stores/market'
 import { go } from '../../stores/nav'
 import { allScanners, deleteScanner, runMarketScan, runWatchlistScan, saveScanner, useScanners } from '../../stores/scanners'
 import { openChart } from '../../stores/stocks'
-import { useWatchlist } from '../../stores/watchlist'
+import { isIndex, useWatchlist } from '../../stores/watchlist'
 import { Change, Disclaimer, Icon, PageTitle, Pass, Progress, Score, Segmented, StarButton } from '../components/bits'
 import { MoodCard } from '../components/MoodCard'
 import { ScannerBuilder } from '../components/ScannerBuilder'
@@ -48,7 +48,7 @@ export function SwingPage() {
   const instruments = useLive(s => s.instruments)
   const market = useMarket(s => s.market)
   const marketSectors = useMarket(s => s.marketSectors)
-  const watchCount = useWatchlist(s => s.shortlist.length)
+  const watchCount = useWatchlist(s => s.shortlist.filter(x => !isIndex(x.instrumentId)).length)
   const defaults = useConfig(s => s.values.scanners)
   const scanners = useMemo(() => allScanners(user, defaults), [user, defaults])
   const wide = useWide()

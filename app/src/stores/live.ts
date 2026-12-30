@@ -15,7 +15,7 @@ import { useConfig } from './config'
 import { activeSession, canConnect, createProvider, currentEntry, dropSession, useConnection } from './connection'
 import { loadMarketData, marketSet, useMarket } from './market'
 import { clearProblem, errText, reportProblem } from './problems'
-import { isWatched, useWatchlist } from './watchlist'
+import { isIndex, isWatched, watchedStocks } from './watchlist'
 import { followedExchanges, ownedIds, useHoldings } from './holdings'
 import { useJournal } from './journal'
 
@@ -322,7 +322,7 @@ export async function attachLive(id: string) {
   const t = token
   const p = provider
   const entry = currentEntry()
-  if (!p || !entry || !id.startsWith('NSE:') || !canConnect()) return
+  if (!p || !entry || !id.startsWith('NSE:') || isIndex(id) || !canConnect()) return
   const what = `Live prices for ${id.slice(4)}`
   const unwanted = () => !isCurrent(t) || !isWatched(id) || get().sets.has(id)
   try {
@@ -461,7 +461,7 @@ export async function loadMarket() {
     onProgress: (done, total) => { if (from && isCurrent(t)) setFeed({ progress: { done, total } }) },
   })
   try {
-    instruments = await liveInstruments(entry, useWatchlist.getState().shortlist.map(i => i.instrumentId)).catch(e => {
+    instruments = await liveInstruments(entry, watchedStocks()).catch(e => {
       reportProblem('Broker stock list', e)
       return []
     })
@@ -496,7 +496,7 @@ export async function loadMarket() {
     void loadOwnIndices(t, p, source, label, now)
     // Stocks starred while this load was running were not part of it.
     const loaded = new Set(instruments.map(i => i.id))
-    for (const w of useWatchlist.getState().shortlist) if (!loaded.has(w.instrumentId)) void attachLive(w.instrumentId)
+    for (const id of watchedStocks()) if (!loaded.has(id)) void attachLive(id)
     void joinOwned()
   } catch (e) {
     if (e instanceof ProviderError && e.kind === 'auth') await onAuthLost(t, s, e.message)

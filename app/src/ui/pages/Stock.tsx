@@ -63,13 +63,13 @@ export function StockPage({ id }: { id: string }) {
   )
 }
 
-function Bar({ id, star = true }: { id: string; star?: boolean }) {
+function Bar({ id }: { id: string }) {
   const wide = useWide()
   return (
     <div className={`flex items-center ${wide ? 'px-1' : '-mx-2.5'}`}>
       {!wide && <button className="icon-btn" aria-label="Back" onClick={() => back('markets')}><Icon name="back" /></button>}
       <span className="min-w-0 flex-1 truncate text-sm text-mute">{exchangeOf(id)}: {id.slice(4)}</span>
-      {star && <StarButton instrumentId={id} source="Stock page" />}
+      <StarButton instrumentId={id} source="Stock page" />
     </div>
   )
 }
@@ -351,7 +351,7 @@ function IndexView({ set }: { set: CandleSet }) {
   const colour = (n: number) => (isGauge(set.instrument.id) ? '' : tone(n))
   return (
     <>
-      <Bar id={set.instrument.id} star={false} />
+      <Bar id={set.instrument.id} />
       <Head name={set.instrument.symbol} value={price(level?.ltp ?? last.c)} change={change} when={level?.live ? `${since ? 'Live' : 'Last level'}, ${timeOnly(level.at)}` : `Close of ${dayLong(last.t)}`} />
       <Chart set={set} plan={null} cost={null} />
       {stats && (
@@ -370,6 +370,7 @@ function IndexView({ set }: { set: CandleSet }) {
           </section>
         </div>
       )}
+      <Notes id={set.instrument.id} />
       <Disclaimer />
     </>
   )

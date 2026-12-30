@@ -1,4 +1,4 @@
-import { record, saveDataSource } from '../db/db'
+import { record, saveDataSource, type ShortlistItem } from '../db/db'
 import { parseBackup } from '../db/backup'
 import type { DataSource } from '../domain/types'
 import type { Login } from '../providers/entry'
@@ -16,7 +16,7 @@ import { loadLayouts } from './layouts'
 import { loadScanners, loadUserScanners } from './scanners'
 import { startSync } from './sync'
 import { openAddress, useStocks } from './stocks'
-import { addItem, loadWatchlist, removeItem, useWatchlist } from './watchlist'
+import { addItem, loadWatchlist, removeItem, restoreItem, useWatchlist } from './watchlist'
 
 /** Actions that span several stores. Each store on its own knows nothing of these. */
 
@@ -126,6 +126,11 @@ export async function star(instrumentId: string, from: string) {
 export async function unstar(instrumentId: string) {
   await removeItem(instrumentId)
   detachLive(instrumentId)
+}
+
+export async function restar(item: ShortlistItem) {
+  await restoreItem(item)
+  void attachLive(item.instrumentId)
 }
 
 /** Holdings and trades leave this device with the sign-in. */

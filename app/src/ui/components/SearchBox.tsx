@@ -7,7 +7,7 @@ import { useLive } from '../../stores/live'
 import { loadSearchIndex, useMarket } from '../../stores/market'
 import { company } from '../../domain/words'
 import { Icon } from './bits'
-import { openChart, openMarketStock, openFromProvider } from '../../stores/stocks'
+import { openChart, openIndex, openMarketStock, openFromProvider } from '../../stores/stocks'
 
 type Hit = {
   id: string
@@ -15,12 +15,12 @@ type Hit = {
   name: string
   ex: 'NSE' | 'BSE'
   /** Where the price data comes from if you open it. */
-  kind: 'live' | 'market' | 'provider'
+  kind: 'live' | 'market' | 'provider' | 'index'
   sector?: string
   board?: Instrument['board']
 }
 
-const KIND_LABEL: Record<Hit['kind'], string> = { live: 'Live', market: 'End-of-day', provider: 'On demand' }
+const KIND_LABEL: Record<Hit['kind'], string> = { live: 'Live', market: 'End-of-day', provider: 'On demand', index: 'Index' }
 
 /**
  * Global stock search across NSE and BSE. The market list (every liquid stock on both exchanges) is a small file, so searching
@@ -33,6 +33,7 @@ export function SearchBox({ autoFocus, onDone, onPick }: { autoFocus?: boolean; 
   const catalog = entry && (!entry.login || session) ? entry.catalog : undefined
   const index = useMarket(s => s.searchIndex)
   const liveSets = useLive(s => s.sets)
+  const indices = useMarket(s => s.indexHistory)
   const demo = !!entry?.synthetic
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
@@ -65,17 +66,20 @@ export function SearchBox({ autoFocus, onDone, onPick }: { autoFocus?: boolean; 
     for (const i of catalog && listed?.of === catalog ? listed.items : []) {
       if (!out.has(i.id)) out.set(i.id, { id: i.id, symbol: i.symbol, name: i.name, ex: i.exchange, kind: 'provider' })
     }
+    // An index can be followed but not bought.
+    if (!onPick) for (const [id, { name }] of indices) out.set(id, { id, symbol: id.slice(4), name, ex: id.startsWith('BSE:') ? 'BSE' : 'NSE', kind: 'index' })
     return [...out.values()]
-  }, [index, catalog, listed, liveSets, demo])
+  }, [index, catalog, listed, liveSets, demo, indices, onPick])
 
-  const hits = useMemo(() => (q.trim() ? rankMatches(all, q, h => h.symbol, h => h.name, 10) : []), [q, all])
+  const hits = useMemo(() => (q.trim() ? rankMatches(all, q, h => (h.kind === 'index' ? h.name : h.symbol), h => h.name, 10) : []), [q, all])
 
   const pick = (h: Hit) => {
     onDone?.()
     setOpen(false)
     setQ('')
     if (onPick) return onPick({ id: h.id, name: h.name })
-    if (h.kind === 'live') openChart(h.id)
+    if (h.kind === 'index') openIndex(h.id)
+    else if (h.kind === 'live') openChart(h.id)
     else if (h.kind === 'provider') void openFromProvider(h.id)
     else void openMarketStock(h.id)
   }
@@ -94,7 +98,7 @@ export function SearchBox({ autoFocus, onDone, onPick }: { autoFocus?: boolean; 
           <Icon name="search" className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-mute" />
           <input
             className="field !rounded-full !pl-10" type="search" inputMode="search" autoComplete="off" autoCapitalize="characters" spellCheck={false}
-            placeholder="Search NSE and BSE stocks" aria-label="Search stocks" autoFocus={autoFocus}
+            placeholder={onPick ? 'Search NSE and BSE stocks' : 'Search stocks and indices'} aria-label="Search stocks" autoFocus={autoFocus}
             value={q} onFocus={() => setOpen(true)} onKeyDown={onKey}
             onChange={e => { setQ(e.target.value); setOpen(true); setCursor(0) }}
           />

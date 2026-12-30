@@ -27,6 +27,10 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 | 2026-12-29 | Funds are told apart by ISIN (INF) and words in their name, and can be set by hand on a sale | No free list of fund kinds is in the data. The choice is kept in the config | Ask for every fund |
 | 2026-12-29 | Charges, reward after costs and the market regime of Phase 9 may start before the earlier phases are closed | Chosen by the owner. They are calculations on data that is already there | Wait |
 | 2026-12-29 | Charges start with Upstox's rates, per broker and dated in the config. They replace the flat 0.3% | Chosen by the owner. On ₹10,000 the real cost is 0.9%, three times the old estimate. A trade before the first date gets the first rates | A percentage |
+| 2026-12-30 | The rest of the watchlist changes may start before the earlier phases are closed | Chosen by the owner. They do not touch the nightly job | Wait |
+| 2026-12-30 | An index is kept in the same list as stocks, but is left out of everything that loads, prices or scans stocks | One list to look at and to share between devices. A broker or a scan would not know it | A list of its own |
+| 2026-12-30 | A swipe removes at once and offers Undo for 8 seconds, which brings back the group and note | No question to answer each time, and a slip loses nothing | Ask first |
+| 2026-12-30 | Followed indices show no level beside demo prices | Real and made-up prices must not be read together | Show them |
 | 2026-12-30 | The weekly gold and silver amounts may start before the earlier phases are closed, with targets of 10% ± 3 and 5% ± 2 | Chosen by the owner. They need only holdings and prices | Wait |
 | 2026-12-30 | They are worked out on the device when the page is opened, and nothing is stored | It needs no job, and is always up to date. The Saturday job comes with Phase 1 running | A job now |
 | 2026-12-30 | What was bought since Monday is taken off the week's amount | Otherwise it would ask for the same purchase again the next day | Ask once, on Saturday |

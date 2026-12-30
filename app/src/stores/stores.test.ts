@@ -32,7 +32,7 @@ vi.mock('../market/client', async original => ({
   syncExchange: (...a: unknown[]) => (h.sync as (...a: unknown[]) => unknown)(...a),
 }))
 
-import { setSource, star, unstar } from './app'
+import { restar, setSource, star, unstar } from './app'
 import { dropSession, loginOf, patchLogin, useConnection } from './connection'
 import { benchmarkFor, loadMarket, reconnectLive, resetLive, tendLive, useLive } from './live'
 import { positionsOf } from '../domain/holdings'
@@ -40,7 +40,7 @@ import { useHoldings } from './holdings'
 import { clearMarketData, historyOf, loadMarketData, useMarket } from './market'
 import { openMarketStock, setFor, useStocks } from './stocks'
 import { runWatchlistScan, useScanners } from './scanners'
-import { useWatchlist } from './watchlist'
+import { useWatchlist, watchedExchanges } from './watchlist'
 import { PRESETS } from '../domain/presets'
 
 const deferred = <T,>() => { let resolve!: (v: T) => void, reject!: (e: unknown) => void; const promise = new Promise<T>((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
@@ -63,6 +63,7 @@ beforeEach(() => {
   patchLogin('fyers', { session: session() })
   useConnection.setState({ source: 'market' })
   watch('NSE:TCS')
+  useScanners.setState({ runs: {} })
   resetLive()
 })
 afterEach(async () => {
@@ -278,6 +279,33 @@ it('loads a stock that was starred while the source was still loading', async ()
   await load
   await settle()
   expect([...useLive.getState().sets.keys()].sort()).toEqual(['NSE:INFY', 'NSE:TCS'])
+})
+
+it('never asks a broker or a scan for an index you follow, nor loads an exchange for it', async () => {
+  watch('NSE:TCS', 'NSE:NIFTY50', 'BSE:SENSEX')
+  const asked: string[] = []
+  h.provider = fakeProvider({ getHistoricalCandles: async i => { asked.push(i.id); return setOf(i, 'fyers') } })
+  await setSource('fyers')
+  await star('NSE:NIFTYBANK', 't')
+  await settle()
+  expect([...useLive.getState().sets.keys()]).toEqual(['NSE:TCS'])
+  expect(asked.filter(id => id !== 'NSE:TCS')).toHaveLength(1) // the benchmark
+  expect(watchedExchanges()).toEqual(['NSE'])
+  const scan = runWatchlistScan(PRESETS[0])
+  await vi.advanceTimersByTimeAsync(1000)
+  await scan
+  expect(useScanners.getState().runs[PRESETS[0].id].results.map(r => r.instrumentId)).toEqual(['NSE:TCS'])
+})
+
+it('puts a removed stock back with its group and note', async () => {
+  await setSource('market')
+  const item = { instrumentId: 'NSE:TCS', status: 'ready' as const, note: 'mine', addedAt: 5, source: 't' }
+  useWatchlist.setState({ shortlist: [item] })
+  await unstar('NSE:TCS')
+  expect(useWatchlist.getState().shortlist).toEqual([])
+  await restar(item)
+  await restar(item)
+  expect(useWatchlist.getState().shortlist).toEqual([item])
 })
 
 it('refreshing the same source keeps the current prices until new ones arrive', async () => {

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { STATUSES } from '../../db/db'
+import { useEffect, useMemo, useState } from 'react'
+import { STATUSES, type ShortlistItem } from '../../db/db'
 import { marks } from '../../domain/board'
 import { circuitLock, lockMark } from '../../domain/circuit'
 import { exact } from '../../domain/buying'
@@ -17,15 +17,21 @@ import { go } from '../../stores/nav'
 import { openChart, openIndex, openMarketStock } from '../../stores/stocks'
 import { AreaLine, Change, Disclaimer, Empty, Icon, NoData, Segmented, Skeleton, Sparkline, exchangeOf } from '../components/bits'
 import { MoodCard } from '../components/MoodCard'
+import { SwipeRow } from '../components/SwipeRow'
+import { restar, unstar } from '../../stores/app'
+import { reportProblem } from '../../stores/problems'
+import { isIndex } from '../../stores/watchlist'
 import { dayMonth, pct, price, timeOnly, tone } from '../format'
 import { useGroup, useLiveSince, useWatchRows, type WatchRow } from '../hooks'
 
 const change = (l: Pick<IndexLevel, 'ltp' | 'prevClose'>) => (l.prevClose ? (l.ltp / l.prevClose - 1) * 100 : null)
-const openStock = (id: string) => (useLive.getState().sets.has(id) ? openChart(id) : void openMarketStock(id))
+const openStock = (id: string) => (isIndex(id) ? go('stock', id) : useLive.getState().sets.has(id) ? openChart(id) : void openMarketStock(id))
 
 export function MarketsPage() {
   const status = useLive(s => s.marketStatus)
   const rows = useWatchRows()
+  const [removed, setRemoved] = useState<{ item: ShortlistItem; name: string } | null>(null)
+  const remove = (r: WatchRow) => { void unstar(r.item.instrumentId).then(() => setRemoved({ item: r.item, name: nameOf(r) }), (e: unknown) => reportProblem('Your stocks', e)) }
   if (status === 'loading') return <div className="space-y-3" aria-busy><Skeleton className="h-16" /><Skeleton className="h-52" /><Skeleton className="h-80" /></div>
   if (status === 'error') return <NoData />
   return (
@@ -33,10 +39,26 @@ export function MarketsPage() {
       <Indices />
       <NeedsYou rows={rows.filter(r => r.needsYou)} />
       <MoodCard />
-      <Watchlist rows={rows} />
+      <Watchlist rows={rows} onRemove={remove} />
       <WholeMarket />
       <Disclaimer />
+      {removed && <Undo name={removed.name} onUndo={() => { void restar(removed.item).catch((e: unknown) => reportProblem('Your stocks', e)); setRemoved(null) }} onDone={() => setRemoved(null)} />}
     </>
+  )
+}
+
+const nameOf = (r: WatchRow) => r.index ?? (r.set ? company(r.set.instrument.name) : r.item.instrumentId.slice(4))
+/** How long a removal can be taken back, in milliseconds. */
+const UNDO_MS = 8_000
+function Undo({ name, onUndo, onDone }: { name: string; onUndo: () => void; onDone: () => void }) {
+  // Only the name: a second removal starts the time again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { const t = setTimeout(onDone, UNDO_MS); return () => clearTimeout(t) }, [name])
+  return (
+    <div role="status" className="fixed inset-x-4 bottom-24 z-20 mx-auto flex max-w-md items-center gap-3 rounded-[14px] bg-ink py-1 pr-2 pl-4 text-sm text-on-ink shadow-xl wide:bottom-6">
+      <span className="min-w-0 flex-1 truncate">Removed {name}</span>
+      <button className="min-h-11 px-3 font-semibold underline underline-offset-4" onClick={onUndo}>Undo</button>
+    </div>
   )
 }
 
@@ -131,14 +153,14 @@ function NeedsYou({ rows }: { rows: WatchRow[] }) {
   )
 }
 
-function Watchlist({ rows }: { rows: WatchRow[] }) {
+function Watchlist({ rows, onRemove }: { rows: WatchRow[]; onRemove: (r: WatchRow) => void }) {
   const { group } = useGroup()
   const loading = useMarket(s => s.market.status === 'loading')
   if (!rows.length) {
     return (
       <div className="mt-3">
         <Empty title="Follow your first stock">
-          Search for a stock, or run a scanner, and tap its star. It then shows here with its price and any setup.
+          Search for a stock or an index, or run a scanner, and tap its star. It then shows here with its price and any setup.
           <div className="mt-4"><button className="btn btn-primary" onClick={() => go('swing')}>Find stocks</button></div>
         </Empty>
       </div>
@@ -158,17 +180,18 @@ function Watchlist({ rows }: { rows: WatchRow[] }) {
       )}
       <ul>
         {shown.map(r => (
-          <li key={r.item.instrumentId}>
+          <li key={r.item.instrumentId}><SwipeRow onRemove={() => onRemove(r)}>
             <button className="row" onClick={() => openStock(r.item.instrumentId)}>
               <span className="min-w-0 flex-1 py-2">
-                <span className="line-clamp-2 text-base font-semibold leading-snug">{r.set ? company(r.set.instrument.name) : r.item.instrumentId.slice(4)}</span>
-                <span className={r.needsYou ? 'block text-[13px] font-semibold leading-snug' : 'note block'}>{r.set ? r.note : loading ? 'Loading prices…' : 'Tap to load its prices'}{marks(r.item.instrumentId, isSynthetic(r.set?.source ?? 'market') ? undefined : r.set?.instrument.board ?? listingFor(r.item.instrumentId).board)}{r.set && lockMark(circuitLock(r.set.candles))}</span>
+                <span className="line-clamp-2 text-base font-semibold leading-snug">{nameOf(r)}</span>
+                <span className={r.needsYou ? 'block text-[13px] font-semibold leading-snug' : 'note block'}>{r.set || r.index ? r.note : loading ? 'Loading prices…' : 'Tap to load its prices'}{!r.index && marks(r.item.instrumentId, isSynthetic(r.set?.source ?? 'market') ? undefined : r.set?.instrument.board ?? listingFor(r.item.instrumentId).board)}{r.set && lockMark(circuitLock(r.set.candles))}</span>
               </span>
-              {r.set && <><Sparkline values={r.spark} /><span className="w-[76px] shrink-0 text-right"><span className="block text-base font-semibold">{price(r.last)}</span><Change value={r.changePct} /></span></>}
+              {r.last > 0 && <>{r.spark.length > 1 && <Sparkline values={r.spark} plain={isGauge(r.item.instrumentId)} />}<span className="w-[76px] shrink-0 text-right"><span className="block text-base font-semibold">{price(r.last)}</span>{isGauge(r.item.instrumentId) ? <span className="text-[13px] font-semibold text-mute">{pct(r.changePct)}</span> : <Change value={r.changePct} />}</span></>}
             </button>
-          </li>
+          </SwipeRow></li>
         ))}
       </ul>
+      <p className="note mt-1.5 hidden pointer-coarse:block">Swipe a row left to remove it.</p>
     </section>
   )
 }

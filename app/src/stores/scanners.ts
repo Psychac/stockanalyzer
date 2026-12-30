@@ -11,7 +11,7 @@ import { useConnection } from './connection'
 import { benchmarkFor } from './live'
 import { historyOf, listingFor, loadMarketData, nseNamesNow } from './market'
 import { setFor } from './stocks'
-import { useWatchlist } from './watchlist'
+import { watchedStocks } from './watchlist'
 
 interface ScannersState {
   userScanners: ScannerConfig[]
@@ -70,7 +70,7 @@ async function scan(cfg: ScannerConfig, o: Omit<LazyScan, 'cancelled'>, alsoCanc
 export async function runWatchlistScan(cfg: ScannerConfig) {
   const { source } = useConnection.getState()
   await scan(cfg, {
-    ids: useWatchlist.getState().shortlist.map(s => s.instrumentId), label: 'My stocks', keepAll: true, source,
+    ids: watchedStocks(), label: 'My stocks', keepAll: true, source,
     make: id => {
       const s = setFor(id)
       return s ? (isSynthetic(source) ? s : { ...s, instrument: { ...s.instrument, ...listingFor(id) } }) : null

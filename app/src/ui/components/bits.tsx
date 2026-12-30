@@ -160,9 +160,10 @@ function path(values: number[], w: number, h: number, pad: number) {
 }
 const trend = (v: number[]) => (v[v.length - 1] >= v[0] ? 'text-up' : 'text-down')
 
-export function Sparkline({ values }: { values: number[] }) {
+/** `plain` leaves out the colour, where a rise is neither good nor bad news. */
+export function Sparkline({ values, plain }: { values: number[]; plain?: boolean }) {
   if (values.length < 2) return null
-  return <svg viewBox="0 0 56 28" className={`h-7 w-14 shrink-0 max-[359px]:hidden ${trend(values)}`} aria-hidden><path d={path(values, 56, 28, 2)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+  return <svg viewBox="0 0 56 28" className={`h-7 w-14 shrink-0 max-[359px]:hidden ${plain ? 'text-mute' : trend(values)}`} aria-hidden><path d={path(values, 56, 28, 2)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
 }
 /** The same, as wide as its space and filled. */
 export function AreaLine({ values }: { values: number[] }) {

@@ -28,7 +28,7 @@ Four destinations: a bar at the bottom on a phone, at the top on a wide screen (
 - **Indices**: Nifty 50 with a line of its recent closes, then the others in config order. Each shows its date or `live` when it differs. India VIX has no colour, because its rise is neither good nor bad. On demo data only a demo index shows.
 - **Needs you**: only there when an entry that your rules allow is open now on a stock you follow. Up to three, with the entry and stop.
 - **Market mood**: Risk-on, Caution or Risk-off, since when, what it means for new trades, and the figures behind it. Also on Swing.
-- **Your stocks**: the watchlist, filtered by group (Watching, Researching, Ready to plan, Rejected). Each row has a plain note (open, forming, expired, below its 50-day average), a 30-day line, price and day change. Open entries come first.
+- **Your stocks**: the watchlist of stocks and indices, filtered by group (Watching, Researching, Ready to plan, Rejected). Each row has a plain note (open, forming, expired, below its 50-day average), a 30-day line, price and day change. Open entries come first. An index says whether it is above its 50-day average, and is never scanned or given a plan. With a finger, swiping a row left removes it, with Undo for 8 seconds; elsewhere the star on its page does.
 - **The whole market**, per exchange: how many stocks rose, highs and lows, and the biggest moves among liquid stocks. From the backend's daily summary; worked out from the synthetic stocks in demo mode.
 
 ## Portfolio
@@ -53,7 +53,7 @@ Four destinations: a bar at the bottom on a phone, at the top on a wide screen (
 - **Plan**: the trade as a sentence (how many shares, up to what price, where to get out, what to aim for), its cost and the loss if stopped, the loss if the price jumps past the stop, the day to buy and when to skip it, and an order note to copy (see 4.12). "All the numbers" has the rest. With no setup it says so; the trigger is there for reference. A signal past its last valid day is called expired, never open. A setup your rules refuse says "Do not take this one" and why (see 4.10).
 - **Your notes**: group and note, for stocks you follow. Saved with a button, and also when you leave the page or the app.
 - **Why**: every check, passed or not, with its numbers, and the score.
-- **An index** has returns, range and trend, and deliberately no plan, because it cannot be bought directly.
+- **An index** can be found in search and followed with the star, with a group and note. It has returns, range and trend, and deliberately no plan, because it cannot be bought directly.
 
 The star follows or unfollows a stock. With FYERS or Breeze connected, NSE stocks you follow get live prices (see doc 3); BSE stocks stay end-of-day. The list is the same on every signed-in device; changes made offline are sent later.
 
