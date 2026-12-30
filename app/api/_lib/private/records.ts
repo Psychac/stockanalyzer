@@ -57,6 +57,10 @@ export const poolRecord = z.object({
 export type PoolRecord = z.infer<typeof poolRecord>
 export type Pool = PoolRecord['pool']
 
+/** When you last said that an account is still as it is here. Changes to its entries carry their own time. */
+export const checkRecord = z.object({ id: entryRecord.shape.account, account: entryRecord.shape.account, checkedAt: z.number().int().nonnegative() })
+export type AccountCheck = z.infer<typeof checkRecord>
+
 const paise = z.number().int().nonnegative()
 const exit = z.object({ date: z.iso.date(), quantity: z.number().int().positive(), amountPaise: paise, chargesPaise: paise })
 export type TradeExit = z.infer<typeof exit>
@@ -97,7 +101,7 @@ const op = <N extends string, T extends z.ZodType>(table: N, value: T) => [
   z.object({ table: z.literal(table), op: z.enum(['add', 'put']), value }),
   z.object({ table: z.literal(table), op: z.literal('delete'), id: z.string().min(1).max(110) }),
 ] as const
-export const change = z.union([...op('watchlist', watchItem), ...op('scanners', scannerRecord), ...op('layouts', layoutRecord), ...op('entries', entryRecord), ...op('trades', tradeRecord), ...op('reviews', reviewRecord), ...op('pools', poolRecord)])
+export const change = z.union([...op('watchlist', watchItem), ...op('scanners', scannerRecord), ...op('layouts', layoutRecord), ...op('entries', entryRecord), ...op('trades', tradeRecord), ...op('reviews', reviewRecord), ...op('pools', poolRecord), ...op('checks', checkRecord)])
 export type Change = z.infer<typeof change>
 
 /** The most changes in one request; the app sends the rest in the next one. */
@@ -114,6 +118,7 @@ export interface SyncResponse<Config = unknown> {
   trades: Trade[] | null
   reviews: Review[] | null
   pools: PoolRecord[] | null
+  checks: AccountCheck[] | null
   /** Positions in the request of changes that were refused, and why. The rest were applied. */
   rejected: { index: number; why: string }[]
   /** `version` is null when nothing has been saved yet, or `problem` says why the built-in values are in use. */

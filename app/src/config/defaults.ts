@@ -36,6 +36,7 @@ portfolio:
   weakSessions: 60 # together with the average, no more than the sessions of prices there are (about 270)
   weakFallPct: 30
   weakHighSessions: 250 # sessions to look back for the highest price, about a year
+  staleDays: 7 # days after which to ask whether an account kept by hand is still right
 
 # What to buy of gold and silver each week
 metals:

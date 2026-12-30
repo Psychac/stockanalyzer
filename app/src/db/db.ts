@@ -7,7 +7,7 @@ import type { Exchange, History } from '../../api/_lib/data/history'
 import type { MarketCache } from '../market/client'
 import { pack, unpack, type Packed } from '../market/packed'
 import { DEFAULT_CONFIG, configSchema, type Config, type Sizing } from '../config/schema'
-import type { Change, Entry, LayoutRecord, PoolRecord, Review, SyncResponse, Trade, WatchItem } from '../../api/_lib/private/records'
+import type { AccountCheck, Change, Entry, LayoutRecord, PoolRecord, Review, SyncResponse, Trade, WatchItem } from '../../api/_lib/private/records'
 import { BACKUP_APP, BACKUP_SCHEMA } from './backup'
 
 export type ShortlistStatus = WatchItem['status']
@@ -39,6 +39,8 @@ class AppDB extends Dexie {
   reviews!: Table<Review, string>
   /** What each holding is for. Goes with the holdings. */
   pools!: Table<PoolRecord, string>
+  /** When each account was last said to be right. Goes with the holdings. */
+  checks!: Table<AccountCheck, string>
   /** Changes to the watchlist, scanners, layouts, holdings and trades that the private database does not have yet, oldest first. */
   outbox!: Table<{ seq?: number; change: Change }, number>
   settings!: Table<{ key: string; value: unknown }, string>
@@ -74,6 +76,8 @@ class AppDB extends Dexie {
     this.version(8).stores({ reviews: 'id' })
     // v9: what each holding is for (additive).
     this.version(9).stores({ pools: 'id' })
+    // v10: when each account was last checked (additive).
+    this.version(10).stores({ checks: 'id' })
   }
 }
 
@@ -82,7 +86,7 @@ export const db = new AppDB()
 /* ── what is shared between devices ── */
 
 /** What is yours alone: kept only where signing in needs the code, and off this device at sign-out. */
-const own = [db.entries, db.trades, db.reviews, db.pools]
+const own = [db.entries, db.trades, db.reviews, db.pools, db.checks]
 
 async function apply(c: Change) {
   const table = db.table<object, string>(c.table === 'watchlist' ? 'shortlist' : c.table)
@@ -107,7 +111,7 @@ export async function record(...changes: Change[]) {
 export const pendingChanges = async () => (await db.outbox.orderBy('seq').toArray()) as { seq: number; change: Change }[]
 
 /** Replace the shared tables with the server's, then put back what was changed here since. `sent` is what the server now has. */
-export async function applyShared(r: Pick<SyncResponse, 'watchlist' | 'scanners' | 'layouts' | 'entries' | 'trades' | 'reviews' | 'pools'>, sent: number[]) {
+export async function applyShared(r: Pick<SyncResponse, 'watchlist' | 'scanners' | 'layouts' | 'entries' | 'trades' | 'reviews' | 'pools' | 'checks'>, sent: number[]) {
   await db.transaction('rw', [db.shortlist, db.scanners, db.layouts, ...own, db.settings, db.outbox], async () => {
     await db.outbox.bulkDelete(sent)
     await db.shortlist.clear()
@@ -124,6 +128,8 @@ export async function applyShared(r: Pick<SyncResponse, 'watchlist' | 'scanners'
     await db.reviews.bulkPut(r.reviews ?? [])
     await db.pools.clear()
     await db.pools.bulkPut(r.pools ?? [])
+    await db.checks.clear()
+    await db.checks.bulkPut(r.checks ?? [])
     await db.settings.put({ key: 'holdingsOpen', value: !!r.entries })
     for (const { change } of await pendingChanges()) await apply(change)
   })

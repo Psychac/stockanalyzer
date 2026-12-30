@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Trade } from '../../api/_lib/private/records'
+import type { Entry, Trade } from '../../api/_lib/private/records'
 import type { Lot, Position } from './holdings'
-import { ageOf, dayChange, holdingPeriods, longTermFrom, poolOf, stakes, swingMoney, tooMuch, totals, weights, type Held, type Last } from './portfolio'
+import { accountsKept, ageOf, dayChange, holdingPeriods, longTermFrom, poolOf, stakes, swingMoney, tooMuch, totals, weights, type Held, type Last } from './portfolio'
 
 let n = 0
 /** Lots as [date, shares, price in rupees]. */
@@ -91,6 +91,26 @@ describe('too much in one place', () => {
 it('takes a holding as long-term until its own account says otherwise', () => {
   const pools = [{ id: 'x', account: 'Groww', instrumentId: 'NSE:A', pool: 'swing' as const }]
   expect([poolOf(pools, 'Groww', 'NSE:A'), poolOf(pools, 'ICICI Direct', 'NSE:A'), poolOf(pools, 'Groww', 'NSE:B')]).toEqual(['swing', 'long', 'long'])
+})
+
+describe('how long an account was left alone', () => {
+  const on = (day: string, time = '10:00') => Date.parse(`${day}T${time}:00+05:30`)
+  const own = (account: string, updatedAt: number, source = 'manual', quantity = 1): Position => ({ ...held('A', [[null, quantity, 1]], null, { account }).position, quantity, updatedAt, entries: [{ source } as Entry] })
+  const kept = (positions: Position[], checks: { id: string; account: string; checkedAt: number }[] = []) => accountsKept(positions, checks, DAY, s => s === 'breeze')
+  it('counts calendar days in India from the newest change', () => {
+    expect(kept([own('Groww', on('2026-12-01')), own('Groww', on('2026-12-22', '23:59'))])).toEqual([{ account: 'Groww', at: on('2026-12-22', '23:59'), days: 7, byHand: true }])
+    expect(kept([own('Groww', on('2026-12-23', '00:01'))])[0].days).toBe(6)
+  })
+  it('starts again when you say nothing changed, in that account only', () => {
+    const checks = [{ id: 'Groww', account: 'Groww', checkedAt: on('2026-12-28') }]
+    expect(kept([own('Groww', on('2026-12-01')), own('Other', on('2026-12-10'))], checks).map(k => [k.account, k.days])).toEqual([['Other', 19], ['Groww', 1]])
+    // A change after that counts from itself.
+    expect(kept([own('Groww', on(DAY))], checks)[0].days).toBe(0)
+  })
+  it('knows an account a broker import keeps, and leaves out one that is empty', () => {
+    expect(kept([own('ICICI', 0), own('ICICI', 0, 'breeze'), own('Pasted', 0, 'pasted'), own('Old', 0, 'manual', 0)]).map(k => [k.account, k.byHand])).toEqual([['ICICI', false], ['Pasted', true]])
+  })
+  it('is never below 0, when another device has a faster clock', () => expect(kept([own('Groww', on('2026-12-31'))])[0].days).toBe(0))
 })
 
 describe('money in swing trades', () => {

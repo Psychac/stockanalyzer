@@ -4,6 +4,8 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-30 | "Nothing changed" is kept as one record for each account in a new private table, `checks` | In most weeks nothing is bought or sold, and without it the reminder would never go away | Hide it on this device only; add an empty entry |
+| 2026-12-30 | The reminder is on Portfolio, for accounts kept by hand only. The days are in `portfolio.staleDays`, not the plan's `holdings.stale_days` | The plan asks for it there; one section holds all of the portfolio's warnings | Also for imported accounts, which are only as new as the last import |
 | 2026-12-30 | A long-term holding is weak when it closed below its 200-day average for 60 sessions in a row and is over 30% under its high, the plan's two tests together. One close above the average starts the count again | It is the "Trend" check of the holdings review, and needs prices only | Count 60 of the last so many sessions |
 | 2026-12-30 | The warning does not suggest selling | Price alone cannot tell a bad business from a bad year. The review decides that with fundamentals | Say Trim or Exit |
 | 2026-12-30 | A stock with a one-day move of `bets.splitPct` or more is not judged, and is named | Splits are not adjusted yet, so its fall may be false. A real crash is then missed, but not silently | Judge it anyway |

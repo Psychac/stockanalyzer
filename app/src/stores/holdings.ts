@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Exchange } from '../../api/_lib/data/history'
-import type { Entry, Pool, PoolRecord } from '../../api/_lib/private/records'
+import type { AccountCheck, Entry, Pool, PoolRecord } from '../../api/_lib/private/records'
 import { istDate } from '../domain/time'
 import { dateProblem, entryProblem, positionsOf, type Position } from '../domain/holdings'
 import type { BrokerRow, ImportChange, Stock } from '../domain/importing'
@@ -15,13 +15,14 @@ import { isinFor, loadSearchIndex, useMarket } from './market'
 import { watchedExchanges } from './watchlist'
 
 /** What you hold, on this device and in the private database. `open`: may it be kept? Null until a server has said so. */
-export const useHoldings = create<{ entries: Entry[]; positions: Position[]; pools: PoolRecord[]; open: boolean | null }>(() => ({ entries: [], positions: [], pools: [], open: null }))
+export const useHoldings = create<{ entries: Entry[]; positions: Position[]; pools: PoolRecord[]; checks: AccountCheck[]; open: boolean | null }>(() => ({ entries: [], positions: [], pools: [], checks: [], open: null }))
 const get = useHoldings.getState
 
 export async function loadHoldings() {
-  const [entries, pools, open] = await Promise.all([db.entries.toArray(), db.pools.toArray(), holdingsOpen()])
+  const [entries, pools, checks, open] = await Promise.all([db.entries.toArray(), db.pools.toArray(), db.checks.toArray(), holdingsOpen()])
   if (open !== get().open) useHoldings.setState({ open })
   if (JSON.stringify(pools) !== JSON.stringify(get().pools)) useHoldings.setState({ pools })
+  if (JSON.stringify(checks) !== JSON.stringify(get().checks)) useHoldings.setState({ checks })
   if (JSON.stringify(entries) !== JSON.stringify(get().entries)) useHoldings.setState({ entries, positions: positionsOf(entries) })
 }
 
@@ -68,6 +69,13 @@ export async function setPool(account: string, instrumentId: string, pool: Pool)
   await loadHoldings()
 }
 
+const checked = (account: string, checkedAt: number) => ({ table: 'checks' as const, op: 'put' as const, value: { id: account, account, checkedAt } })
+/** Say that an account is still as it is here. */
+export async function confirmAccount(name: string) {
+  await record(checked(accountNamed(name), Date.now()))
+  await loadHoldings()
+}
+
 /** What a broker says you hold, with the stock each row is, or null when it is not recognised. Changes nothing. */
 export async function fetchFrom(from: ProviderEntry): Promise<(BrokerRow & { stock: Stock | null })[]> {
   const session = loginOf(from.id).session
@@ -108,7 +116,7 @@ export async function applyImport(accountName: string, source: string, changes: 
   await record(...changes.flatMap(c => [
     ...c.old.map(e => ({ table: 'entries' as const, op: 'delete' as const, id: e.id })),
     ...(c.quantity > 0 ? [{ table: 'entries' as const, op: 'put' as const, value: { id: `${from}:${c.instrumentId}`, account, instrumentId: c.instrumentId, ...(c.isin ? { isin: c.isin } : {}), name: c.name, side: 'held' as const, date: null, quantity: c.quantity, amountPaise: c.amountPaise!, chargesPaise: 0, addedAt, source } }] : []),
-  ]))
+  ]), checked(account, addedAt))
   await loadHoldings()
 }
 

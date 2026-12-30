@@ -328,7 +328,7 @@ Phase 4 brings every holding into one portfolio: ICICI Direct through Breeze, Gr
 - Every row is matched to an instrument by ISIN; unmatched rows are listed for fixing.
 - Each holding gets a pool tag (long\_term by default). ETF kind (gold, silver, other) comes from the instrument.
 - Lots (date, quantity, price) drive holding period and tax. Missing buy dates can be entered by hand or from a tradebook upload.
-- Each hand-kept account shows when it was last updated; reviews flag accounts not updated for `holdings.stale_days` (7).
+- Each hand-kept account shows when it was last updated; Portfolio asks about accounts not updated for `portfolio.staleDays` (7), and you can answer that nothing changed. The reviews will flag them too.
 - Holdings live only in the private database, never in market files.
 - A holding missing from the market files, which keep only liquid stocks, gets its price separately; that price is stored with the private data, because adding the stock to a public file could reveal what is owned.
 - Sign-in gains a 6-digit code before the first holding is stored.
@@ -339,6 +339,7 @@ Phase 4 brings every holding into one portfolio: ICICI Direct through Breeze, Gr
 | --- | --- |
 | entries | id, account, instrument\_id, isin, name, side (buy, sell, held), date (null when not known), quantity, amount\_paise, charges\_paise, added\_at, source |
 | pools | id (account and instrument), pool (long, swing), definition |
+| checks | id (account), checked\_at, definition |
 
 Quantities, average costs, lots and each account’s last change are worked out from the entries on the device, never stored. A sync or an import puts `held` entries in place of those that no longer add up.
 

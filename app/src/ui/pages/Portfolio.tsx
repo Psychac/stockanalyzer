@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { listed } from '../../domain/bets'
 import { worth } from '../../domain/holdings'
-import { holdingPeriods, stakes, tooMuch, totals, valueOf, weights, type Held, type Stake, type Weight } from '../../domain/portfolio'
+import { accountsKept, holdingPeriods, stakes, tooMuch, totals, valueOf, weights, type Held, type Stake } from '../../domain/portfolio'
 import { isFund } from '../../domain/tax'
 import { istDate } from '../../domain/time'
 import { trendWords, type Trend } from '../../domain/weak'
@@ -10,7 +10,8 @@ import type { ProviderEntry } from '../../providers/entry'
 import { PROVIDERS } from '../../providers/registry'
 import { useConfig } from '../../stores/config'
 import { useCurrentEntry } from '../../stores/connection'
-import { useHoldings } from '../../stores/holdings'
+import { confirmAccount, useHoldings } from '../../stores/holdings'
+import { errText } from '../../stores/problems'
 import { useMarket } from '../../stores/market'
 import { go } from '../../stores/nav'
 import { openMarketStock } from '../../stores/stocks'
@@ -34,7 +35,8 @@ const shares = (n: number) => `${n.toLocaleString('en-IN')} share${n === 1 ? '' 
 
 export function PortfolioPage() {
   const open = useHoldings(s => s.open)
-  const [adding, setAdding] = useState(false)
+  /** The account to add to, or true for any. */
+  const [adding, setAdding] = useState<string | true | null>(null)
   const [from, setFrom] = useState<ProviderEntry | null>(null)
   const [pasting, setPasting] = useState(false)
   const [filter, setFilter] = useState<Filter>({})
@@ -52,7 +54,7 @@ export function PortfolioPage() {
       {PROVIDERS.list.filter(p => p.holdings).map(p => <button key={p.id} className="btn" onClick={() => setFrom(p)}>Import from {p.holdings!.account}</button>)}
     </div>
   )
-  const sheet = adding ? <EntrySheet onClose={() => setAdding(false)} /> : pasting ? <PasteSheet onClose={() => setPasting(false)} /> : from && <ImportSheet from={from} onClose={() => setFrom(null)} />
+  const sheet = adding ? <EntrySheet account={adding === true ? undefined : adding} onClose={() => setAdding(null)} /> : pasting ? <PasteSheet onClose={() => setPasting(false)} /> : from && <ImportSheet from={from} onClose={() => setFrom(null)} />
   if (!held.length) return <><Empty title="Add your first holding">Enter what you own by hand or import it, and see here what it is worth. Only you can see it.{add}</Empty>{sheet}</>
 
   const t = totals(held)
@@ -82,6 +84,7 @@ export function PortfolioPage() {
         ) : <p className="mt-1 text-mute">{loading ? 'Loading prices…' : 'No prices for these stocks yet.'}</p>}
         {t.without > 0 && !loading && t.day && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{t.without === 1 ? 'One holding has' : `${t.without} holdings have`} no price in the market data, so the total leaves {t.without === 1 ? 'it' : 'them'} out.</p>}
       </section>
+      <LeftAlone onAdd={setAdding} />
       {t.day && <TooMuch held={held} onSector={sector => setFilter({ sector, pool: LONG })} />}
       {t.day && <Weak newest={t.day} />}
       <MetalsLink />
@@ -99,6 +102,38 @@ export function PortfolioPage() {
       {sheet}
       <Disclaimer />
     </>
+  )
+}
+
+const imports = (source: string) => PROVIDERS.list.some(p => p.holdings && p.id === source)
+function useKept() {
+  const { positions, checks } = useHoldings()
+  const today = istDate(Date.now())
+  return useMemo(() => accountsKept(positions, checks, today, imports), [positions, checks, today])
+}
+
+/** Only there when an account you keep by hand has not been updated for some time. */
+function LeftAlone({ onAdd }: { onAdd: (account: string) => void }) {
+  const after = useConfig(s => s.values.portfolio.staleDays)
+  const [error, setError] = useState<string | null>(null)
+  const old = useKept().filter(k => k.byHand && k.days >= after)
+  if (!old.length) return null
+  return (
+    <section aria-label="Still right?" className="mt-3 rounded-[18px] bg-hint px-[18px] py-3.5">
+      <h2 className="font-semibold">{old.length === 1 ? `Is ${old[0].account} still right?` : 'Are these still right?'}</h2>
+      <ul>
+        {old.map(k => (
+          <li key={k.account} className="mt-1.5 text-sm">
+            <p>You last updated {old.length === 1 ? 'it' : <span className="font-semibold">{k.account}</span>} {k.days} day{k.days === 1 ? '' : 's'} ago, on {dateOnly(k.at)}. Did you buy or sell anything there since?</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button className="btn" aria-label={`Nothing changed in ${k.account}`} onClick={() => void confirmAccount(k.account).then(() => setError(null), x => setError(errText(x)))}>Nothing changed</button>
+              <button className="btn" aria-label={`Add changes in ${k.account}`} onClick={() => onAdd(k.account)}>Add changes</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {error && <p role="status" className="mt-1.5 text-sm text-down">Not saved: {error}</p>}
+    </section>
   )
 }
 
@@ -163,7 +198,8 @@ function Weights({ held, filter, onFilter }: { held: Held[]; filter: Filter; onF
   const [by, setBy] = useState<By>('sector')
   const [every, setEvery] = useState(false)
   const parts = weights(held, partOf[by])
-  const changed = (w: Weight) => dateOnly(Math.max(...held.filter(h => h.position.account === w.name).map(h => h.position.updatedAt)))
+  const kept = useKept()
+  const updated = (name: string) => { const k = kept.find(x => x.account === name); return k && `Last updated ${dateOnly(k.at)}${k.byHand ? ', by hand' : ''}` }
   return (
     <section className="card mt-3" aria-label="How it is divided">
       <Segmented label="Divide by" value={by} onPick={setBy} options={[{ key: 'sector', label: 'Sectors' }, { key: 'pool', label: 'Groups' }, { key: 'account', label: 'Accounts' }]} />
@@ -173,7 +209,7 @@ function Weights({ held, filter, onFilter }: { held: Held[]; filter: Filter; onF
             <button className="block min-h-12 w-full py-2 text-left" aria-pressed={filter[by] === w.name} onClick={() => onFilter({ ...filter, [by]: filter[by] === w.name ? undefined : w.name })}>
               <span className="flex items-baseline justify-between gap-3"><span className={`min-w-0 truncate ${filter[by] === w.name ? 'font-semibold' : ''}`}>{w.name}</span><span className="shrink-0"><span className="text-[13px] text-mute">{rupees(w.valuePaise / 100)}</span> <span className="font-semibold">{w.pct.toFixed(1)}%</span></span></span>
               <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-soft"><span className={`block h-full rounded-full ${!filter[by] || filter[by] === w.name ? 'bg-ink' : 'bg-mute'}`} style={{ width: `${w.pct}%` }} /></span>
-              {by === 'account' && <span className="note mt-1 block">Last changed {changed(w)}</span>}
+              {by === 'account' && <span className="note mt-1 block">{updated(w.name)}</span>}
             </button>
           </li>
         ))}

@@ -18,11 +18,11 @@ const HINT: Record<Entry['side'], string> = {
 }
 
 /** Record that you bought, sold or already held a stock. Without `stock`, it is picked first. */
-export function EntrySheet({ stock, onClose }: { stock?: { id: string; name: string }; onClose: () => void }) {
+export function EntrySheet({ stock, account, onClose }: { stock?: { id: string; name: string }; /** Filled in to begin with; else the one used last. */ account?: string; onClose: () => void }) {
   const [picked, setPicked] = useState(stock)
   const entries = useHoldings(s => s.entries)
   const [side, setSide] = useState<Entry['side']>('buy')
-  const [form, setForm] = useState({ account: [...entries].sort((a, b) => b.addedAt - a.addedAt)[0]?.account ?? '', quantity: '', price: '', charges: '', date: '' })
+  const [form, setForm] = useState({ account: account ?? [...entries].sort((a, b) => b.addedAt - a.addedAt)[0]?.account ?? '', quantity: '', price: '', charges: '', date: '' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const field = (k: keyof typeof form) => ({ value: form[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setForm({ ...form, [k]: e.target.value }); setError(null) } })

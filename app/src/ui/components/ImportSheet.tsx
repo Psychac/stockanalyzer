@@ -144,7 +144,12 @@ export function ImportReview({ title, account, source, noPrice, rows, setRows, u
           </div>
         )}
         {error && <p role="status" className="text-sm text-down">Not saved: {error}</p>}
-        {work.length ? <button type="submit" className="btn btn-primary" disabled={busy || !ready}>{busy ? 'Saving…' : 'Save these changes'}</button> : <p className="font-semibold">Nothing has changed.</p>}
+        {work.length ? <button type="submit" className="btn btn-primary" disabled={busy || !ready}>{busy ? 'Saving…' : 'Save these changes'}</button> : (
+          <>
+            <p className="font-semibold">Nothing has changed.</p>
+            {!unread?.length && !unknown.length && !others && <button type="submit" className="btn btn-primary" disabled={busy}>{accountNamed(account)} is up to date</button>}
+          </>
+        )}
       </form>
     </Sheet>
   )

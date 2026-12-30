@@ -1,12 +1,12 @@
 import type { Client, InStatement } from '@libsql/client'
 import type { Config } from '../../../src/config/schema.js'
 import { activeConfig } from './config.js'
-import { change, type Change, type Entry, type LayoutRecord, type PoolRecord, type Review, type ScannerRecord, type SyncResponse, type Trade, type WatchItem } from './records.js'
+import { change, type AccountCheck, type Change, type Entry, type LayoutRecord, type PoolRecord, type Review, type ScannerRecord, type SyncResponse, type Trade, type WatchItem } from './records.js'
 
 const MAX_DEFINITION = 100_000
-const ID = { watchlist: 'instrument_id', scanners: 'id', layouts: 'id', entries: 'id', trades: 'id', reviews: 'id', pools: 'id' }
+const ID = { watchlist: 'instrument_id', scanners: 'id', layouts: 'id', entries: 'id', trades: 'id', reviews: 'id', pools: 'id', checks: 'id' }
 /** Kept only where signing in needs the code. */
-const PRIVATE = ['entries', 'trades', 'reviews', 'pools']
+const PRIVATE = ['entries', 'trades', 'reviews', 'pools', 'checks']
 const COLUMNS = ['id', 'account', 'instrument_id', 'isin', 'name', 'side', 'date', 'quantity', 'amount_paise', 'charges_paise', 'added_at', 'source']
 const NO_CODE = 'Holdings and trades are only kept once signing in needs a 6-digit code (TOTP_SECRET).'
 
@@ -29,8 +29,8 @@ function statement(c: Change): InStatement {
       args: [c.value.id, c.value.name, JSON.stringify(c.value)],
     }
   }
-  if (c.table === 'trades' || c.table === 'reviews' || c.table === 'pools') {
-    const [column, value] = c.table === 'trades' ? ['opened', c.value.opened] : c.table === 'reviews' ? ['date', c.value.date] : ['pool', c.value.pool]
+  if (c.table === 'trades' || c.table === 'reviews' || c.table === 'pools' || c.table === 'checks') {
+    const [column, value] = c.table === 'trades' ? ['opened', c.value.opened] : c.table === 'reviews' ? ['date', c.value.date] : c.table === 'pools' ? ['pool', c.value.pool] : ['checked_at', c.value.checkedAt]
     return {
       sql: `INSERT INTO ${c.table} (id, ${column}, definition) VALUES (?, ?, ?) ON CONFLICT (id) DO ${c.op === 'put' ? `UPDATE SET ${column} = excluded.${column}, definition = excluded.definition` : 'NOTHING'}`,
       args: [c.value.id, value, JSON.stringify(c.value)],
@@ -62,7 +62,7 @@ export async function sync(db: Client, raw: unknown[], holdings = false): Promis
     if (p.data.table === 'scanners' && p.data.op !== 'delete' && JSON.stringify(p.data.value).length > MAX_DEFINITION) return void rejected.push({ index, why: 'The scanner is too large.' })
     work.push(statement(p.data))
   })
-  const [watch, scanners, layouts, entries, trades, reviews, pools] = (await db.batch([...work, 'SELECT * FROM watchlist ORDER BY added_at DESC', 'SELECT definition FROM scanners ORDER BY name', 'SELECT definition FROM layouts ORDER BY name', holdings ? 'SELECT * FROM entries ORDER BY added_at' : 'SELECT 1 WHERE 0', holdings ? 'SELECT definition FROM trades ORDER BY opened' : 'SELECT 1 WHERE 0', holdings ? 'SELECT definition FROM reviews ORDER BY date' : 'SELECT 1 WHERE 0', holdings ? 'SELECT definition FROM pools ORDER BY id' : 'SELECT 1 WHERE 0'], 'write')).slice(-7)
+  const [watch, scanners, layouts, entries, trades, reviews, pools, checks] = (await db.batch([...work, 'SELECT * FROM watchlist ORDER BY added_at DESC', 'SELECT definition FROM scanners ORDER BY name', 'SELECT definition FROM layouts ORDER BY name', holdings ? 'SELECT * FROM entries ORDER BY added_at' : 'SELECT 1 WHERE 0', holdings ? 'SELECT definition FROM trades ORDER BY opened' : 'SELECT 1 WHERE 0', holdings ? 'SELECT definition FROM reviews ORDER BY date' : 'SELECT 1 WHERE 0', holdings ? 'SELECT definition FROM pools ORDER BY id' : 'SELECT 1 WHERE 0', holdings ? 'SELECT definition FROM checks ORDER BY id' : 'SELECT 1 WHERE 0'], 'write')).slice(-8)
   return {
     watchlist: watch.rows.map(r => ({ instrumentId: String(r.instrument_id), addedAt: Number(r.added_at), note: String(r.note), status: String(r.status) as WatchItem['status'], source: String(r.source) })),
     scanners: scanners.rows.map(r => JSON.parse(String(r.definition)) as ScannerRecord),
@@ -74,6 +74,7 @@ export async function sync(db: Client, raw: unknown[], holdings = false): Promis
     trades: holdings ? trades.rows.map(r => JSON.parse(String(r.definition)) as Trade) : null,
     reviews: holdings ? reviews.rows.map(r => JSON.parse(String(r.definition)) as Review) : null,
     pools: holdings ? pools.rows.map(r => JSON.parse(String(r.definition)) as PoolRecord) : null,
+    checks: holdings ? checks.rows.map(r => JSON.parse(String(r.definition)) as AccountCheck) : null,
     rejected,
     config: await activeConfig(db),
   }

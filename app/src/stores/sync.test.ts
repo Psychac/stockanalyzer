@@ -23,7 +23,7 @@ import { loadConfig, setSettings, useConfig } from './config'
 import { deleteLayout, layoutsFor, loadLayouts, ownLayout, sameSetup, saveLayout, useLayouts } from './layouts'
 import { defaultItems } from '../domain/chartItems'
 import { planImport } from '../domain/importing'
-import { addEntry, applyImport, forgetHoldings, loadHoldings, PASTED, removeEntry, setPool, useHoldings } from './holdings'
+import { addEntry, applyImport, confirmAccount, forgetHoldings, loadHoldings, PASTED, removeEntry, setPool, useHoldings } from './holdings'
 import { addExit, addReview, addTrade, loadJournal, noteTrade, removeTrade, undoExit, useJournal } from './journal'
 import { signOutHere } from './app'
 import { syncNow, useSync } from './sync'
@@ -288,6 +288,24 @@ describe('holdings', () => {
     expect((await sync(server, [])).pools).toBeNull()
     await forgetHoldings()
     expect(useHoldings.getState().pools).toEqual([])
+  })
+  it('remember when an account was last said to be right, on every device, and leave with it', async () => {
+    open()
+    await addEntry(buy)
+    await confirmAccount('groww')
+    await sent()
+    const [check] = useHoldings.getState().checks
+    expect(check).toMatchObject({ id: 'Groww', account: 'Groww' })
+    expect((await sync(server, [], true)).checks).toEqual([check])
+    expect((await sync(server, [])).checks).toBeNull()
+    // Said again, or a list pasted that changes nothing: still one record, with the newer time.
+    await new Promise(r => setTimeout(r, 2))
+    await applyImport('Groww', PASTED, [])
+    await sent()
+    expect(useHoldings.getState().checks).toHaveLength(1)
+    expect(useHoldings.getState().checks[0].checkedAt).toBeGreaterThan(check.checkedAt)
+    await forgetHoldings()
+    expect(useHoldings.getState().checks).toEqual([])
   })
   it('leave the device when signing out, except what the server does not have yet', async () => {
     open()

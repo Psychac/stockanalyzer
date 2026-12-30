@@ -1,6 +1,7 @@
-import type { Pool, PoolRecord, Trade } from '../../api/_lib/private/records'
+import type { AccountCheck, Pool, PoolRecord, Trade } from '../../api/_lib/private/records'
 import type { Lot, Position } from './holdings'
 import { resultOf } from './journal'
+import { istDate } from './time'
 
 /** The latest price of a stock in rupees, the close before it, and the day it is from (YYYY-MM-DD). */
 export interface Last { price: number; prev: number | null; date: string }
@@ -14,6 +15,16 @@ export interface Held {
 
 /** What a holding is for: long-term until you say otherwise. */
 export const poolOf = (pools: PoolRecord[], account: string, instrumentId: string): Pool => pools.find(p => p.account === account && p.instrumentId === instrumentId)?.pool ?? 'long'
+
+export interface Kept { account: string; /** The last change to it, or when you last said it is right. */ at: number; /** Calendar days since then. */ days: number; /** No broker import keeps it, so only you can. */ byHand: boolean }
+/** The accounts that hold something, the one left alone longest first. `imports`: whether a source of entries is a broker import. */
+export function accountsKept(positions: Position[], checks: AccountCheck[], today: string, imports: (source: string) => boolean): Kept[] {
+  return [...new Set(positions.filter(p => p.quantity > 0).map(p => p.account))].map(account => {
+    const own = positions.filter(p => p.account === account)
+    const at = Math.max(...own.map(p => p.updatedAt), checks.find(c => c.account === account)?.checkedAt ?? 0)
+    return { account, at, days: Math.max(0, Math.round((Date.parse(today) - Date.parse(istDate(at))) / 86_400_000)), byHand: !own.some(p => p.entries.some(e => imports(e.source))) }
+  }).sort((a, b) => a.at - b.at || a.account.localeCompare(b.account))
+}
 
 const paise = (rupees: number) => Math.round(rupees * 100)
 export const valueOf = (h: Held): number | null => (h.last && h.position.quantity > 0 ? paise(h.last.price) * h.position.quantity : null)

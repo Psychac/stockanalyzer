@@ -194,13 +194,14 @@ function Weights() {
   return (
     <div>
       <h2 className="font-semibold">Limits for your holdings</h2>
-      <p className="note mt-1 mb-3">The portfolio warns above these. The percentages are of your long-term holdings. A fund does not count as one company. It also warns about a company that has been weak for long: below its {draft.weakAverage}-day average for this many sessions in a row, and this far under its high.</p>
+      <p className="note mt-1 mb-3">The portfolio warns above these. The percentages are of your long-term holdings. A fund does not count as one company. It also warns about a company that has been weak for long: below its {draft.weakAverage}-day average for this many sessions in a row, and this far under its high. And it asks whether an account you keep by hand is still right.</p>
       <DraftForm form={form}>
         <div className="grid grid-cols-2 items-end gap-3">
           <NumField name="maxStockPct" value={draft.maxStockPct} onChange={n => patch({ maxStockPct: n })} suffix="%" max={100} />
           <NumField name="maxSectorPct" value={draft.maxSectorPct} onChange={n => patch({ maxSectorPct: n })} suffix="%" max={100} />
           <NumField name="weakSessions" value={draft.weakSessions} onChange={n => patch({ weakSessions: n })} suffix="" max={250} />
           <NumField name="weakFallPct" value={draft.weakFallPct} onChange={n => patch({ weakFallPct: n })} suffix="%" max={100} />
+          <NumField name="staleDays" value={draft.staleDays} onChange={n => patch({ staleDays: n })} suffix="" max={365} />
         </div>
       </DraftForm>
     </div>
