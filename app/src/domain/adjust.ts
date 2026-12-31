@@ -1,10 +1,10 @@
-import { stepAt } from './circuit'
+import { stepAt } from './circuit.js'
 
 /**
  * Splits, bonuses and the like, kept apart from the prices. Raw prices are never changed: each event is a factor, and adjusted
  * prices are worked out from the raw ones in a single step, so rounding never adds up and either can be shown.
  *
- * Not connected to anything yet: the daily files are still adjusted in place (api/_lib/data/history.ts).
+ * The nightly job finds the factors (api/_lib/data/actions.ts) and publishes them beside the raw prices; the app adjusts.
  */
 
 /** What the exchange's list says happened. Dividends are not part of it: exchanges do not adjust prices for ordinary ones. */
@@ -121,7 +121,7 @@ export function factorsOf(days: RawDay[], actions: Action[]): { factors: Factor[
 }
 
 /** The adjusted copy of raw prices. The raw ones are left as they are. */
-export function adjusted(raw: Columns, factors: Factor[]): Columns {
+export function adjusted(raw: Columns, factors: Pick<Factor, 'date' | 'num' | 'den'>[]): Columns {
   const out: Columns = { dates: raw.dates, o: [...raw.o], h: [...raw.h], l: [...raw.l], c: [...raw.c], v: [...raw.v] }
   const newest = [...factors].sort((a, b) => (a.date < b.date ? 1 : -1))
   let k = 0

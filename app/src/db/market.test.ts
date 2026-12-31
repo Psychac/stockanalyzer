@@ -17,14 +17,10 @@ it('keeps market data packed and gives it back', async () => {
   expect(got).toMatchObject({ date: '2026-12-23', rev: 4 })
   expect(got!.history.stocks['NSE:A'].c).toEqual([105])
 })
-it('packs a copy an earlier version of the app saved, without downloading it again', async () => {
-  await db.market.put({ ex: 'NSE', history: history(), date: '2026-12-23', rev: 4, format: 2 })
-  for (let i = 0; i < 2; i++) expect((await marketCache.get('NSE'))!.history.stocks['NSE:A'].v).toEqual([7])
-  const row = await db.market.get('NSE')
-  expect(row).toMatchObject({ format: 3, date: '2026-12-23', rev: 4 })
-  expect(row).not.toHaveProperty('history')
-})
-it('does not use a copy that is older still', async () => {
-  await db.market.put({ ex: 'NSE', history: history(), date: '2026-12-23', format: 1 })
+it('does not use a copy an earlier version of the app saved: it lacks the splits', async () => {
+  await marketCache.put('NSE', history(), '2026-12-23', 4)
+  await db.market.update('NSE', { format: 3 })
+  expect(await marketCache.get('NSE')).toBeUndefined()
+  await db.market.put({ ex: 'NSE', date: '2026-12-23', format: 1 })
   expect(await marketCache.get('NSE')).toBeUndefined()
 })

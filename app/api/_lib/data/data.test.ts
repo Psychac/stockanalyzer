@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { MAX_SESSIONS, admissible, applyDay, avgTurnover, candlesOf, cutFrom, emptyHistory, mergeHistories, sliceOf, updateActive, type DayRow, type Exchange, type History } from './history.js'
+import { MAX_SESSIONS, adjustedOf, admissible, applyDay, avgTurnover, candlesOf, cutFrom, emptyHistory, mergeHistories, sliceOf, updateActive, type DayRow, type Exchange, type History } from './history.js'
 import { nseDate, parseBse, parseNse, splitCsv } from './parse.js'
 import { DATA_VERSION, advance, type Deps } from './ingest.js'
 import { bseUrl } from '../sources/bse.js'
@@ -92,11 +92,13 @@ describe('history', () => {
     const h = emptyHistory()
     for (const [d, r] of days) applyDay(h, d, r)
     const before = structuredClone(h)
-    expect(before.stocks['NSE:A'].c).toEqual([10000, 10100, 10200, 10300])
+    expect(before.stocks['NSE:A'].c).toEqual([20000, 20200, 10200, 10300])
+    expect(adjustedOf(before.dates, before.stocks['NSE:A']).c).toEqual([10000, 10100, 10200, 10300])
     expect(cutFrom(h, '2026-10-20')).toBe(true)
     expect(h.dates).toEqual(['2026-10-19'])
     expect(Object.keys(h.stocks)).toEqual(['NSE:A']) // the other had no day left
     expect(h.stocks['NSE:A'].board).toBeUndefined()
+    expect(h.stocks['NSE:A'].f).toBeUndefined()
     for (const [d, r] of days.slice(1)) applyDay(h, d, r)
     expect(h).toEqual(before)
     expect(cutFrom(h, '2026-10-23')).toBe(false)
@@ -113,7 +115,8 @@ describe('history', () => {
     const h = emptyHistory()
     applyDay(h, '2026-10-26', [row('NSE:S', 20000, 20000, 1_000_000)])
     applyDay(h, '2026-10-27', [row('NSE:S', 10200, 10000, 2_200_000)]) // pc is half of yesterday's close
-    const s = h.stocks['NSE:S']
+    expect(h.stocks['NSE:S'].c).toEqual([20000, 10200]) // kept as the exchange gave them
+    const s = adjustedOf(h.dates, h.stocks['NSE:S'])
     expect(s.c).toEqual([10000, 10200])
     expect(s.v).toEqual([2_000_000, 2_200_000])
     expect(s.o[0]).toBe(10000)
@@ -214,7 +217,7 @@ describe('history', () => {
 /** Fake exchanges: a map of date -> {nse, bse} availability, with a settable "now". */
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
 const surveillanceCsv = (asm: number) => ({ status: 200, text: `Symbol,GSM,Long_Term_Additional_X (Long Term ASM),Short_Term_Additional_X (Short Term ASM),ESM\nAAA,100,${asm},100,100\n` })
-function world(opts: { today: string; nseIndices?: (d: string) => { status: number; text: string } | undefined; surveillance?: (d: string) => { status: number; text: string } | undefined; metaFails?: boolean; htmlHolidays?: string[]; holidays?: string[]; nseOnly?: string[]; stale?: string[]; fail?: string[]; bseFails?: string[]; hour?: string; indexLast?: string; indexFails?: string[] }) {
+function world(opts: { today: string; actions?: { status: number; json: unknown }; nseIndices?: (d: string) => { status: number; text: string } | undefined; surveillance?: (d: string) => { status: number; text: string } | undefined; metaFails?: boolean; htmlHolidays?: string[]; holidays?: string[]; nseOnly?: string[]; stale?: string[]; fail?: string[]; bseFails?: string[]; hour?: string; indexLast?: string; indexFails?: string[] }) {
   const calls: string[] = []
   const nowMs = Date.parse(`${opts.today}T${opts.hour ?? '14:30'}:00Z`)
   const dateOf = (url: string) => {
@@ -239,12 +242,13 @@ function world(opts: { today: string; nseIndices?: (d: string) => { status: numb
     const day = Number(d.slice(8))
     if (isNse) {
       const nd = `${String(Number(filed.slice(8))).padStart(2, '0')}-${MONTHS[Number(filed.slice(5, 7)) - 1]}-${filed.slice(0, 4)}`
-      return { status: 200, text: NSE_CSV(nd, [`AAA, EQ, DATE, ${100 + day}, ${100 + day}, ${105 + day}, ${99 + day}, ${100 + day}, ${100 + day}, 1, 1000000, 1, 1, 1, 1`]) }
+      return { status: 200, text: NSE_CSV(nd, [`AAA, EQ, DATE, 0, ${100 + day}, ${105 + day}, ${99 + day}, ${100 + day}, ${100 + day}, 1, 1000000, 1, 1, 1, 1`]) }
     }
-    return { status: 200, text: [BSE_HEAD, bseRow(filed, '500001', 'BBB', 'B LTD', 50 + day, 55 + day, 49 + day, 50 + day, 50 + day, 4_000_000)].join('\n') }
+    return { status: 200, text: [BSE_HEAD, bseRow(filed, '500001', 'BBB', 'B LTD', 50 + day, 55 + day, 49 + day, 50 + day, 0, 4_000_000)].join('\n') }
   }
   const fetchJson: Deps['fetchJson'] = async url => {
     calls.push(url)
+    if (url.includes('corporateActions')) return opts.actions ?? { status: 200, json: [] }
     if (opts.indexFails?.some(k => url.includes(encodeURIComponent(k)))) return { status: 403, json: null }
     return { status: 200, json: { data: { candles: [[`${opts.indexLast ?? opts.today}T00:00:00+05:30`, 1, 2, 0.5, 1.5, 0, 0], ['2026-01-02T00:00:00+05:30', 1, 2, 0.5, 1.2, 0, 0]] } } }
   }

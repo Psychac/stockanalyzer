@@ -1,6 +1,7 @@
 import type { MarketConfig } from '../../src/config/schema.js'
 import type { Holiday } from '../../src/domain/calendar.js'
 import type { Surveillance } from '../../src/domain/surveillance.js'
+import type { Listed } from './data/actions.js'
 import type { Exchange } from './data/history.js'
 import type { Meta } from './data/meta.js'
 import type { Parsed } from './data/parse.js'
@@ -47,8 +48,11 @@ export type CompanySource<Raw = unknown> = Base<'companies', Raw, Omit<Meta, 'da
 /** Which stocks are under surveillance on a day: symbol -> codes (see domain/surveillance.ts). Null when the columns are not the expected ones. */
 export type SurveillanceSource = Base<'surveillance', Fetched, Surveillance['nse'] | null>
 
+/** Splits, bonuses and the like, from a day up to another. `parse` throws when any part of the answer is unusable. */
+export type ActionSource = Omit<Base<'actions', FetchedJson[], Listed[]>, 'fetch'> & { fetch(net: Net, date: string, config: MarketConfig, from: string): Promise<FetchedJson[]> }
+
 /** The exchange's holidays for shares. `parse` throws when the answer is unusable. Read by the calendar job. */
 export type HolidaySource = Base<'holidays', FetchedJson, Holiday[]>
 
 /** Where published market data comes from. Each file in `sources/` default-exports one. */
-export type Source = PriceSource | IndexSource | IndexDaySource<Fetched & { names: { id: string; name: string }[] }> | CompanySource | SurveillanceSource | HolidaySource
+export type Source = PriceSource | IndexSource | IndexDaySource<Fetched & { names: { id: string; name: string }[] }> | CompanySource | SurveillanceSource | ActionSource | HolidaySource

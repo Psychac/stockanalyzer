@@ -33,6 +33,8 @@ export interface Manifest {
    * up with `latestDate`, so a rebuild cut short by the time budget never publishes a partial history.
    */
   staging?: Manifest
+  /** From which day on the splits still have to be compared with NSE's list, when it could not be read. */
+  unchecked?: string
   /** On a rebuild in progress that only reads the days from this one on again. */
   refetch?: string
   /** Files no longer used, waiting to be deleted: a cached copy of an older manifest may still point at them. */

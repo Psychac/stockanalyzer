@@ -3,12 +3,14 @@ import { STATUSES, type ShortlistStatus } from '../../db/db'
 import { betWords, listed, sameBet, type Bet } from '../../domain/bets'
 import { boardWords, isSme } from '../../domain/board'
 import { circuitLock, lockWords } from '../../domain/circuit'
+import { eventMarks, eventWords } from '../../domain/events'
 import { itemKey, studyOf, whyNot, type ChartItem } from '../../domain/chartItems'
 import { buyingDay, exact, orderNote, skipWords } from '../../domain/buying'
 import { watchWords } from '../../domain/surveillance'
 import { sessionOpen } from '../../domain/time'
 import { isIntraday, rangesFor } from '../../domain/timeframes'
 import type { CandleSet } from '../../domain/types'
+import { asTraded } from '../../market/client'
 import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords } from '../../domain/words'
 import { indexStats, isGauge } from '../../indices'
 import { averageOf } from '../../domain/holdings'
@@ -18,7 +20,7 @@ import { useHoldings } from '../../stores/holdings'
 import { useJournal } from '../../stores/journal'
 import { layoutsFor, sameSetup, useLayouts } from '../../stores/layouts'
 import { useLive } from '../../stores/live'
-import { listingFor, marketSet, useMarket, watchFor } from '../../stores/market'
+import { historyOf, listingFor, marketSet, useMarket, watchFor } from '../../stores/market'
 import { back } from '../../stores/nav'
 import { errText, reportProblem } from '../../stores/problems'
 import { setFor, useStocks } from '../../stores/stocks'
@@ -106,7 +108,12 @@ function Chart({ set, plan, cost }: { set: CandleSet; plan: Judged | null; /** W
   const [show, setShow] = useState<{ tf: string; from: number } | null>(null)
   const [showPlan, setShowPlan] = useState(true)
   const [showCost, setShowCost] = useState(true)
-  const td = useTimeframeData(set, tf)
+  const [traded, setTraded] = useState(false)
+  // The shorter candles come from Upstox, not from our own prices and factors.
+  const events = isIntraday(tf) ? [] : eventMarks(set).map(m => m.event)
+  const raw = traded && events.length > 0
+  const shown = useMemo(() => (raw ? asTraded(set, historyOf(exchangeOf(id))) : set), [set, raw, id])
+  const td = useTimeframeData(shown, tf)
   const wide = useWide()
   // The chart is built again when this list changes, so it must stay the same one while prices tick.
   const view = td.view
@@ -139,11 +146,17 @@ function Chart({ set, plan, cost }: { set: CandleSet; plan: Judged | null; /** W
           <button className="pill max-w-full" aria-haspopup="dialog" onClick={() => setOpen('layouts')}><span className="truncate">{layout ? `Layout: ${layout.name}` : 'Layouts'}</span></button>
           {plan && <button className="pill" aria-pressed={showPlan} onClick={() => setShowPlan(!showPlan)}><span>Trade plan lines</span></button>}
           {cost !== null && <button className="pill" aria-pressed={showCost} onClick={() => setShowCost(!showCost)}><span>Your average {price(cost)}</span></button>}
+          {events.length > 0 && <button className="pill" aria-pressed={traded} onClick={() => setTraded(!traded)}><span>Prices as traded</span></button>}
         </div>
         <p className="note px-1">
           {td.view ? `${TF_NAME[tf]} candles, ${td.view.candles.length} bars` : TF_NAME[tf]}{isIntraday(tf) ? '. Upstox public data, which may be delayed; refreshes every 45 seconds while the market is open' : tf === '1D' ? '' : ', built from daily candles'}.
           {plan && tf !== '1D' && ' The plan comes from daily candles, so its lines show on 1D only.'}
         </p>
+        {events.length > 0 && (
+          <p className="note px-1">
+            {events.map(e => eventWords(e, dateOnly(sessionOpen(e.date)))).join(' ')} {raw ? 'Prices are shown as they were traded, so there is a jump, which the indicators take for a real move.' : 'Earlier prices and volumes are shown in today\u2019s shares, so there is no jump.'}
+          </p>
+        )}
       </div>
       {open === 'layouts' ? <LayoutSheet id={id} setup={setup} onUse={l => change({ items: l.items, tf: l.tf })} onSavedForOne={keepToItself} onClose={() => setOpen(null)} />
         : open && <IndicatorSheet open={open} items={items} set={view} onChange={next => change({ items: next })} onClose={() => setOpen(null)} />}

@@ -44,6 +44,9 @@ export interface Candle {
   closed: boolean
 }
 
+/** Prices before `date` (YYYY-MM-DD) were multiplied by `factor`. `what`: what NSE's list calls it, or null when it is not on it. */
+export interface PriceEvent { date: string; factor: number; what: string | null }
+
 export interface CandleSet {
   instrument: Instrument
   timeframe: Timeframe
@@ -51,6 +54,8 @@ export interface CandleSet {
   source: DataSource
   /** When the data was last refreshed (epoch ms). */
   asOf: number
+  /** Splits, bonuses and the like in this time, oldest first. */
+  events?: PriceEvent[]
 }
 
 export type Series = (number | null)[]

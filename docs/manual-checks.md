@@ -23,23 +23,31 @@ These need the exchange sites or a broker login, which the work network blocks. 
 - [X] **Phase 2: old BSE daily files.** The same for `https://www.bseindia.com/download/BhavCopy/Equity/EQ150115_CSV.ZIP` and `https://www.bseindia.com/download/BhavCopy/Equity/EQ130105_CSV.ZIP`. The second may not exist: note what you saw here: ______ *(It is not known how far back BSE's files go.)* **The 2015 file was saved on 30 Dec 2026. The 2005 address gives a web page, not a file.**
 - [ ] **Breeze with the browser console open.** See "Security policy" under part 2.
 
-# Going live: one merge
+# Going live
 
-Merge only `advofin-phase-2-indicators`. It has everything built so far, all of `advofin-phase-1` included, so that branch needs no merge of its own.
-
-- **Until it is merged, do not run jobs and do not save settings on a preview of either branch.** A preview shares the live app's data. Its jobs would make the two rebuild each other's market files, and the live app cannot read a config that has the new settings.
-- [ ] Merge it into `main`, on GitHub or with the commands below. On 30 Dec 2026 it merged without conflicts.
+- [X] Merge `advofin-phase-2-indicators` into `main`. **Done; it has everything up to the calendar check.**
+- [ ] Merge `advofin-splits`, which adjusts prices for splits and bonuses:
 
   ```
   git switch main
   git pull
   git fetch
-  git merge origin/advofin-phase-2-indicators
+  git merge origin/advofin-splits
   git push
   ```
 
+- **Until it is merged, do not run jobs and do not save settings on its preview.** A preview shares the live app's data, and the live app would show the new files with a jump on every split.
 - [ ] Wait until Vercel shows the new version of `main` as ready, then open the live app, not a preview.
 - [ ] There: More → **Data and jobs** → **Rebuild all**, and leave it open until it says Done (a few minutes; the app shows the old data meanwhile). Without this, the nightly run does it, which may take two nights.
+
+After `advofin-splits` is merged and rebuilt:
+
+- [ ] Close the app fully on each device and open it again. Until a device has the new version, stocks with a split can show a jump. It downloads the prices once more, about 6 MB per exchange.
+- [ ] More → Data and jobs: **NSE splits and bonuses** says Working. *(The job's own download was never tried, neither at home nor on Vercel. If it says otherwise, copy the message here: ______ . Prices still come in then, adjusted by the exchange's previous close as before.)*
+- [ ] Search SBCL. The chart has a mark on 24 Dec 2026 and no fall of 67%; that day was about -0.8%. **Prices as traded** under the chart shows the real prices, with the jump.
+- [ ] The same for a stock on BSE that had a split or bonus in the last year.
+- [ ] Warnings of the job that name a stock with a split: compare one with NSE's site.
+
 # Phase 1: after the rebuild
 
 - [ ] If one exchange's file is late one evening, Markets shows the other's new prices and says which one is behind. The next update fills it in. *(This may take a while to happen by itself.)*

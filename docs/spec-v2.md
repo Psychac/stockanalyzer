@@ -91,7 +91,7 @@ Each source is an adapter in the sources registry. Sources marked verify are tes
 | Sector | Nifty Total Market, Microcap 250 and IPO lists, matched to both exchanges by ISIN | Shown as unknown | Built, all three: 869 companies on 31 Dec 2026 |
 | Surveillance (ASM, GSM) | NSE `REG1_IND<ddmmyy>.csv` in `nsearchives.nseindia.com/content/cm/`, matched to BSE by ISIN | Shown as unknown | Built on 31 Dec 2026 and tried on real files; not yet downloaded from Vercel. ESM, for very small companies, is read from it too. In it 100 means not flagged and 0 is a real GSM stage |
 | Index levels | NSE index closing file | Upstox index candles (also gives past bars, Sensex, BSE 500, Bankex) | Both built; the NSE file was tried on 31 Dec 2026, not yet from Vercel. Upstox is an undocumented endpoint and may close |
-| Corporate actions | Previous-close ratio in the daily files | Exchange corporate-action files | Built; no real split fixture yet |
+| Corporate actions | NSE's corporate-actions list, also for the same companies on BSE | Previous-close ratio in the daily files | Built on 31 Dec 2026 and tested on NSE's December list and SBCL's real bonus day; the list has not been downloaded by the job yet. BSE's own list is not read: BSE refused the download |
 | Trading calendar | NSE and BSE holiday lists | Bundled in `src/domain/calendar.ts` | 2026 and 2027 bundled and in use. The `calendar` job compares them with NSE's list every night and warns (built 31 Dec 2026); BSE's list is not read |
 | Live prices | Breeze live feed (NSE only) | Breeze quotes through the relay; FYERS | Built; real-token ticks unverified |
 | Intraday charts | Upstox public candles | — | Built; undocumented endpoint, may close |
@@ -198,7 +198,7 @@ Phase 1 fills the gaps in the existing end-of-day pipeline: a real trading calen
 
 ### Already built
 
-The daily ingest (Vercel cron at 20:00 IST) fetches NSE `sec_bhavdata_full` and the BSE bhavcopy, filters BSE to real shares, keeps liquid stocks, adjusts splits by the previous-close ratio, and publishes per-exchange snapshots plus daily deltas, a search list and an index file to Blob. Rebuilds are staged and swapped in only when complete. Search covers both exchanges; a company on both counts once.
+The daily ingest (Vercel cron at 20:00 IST) fetches NSE `sec_bhavdata_full` and the BSE bhavcopy, filters BSE to real shares, keeps liquid stocks, keeps raw prices with split and bonus factors beside them, and publishes per-exchange snapshots plus daily deltas, a search list and an index file to Blob. Rebuilds are staged and swapped in only when complete. Search covers both exchanges; a company on both counts once.
 
 ### Gaps to fill
 
@@ -242,7 +242,9 @@ Phase 2 extends history from about one year to 10+ years, makes split adjustment
 
 ### Already built
 
-Charts (Lightweight Charts) with 1m to 1M timeframes, weekly and monthly rolled up from daily, live updates to the last candle, moving averages, and index charts. Indicators: SMA, EMA, RSI, MACD, ATR, VWAP, relative volume. History is about 260 sessions, back-adjusted in place.
+Adjustment, on 31 Dec 2026: raw prices with factors, checked against NSE's list, with marks and an as-traded view on the chart. Mismatches are shown as warnings of the job on the Data screen.
+
+Charts (Lightweight Charts) with 1m to 1M timeframes, weekly and monthly rolled up from daily, live updates to the last candle, moving averages, and index charts. Indicators: SMA, EMA, RSI, MACD, ATR, VWAP, relative volume. History is about 260 sessions.
 
 ### Changes
 
@@ -263,7 +265,7 @@ Charts (Lightweight Charts) with 1m to 1M timeframes, weekly and monthly rolled 
 ### Done when
 
 - [ ] 10+ years of history exist for every instrument that has it, including inactive ones.
-- [ ] A real split day (fixture) shows no jump when adjusted and the jump when raw.
+- [x] A real split day (fixture) shows no jump when adjusted and the jump when raw.
 - [ ] A new indicator added as one module appears in the add menu with its form.
 - [ ] A 5-year chart with 3 indicators opens in under 2 seconds on 4G.
 

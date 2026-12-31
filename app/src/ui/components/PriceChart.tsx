@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react'
 import {
-  CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries, LineStyle, TrackingModeExitMode, createChart,
+  CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries, LineStyle, TrackingModeExitMode, createChart, createSeriesMarkers,
   type IChartApi, type IPriceLine, type ISeriesApi, type LogicalRange, type Time, type UTCTimestamp,
 } from 'lightweight-charts'
 import type { CandleSet, Series } from '../../domain/types'
+import { eventMarks } from '../../domain/events'
 import { istDate } from '../../domain/time'
 import { IST_SHIFT_S, isIntraday } from '../../domain/timeframes'
 import { useTheme } from '../../stores/theme'
@@ -179,6 +180,21 @@ export default function PriceChart({ set, items, plan, cost, height, show, onPoi
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planKey, set.instrument.id, set.timeframe, items, dark])
+
+  // Splits and bonuses, on their day.
+  const eventKey = isIntraday(set.timeframe) ? '' : eventMarks(set).map(m => `${time(set, m.at)}|${m.label}`).join(';')
+  useEffect(() => {
+    const b = built.current
+    if (!b || !eventKey) return
+    const marks = createSeriesMarkers(b.candles, eventKey.split(';').map(k => {
+      const [day, text] = k.split('|')
+      return { time: day as Time, position: 'aboveBar' as const, shape: 'circle' as const, size: 0.5, color: b.colors.text, text }
+    }))
+    return () => {
+      if (built.current !== b) return
+      try { marks.detach() } catch { /* removed meanwhile */ }
+    }
+  }, [eventKey, set.instrument.id, set.timeframe, items, dark])
 
   // What your shares cost on average.
   useEffect(() => {

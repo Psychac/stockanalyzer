@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyDay, emptyHistory } from '../../api/_lib/data/history'
+import { adjustedOf, applyDay, emptyHistory } from '../../api/_lib/data/history'
 import { adjusted, factorsOf, type Action, type Columns, type RawDay } from './adjust'
 
 /** Made-up days, in paise: [open, close, previous close as reported], from 1 Dec 2026 on. */
@@ -81,15 +81,16 @@ describe('adjusted prices', () => {
     expect(raw).toEqual(kept)
     expect(raw.c[1] / raw.c[0]).toBeLessThan(0.34)
   })
-  it('round once, where adjusting in place rounds at every event', () => {
-    // 101 paise halved twice is 25.25. In place: 101 to 51, then 51 to 26.
+  it('round once, however many events there are', () => {
+    // 101 paise halved twice is 25.25. Rounding at each event would give 51, then 26.
     const cheap = daysOf([[101, 101, 101], [51, 51, 51], [26, 26, 26]])
     const f = factorsOf(cheap, [bonus(1, 1, 1), bonus(2, 1, 1)]).factors
     expect(f).toMatchObject([{ num: 1, den: 2 }, { num: 1, den: 2 }])
     expect(adjusted(columns(cheap), f).c[0]).toBe(25)
     const h = emptyHistory()
     for (const d of cheap) applyDay(h, d.date, [{ id: 'NSE:A', ex: 'NSE', sym: 'A', o: d.o, h: d.o, l: d.o, c: d.c, pc: d.pc, v: 1000 }])
-    expect(h.stocks['NSE:A'].c[0]).toBe(26)
+    expect(h.stocks['NSE:A'].c).toEqual([101, 51, 26]) // stored as they were
+    expect(adjustedOf(h.dates, h.stocks['NSE:A']).c).toEqual([26, 26, 26]) // 101 x 51/101 x 26/51, from the previous closes
   })
   it('keep days without a trade empty, and do not care in which order the factors come', () => {
     const gap = columns(daysOf([[10000, 10000, 10000], [0, 0, 0], [5000, 5000, 5000]]))

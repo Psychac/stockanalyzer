@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyDay, emptyHistory, type DayRow, type Exchange, type History } from '../../api/_lib/data/history'
 import { runScannerLazy, newGroup, newRule, fieldOperand as f, valueOperand as val, type ScannerConfig } from '../domain/scanner'
-import { behindNote, fetchIndexBars, syncExchange, toCandleSet, type Manifest, type MarketCache, type Net } from './client'
+import { asTraded, behindNote, fetchIndexBars, syncExchange, toCandleSet, type Manifest, type MarketCache, type Net } from './client'
 
 const row = (ex: Exchange, sym: string, c: number, pc = c, v = 1_000_000): DayRow => ({ id: `${ex}:${sym}`, ex, sym, o: c, h: c, l: c, c, pc, v })
 const days = ['2026-10-23', '2026-10-26', '2026-10-27', '2026-10-28']
@@ -111,7 +111,13 @@ describe('market sync', () => {
     const { manifest, net } = publish('NSE', '2026-10-23', '2026-10-28', d => (d === '2026-10-28' ? 5000 : 10000), d => (d === '2026-10-28' ? 5000 : undefined))
     const r = (await syncExchange('NSE', manifest, memCache(), net))!
     expect(r.history.dates).toHaveLength(4)
-    expect(r.history.stocks['NSE:AAA'].c).toEqual([5000, 5000, 5000, 5000]) // earlier bars were back-adjusted, as on the server
+    expect(r.history.stocks['NSE:AAA'].c).toEqual([10000, 10000, 10000, 5000]) // kept as they were, with the split beside them
+    const set = toCandleSet(r.history, 'NSE:AAA')!
+    expect(set.candles.map(c => c.c)).toEqual([50, 50, 50, 50])
+    // As traded, with a live price of today on top.
+    const today = { ...set.candles[3], t: set.candles[3].t + 86_400_000, c: 51, closed: false }
+    expect(asTraded({ ...set, candles: [...set.candles, today] }, r.history).candles.map(c => c.c)).toEqual([100, 100, 100, 50, 51])
+    expect(asTraded(set, undefined)).toBe(set)
   })
 })
 

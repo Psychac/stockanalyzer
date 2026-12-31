@@ -34,14 +34,14 @@ The private endpoints answer 503 when no database is set up and 502 when it cann
 
 ## 5.2 Ingest behaviour
 
-Source files (public, per session): NSE `sec_bhavdata_full_DDMMYYYY.csv` and BSE `BhavCopy_BSE_CM_0_0_0_YYYYMMDD_F_0000.CSV`. NSE index levels from NSE's `ind_close_all_DDMMYYYY.csv`, one day at a time; past index bars, the BSE indices and days that file lacks from Upstox daily candles; NSE metadata from Upstox's instrument master; industries from the Nifty Total Market, Microcap 250 and IPO lists. Each is a module in `api/_lib/sources`.
+Source files (public, per session): NSE `sec_bhavdata_full_DDMMYYYY.csv` and BSE `BhavCopy_BSE_CM_0_0_0_YYYYMMDD_F_0000.CSV`. NSE index levels from NSE's `ind_close_all_DDMMYYYY.csv`, one day at a time; past index bars, the BSE indices and days that file lacks from Upstox daily candles; NSE metadata from Upstox's instrument master; industries from the Nifty Total Market, Microcap 250 and IPO lists; splits and bonuses from NSE's corporate-actions list. Each is a module in `api/_lib/sources`.
 
 The liquidity floors and the index list come from the config. If the private database cannot be read within 5 s, the run uses the built-in values and says so in its warnings.
 
-1. Read the manifest. If its `dataVersion` is older than `DATA_VERSION` (currently **3**), rebuild automatically.
+1. Read the manifest. If its `dataVersion` is older than `DATA_VERSION` (currently **4**), rebuild automatically.
 2. Advance day by day from the last stored date to the latest session, within the time budget. Each exchange has its own last date: one whose file is late or broken is held at that day while the other goes on, and catches up in order on a later run. A missing file is given up on after `market.waitDays`. An interrupted run resumes. About 1.4 s per trading day, so a one-year backfill takes about 6 minutes.
 3. Skip non-trading days. BSE answers a missing day with HTTP 200 and an HTML page, which is treated as "no file", not an error.
-4. Apply each day with the liquidity rule, BSE series filter, and corporate-action back-adjustment (doc 3).
+4. Apply each day with the liquidity rule, BSE series filter, and the day's splits and bonuses from NSE's corporate-actions list, read once per run and only when there is a new day (doc 3). A `DayRow` carries the factor, so devices need no list of their own.
 5. Enrich rows with ISIN, name and industry. A metadata failure never blocks prices; it is reported as `metaError`.
 6. Write: small days as **delta** files; a long catch-up or a week of deltas folds into new **snapshots**. Rebuild the search list, pulse and (weekly) metadata. Write the manifest last.
 
@@ -61,7 +61,7 @@ Its result is put into words for the run history by `api/_lib/jobs/ingest.ts`.
 | `meta-<date>-r<rev>.json.gz` | NSE symbol to ISIN and name; ISIN to industry |
 | `pulse-<date>-r<rev>.json.gz` | Breadth, 52-week highs and lows, top movers per exchange |
 
-Manifest fields: `version`, `dataVersion`, `latestDate`, `latest{NSE,BSE}` (the last day of each exchange), `snapshots{NSE,BSE,NSE-INACTIVE,BSE-INACTIVE}`, `deltas[]`, `indices`, `surveillance`, `meta`, `search`, `pulse`, `rev`, `updatedAt`, `urls{file: publicUrl}`, `retired[]`. A replaced file is retired, not deleted: it stays downloadable for at least 2 hours, because a cached manifest can be up to 65 minutes old, and a later run deletes it. Files are immutable per name and cached for a year; a same-date rewrite gets a new `-rN` name so neither the CDN nor a device cache serves stale bytes.
+Manifest fields: `version`, `dataVersion`, `latestDate`, `latest{NSE,BSE}` (the last day of each exchange), `snapshots{NSE,BSE,NSE-INACTIVE,BSE-INACTIVE}`, `deltas[]`, `indices`, `surveillance`, `meta`, `search`, `pulse`, `rev`, `unchecked` (the first day whose splits were not checked against NSE's list), `updatedAt`, `urls{file: publicUrl}`, `retired[]`. A replaced file is retired, not deleted: it stays downloadable for at least 2 hours, because a cached manifest can be up to 65 minutes old, and a later run deletes it. Files are immutable per name and cached for a year; a same-date rewrite gets a new `-rN` name so neither the CDN nor a device cache serves stale bytes.
 
 ## 5.4 Hosting constraints (Vercel Hobby)
 
