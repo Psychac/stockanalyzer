@@ -1,6 +1,6 @@
-import type { Indicator, ParamDef } from '../indicator'
-import type { Series } from '../types'
-import { ema } from './ema'
+import type { Indicator, ParamDef } from '../indicator.js'
+import type { Series } from '../types.js'
+import { ema } from './ema.js'
 
 export interface MacdResult { macd: Series; signal: Series; hist: Series }
 

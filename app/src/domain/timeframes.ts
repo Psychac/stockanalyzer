@@ -1,6 +1,6 @@
-import { nextTradingDay } from './calendar'
-import type { Candle, Timeframe } from './types'
-import { IST_OFFSET_MS, istDate, sessionOpen } from './time'
+import { nextTradingDay } from './calendar.js'
+import type { Candle, Timeframe } from './types.js'
+import { IST_OFFSET_MS, istDate, sessionOpen } from './time.js'
 
 /** The timeframes a chart can show, in the order the buttons appear. */
 export const CHART_TFS: { key: Timeframe; label: string; intraday: boolean }[] = [

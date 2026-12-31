@@ -1,6 +1,6 @@
-import { period, type Indicator, type ParamDef } from '../indicator'
-import type { Candle, Series } from '../types'
-import { atr } from './atr'
+import { period, type Indicator, type ParamDef } from '../indicator.js'
+import type { Candle, Series } from '../types.js'
+import { atr } from './atr.js'
 
 /**
  * A line that trails the price by `multiplier` times the ATR: under it in a rise, above it in a fall. It only moves towards the

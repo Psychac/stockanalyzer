@@ -1,5 +1,5 @@
-import type { Entry } from '../../api/_lib/private/records'
-import { istDate } from './time'
+import type { Entry } from '../../api/_lib/private/records.js'
+import { istDate } from './time.js'
 
 /**
  * What you hold, worked out from what was bought and sold. Nothing derived is stored, so two devices can never disagree, and

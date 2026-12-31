@@ -1,11 +1,11 @@
 import { z } from 'zod'
-import { isSme, isT2t } from './board'
-import { circuitLock, type Lock } from './circuit'
-import { watchNames } from './surveillance'
-import { UNCLASSIFIED, type Candle, type CandleSet, type Instrument, type Series, type Timeframe } from './types'
-import { FIELDS } from './fields'
-import type { EvalContext } from './indicator'
-import { istDate } from './time'
+import { isSme, isT2t } from './board.js'
+import { circuitLock, type Lock } from './circuit.js'
+import { watchNames } from './surveillance.js'
+import { UNCLASSIFIED, type Candle, type CandleSet, type Instrument, type Series, type Timeframe } from './types.js'
+import { FIELDS } from './fields.js'
+import type { EvalContext } from './indicator.js'
+import { istDate } from './time.js'
 
 /* ───────────────────────── Rule model ───────────────────────── */
 
@@ -147,11 +147,14 @@ export function makeContext(set: CandleSet, benchmark: CandleSet | null): EvalCo
 export function series(ctx: EvalContext, field: string, params: Record<string, number> = {}): Series {
   const def = FIELDS.get(field)
   if (!def) throw new Error(`Unknown field "${field}"`)
-  const full: Record<string, number> = {}
-  for (const p of def.params) full[p.name] = params[p.name] ?? p.default
-  const key = field + JSON.stringify(full)
+  // A backtest asks for each bar, so finding what is there already must be quick.
+  let key = field
+  for (const p of def.params) key += `|${params[p.name] ?? p.default}`
   let s = ctx.cache.get(key)
-  if (!s) { s = def.compute(ctx, full); ctx.cache.set(key, s) }
+  if (!s) {
+    s = def.compute(ctx, Object.fromEntries(def.params.map(p => [p.name, params[p.name] ?? p.default])))
+    ctx.cache.set(key, s)
+  }
   return s
 }
 

@@ -4,6 +4,12 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-31 | The test of all years runs as a job on the server, and the app shows its result. The test of the last year stays on the device | All years of all companies are far too much to load on a phone. The one on the device needs no sign-in and takes seconds | Only one of them; only on a laptop |
+| 2026-12-31 | The long test works with the prices of each day. Between two splits it uses the shares of that time, and an open trade follows a split | With today's shares an old price can be a few paise, so minimum prices, whole shares and flat charges would all be wrong | Adjust everything to today |
+| 2026-12-31 | The long test uses today's charges, capital and rules for all years | It answers whether this plan is worth following now. The rates of each year are not collected | The charges of each year |
+| 2026-12-31 | A call finishes one or more whole parts (all strategies together, then each alone), and the next call does the rest | A Vercel function stops at five minutes. Signals are found again in each call, which is simpler than storing them | Store the signals; one part per year |
+| 2026-12-31 | What a job makes goes in the private database (`job_outputs`), the last ten for each job | A test shows your capital and rules, so it cannot be a public file | Blob |
+| 2026-12-31 | The older-prices job also gets the index levels back to 2005, from Upstox in pieces of at most ten years | The market mood of each day needs them, and Upstox gives no more in one request | A file of index levels by hand |
 | 2026-12-31 | A chart gets a stock's older years only when it is pulled back to its first bars or a longer stretch is tapped. The last 40 stocks stay on the device | It is about 1.5 MB a stock, too much to load with every page | Load them with the page |
 | 2026-12-31 | Only the chart uses the older years. Plans, scans and the backtest still work on the published year | They need no more, and scanning stays fast. The backtest is a piece of its own | Use them everywhere |
 | 2026-12-31 | Older years go in front of the shared end-of-day prices only, not of a broker's | A broker adjusts its bars in its own way, so a false jump could show where they meet | Join them anyway |

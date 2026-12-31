@@ -129,7 +129,11 @@ These may surprise you, or I would change them.
 | 66 | Every order is filled 0.1% worse, and when a day reached both stop and target, the stop counts | Results lean to the careful side | Config, Code | |
 | 67 | Half is sold at the first target. What is left is sold after 20 sessions (breakout) or 10 (pullback) | You may trade differently, and then your results differ too | Config, Code | |
 | 68 | The cap on swing trades and the pause after a fall are left out | A real account would have taken fewer trades | Code | |
-| 69 | Only NSE stocks that still trade are tested, over a few months | Results look better than they were, so the page says "Not proven" | Later, with the long history | |
+| 69 | **The last year** tests only NSE stocks that still trade. **All years** also has those that are gone, but no BSE stocks | The last year looks better than it was, so go by All years | Code | |
+| 75 | All years are tested with today's charges, and with your capital and rules of now | Brokerage and taxes differed in the past, so old years are not exactly what you would have made | Code | |
+| 76 | In the past it is not known which stocks an exchange was watching | Some tested trades are ones the app would not show you today | No data for it | |
+| 77 | A company that stops trading is sold at its last price | If a company failed, you might really have got less, or nothing | Code | |
+| 78 | The long test runs only when you press the button | After you change your rules or collect newer prices, the old result stays. The page says when settings were saved since | Config | |
 
 ## Older prices
 

@@ -242,7 +242,7 @@ Phase 2 extends history from about one year to 10+ years, makes split adjustment
 
 ### Already built
 
-The readers for the older daily files of both exchanges, on 31 Dec 2026, tested on real files of 2005 and 2015. The job that walks them, the matching of rows without an ISIN, and the archive, on 31 Dec 2026. Tested with made-up exchanges and the real sample files; the first real run is still to be done. The chart loads the archive when it is scrolled back, with stretches up to Max, on the same day; tested in a browser with made-up prices. The backtest does not use it yet.
+The readers for the older daily files of both exchanges, on 31 Dec 2026, tested on real files of 2005 and 2015. The job that walks them, the matching of rows without an ISIN, and the archive, on 31 Dec 2026. Tested with made-up exchanges and the real sample files; the first real run is still to be done. The chart loads the archive when it is scrolled back, with stretches up to Max, on the same day; tested in a browser with made-up prices. The long backtest reads it on the server (Phase 10).
 
 Adjustment, on 31 Dec 2026: raw prices with factors, checked against NSE's list, with marks and an as-traded view on the chart. Mismatches are shown as warnings of the job on the Data screen.
 
@@ -569,7 +569,7 @@ Swing tab: regime card, risk budget used, scanner results, the trade plan as a b
 
 ## Phase 10 — Backtest and paper
 
-*Exception to the build order, 30 Dec 2026: the backtester may be built before the earlier phases are closed. Built: replaying the two swing strategies on the prices on the device, with the trade rules, charges, slippage, held-out part and flags. Still to do: the long history (Phase 2), inactive stocks, runs on a laptop (`npm run backtest`), stored results, turnover, momentum rotation, Kelly and paper mode. Until the long history is in, a result covers a few months and proves nothing.*
+*Exception to the build order, 30 Dec 2026: the backtester may be built before the earlier phases are closed. Built: replaying the two swing strategies on the prices on the device, with the trade rules, charges, slippage, held-out part and flags. On 31 Dec 2026: the test of all years as a job on the server, over the older prices of Phase 2, inactive NSE stocks included, with stored results and turnover. Tested with made-up prices only; it needs the first real run of Older prices. Still to do: checking a sample month by hand, runs on a laptop (`npm run backtest`), momentum rotation, Kelly and paper mode.*
 
 Phase 10 tests strategies honestly on history, with real costs and stocks that later dropped out, then runs the survivors on paper. A strategy earns real money only by passing both, and that happens Later.
 

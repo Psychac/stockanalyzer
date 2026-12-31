@@ -1,10 +1,10 @@
 import type { ArchiveConfig, MarketConfig } from '../../../src/config/schema.js'
 import type { SourceReport } from '../job.js'
-import type { ActionSource, OldPriceSource, PriceSource, Source } from '../source.js'
+import type { ActionSource, IndexBars, IndexSource, OldPriceSource, PriceSource, Source } from '../source.js'
 import { ActionList, doubtWords, type Listed } from './actions.js'
 import { OLDER_INDEX, addDay, buildShards, emptyYear, matchStocks, shardOf, sightingsIn, type Matches, type OlderIndex, type Sighting, type YearFile } from './archive.js'
 import { EXCHANGES, type Exchange } from './history.js'
-import { SOURCES, fetchDay, type Deps } from './ingest.js'
+import { SOURCES, fetchDay, type Deps, type IndexFile } from './ingest.js'
 import type { Meta } from './meta.js'
 
 /**
@@ -50,11 +50,13 @@ export interface ArchiveState {
   ex: Partial<Record<Exchange, ExchangeState>>
   /** NSE's list of splits, read from the newest year back to `back`. */
   list?: { file: string; back: number; issue?: string }
+  /** The years of the indices, up to `to`. */
+  indices?: { file: string; to: string }
 }
 
 export interface BackfillOptions { market: MarketConfig; archive: ArchiveConfig; budgetMs: number; rebuild?: boolean; onProgress?: (text: string) => void }
 export interface ExchangeReport { ex: Exchange; open: boolean; target: string; /** The oldest day read so far. */ back?: string; bad: string[]; built?: BuiltArchive; error?: string }
-export interface BackfillResult { state: 'done' | 'more' | 'failed'; /** False when there was nothing to do. */ worked: boolean; exchanges: ExchangeReport[]; sources: SourceReport[] }
+export interface BackfillResult { state: 'done' | 'more' | 'failed'; /** False when there was nothing to do. */ worked: boolean; exchanges: ExchangeReport[]; sources: SourceReport[]; /** Why there are no older index levels. */ indexIssue?: string }
 
 const shift = (d: string, days: number) => new Date(Date.parse(`${d}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 const min = (a: string, b: string) => (a < b ? a : b)
@@ -87,6 +89,7 @@ export async function backfill(deps: Deps, o: BackfillOptions, sources: readonly
   const reports = new Map<string, SourceReport>()
 
   // One at a time, so an older state never lands on a newer one. Files are deleted once nothing points at them any more.
+  let indexIssue: string | undefined, readIndex = false
   let saving = Promise.resolve()
   const save = (gone: (string | null | undefined)[] = []) => saving = saving.then(async () => {
     await store.putJson(STATE, state)
@@ -185,6 +188,34 @@ export async function backfill(deps: Deps, o: BackfillOptions, sources: readonly
     for (let year = nextYear(s, o.archive.fromYear); year && !timeUp() && !problems.has(ex); year = nextYear(s, o.archive.fromYear)) await readYear(ex, s, year)
   }
 
+  async function publishIndex() {
+    const index: OlderIndex = { version: 1, ex: {}, ...(state.indices && { indices: state.indices.file }) }
+    for (const x of EXCHANGES) { const a = state.ex[x]?.built; if (a) index.ex[x] = { from: a.from, to: a.to, files: a.shards } }
+    await store.putJson(OLDER_INDEX, index, INDEX_AGE)
+  }
+
+  /** The indices' levels since the oldest year, for the market mood in a long test. A few requests. */
+  async function readIndices(to: string) {
+    const source = sources.find((s): s is IndexSource => s.kind === 'indices')
+    if (!source) return
+    o.onProgress?.('Older index levels')
+    const byId = new Map<string, IndexBars>()
+    let why = 'nothing was returned'
+    try {
+      for (const x of source.parse(await source.fetch(deps, to, o.market, `${o.archive.fromYear}-01-01`))) {
+        if ('problem' in x) { why = x.problem; continue }
+        byId.set(x.id, { id: x.id, name: x.name, bars: [...byId.get(x.id)?.bars ?? [], ...x.bars] })
+      }
+    } catch (e) { why = text(e) }
+    if (!byId.size) { indexIssue = why; return }
+    const items = [...byId.values()].map(x => ({ ...x, bars: x.bars.sort((a, b) => a[0].localeCompare(b[0])) }))
+    const old = state.indices?.file
+    state.indices = { file: `older/indices-${to}-${deps.now()}.json.gz`, to }
+    await store.putJson(state.indices.file, { date: to, items } satisfies IndexFile)
+    await publishIndex()
+    await save([old])
+  }
+
   /** The splits of all years. When it cannot be read, what there is of it is used. */
   async function readList(newest: number, oldest: number): Promise<Listed[] | null> {
     let listed = state.list ? await store.getJson<Listed[]>(state.list.file) : null
@@ -267,15 +298,15 @@ export async function backfill(deps: Deps, o: BackfillOptions, sources: readonly
       s.built = { ...stats, from: loaded[0].file.dates[0], to: s.target, count, rules: RULES, ...(state.list?.issue && { listIssue: state.list.issue }) }
       s.open = false
       s.building = s.matches = undefined
-      const index: OlderIndex = { version: 1, ex: {} }
-      for (const x of EXCHANGES) { const a = state.ex[x]?.built; if (a) index.ex[x] = { from: a.from, to: a.to, files: a.shards } }
-      await store.putJson(OLDER_INDEX, index, INDEX_AGE)
+      await publishIndex()
       await save(old)
       return
     }
   }
 
   if (dropped.length) await save(dropped)
+  const newestDay = Object.values(state.ex).reduce((a, s) => (s.target > a ? s.target : a), '')
+  if (newestDay && !timeUp() && (state.indices?.to ?? '') < newestDay) { readIndex = true; await readIndices(newestDay) }
   if (active.length && !timeUp()) {
     // The exchanges are asked side by side, as they are different sites.
     await Promise.all(active.map(readAll))
@@ -298,5 +329,5 @@ export async function backfill(deps: Deps, o: BackfillOptions, sources: readonly
     const oldest = yearsOf(s)[0]
     return [{ ex, open: s.open, target: s.target, back: oldest, bad: Object.values(s.years).flatMap(y => y.bad).sort(), built: s.built, error: problems.get(ex) }]
   })
-  return { state: problems.size ? 'failed' : active.some(([, s]) => s.open) ? 'more' : 'done', worked: active.length > 0, exchanges, sources: [...reports.values()] }
+  return { state: problems.size ? 'failed' : active.some(([, s]) => s.open) ? 'more' : 'done', worked: active.length > 0 || readIndex, exchanges, sources: [...reports.values()], ...(indexIssue && { indexIssue }) }
 }

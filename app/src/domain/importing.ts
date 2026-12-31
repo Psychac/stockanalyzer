@@ -1,5 +1,5 @@
-import type { Entry } from '../../api/_lib/private/records'
-import type { Position } from './holdings'
+import type { Entry } from '../../api/_lib/private/records.js'
+import type { Position } from './holdings.js'
 
 /** One holding as a broker reports it. */
 export interface BrokerRow {

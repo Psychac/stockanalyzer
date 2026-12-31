@@ -107,4 +107,4 @@ More, Tax report. For each financial year with a sale: the gains by kind, an est
 
 ## 1.8 Not built
 
-Automatic paper trading, alerts, a persisted signal lifecycle (target hit, stop hit), backtests over many years, fundamentals, intraday scanners, streaming for FYERS (quotes are polled each minute), live BSE prices. The plan for each is in [`../spec-v2.md`](../spec-v2.md).
+Automatic paper trading, alerts, a persisted signal lifecycle (target hit, stop hit), fundamentals, intraday scanners, streaming for FYERS (quotes are polled each minute), live BSE prices. The plan for each is in [`../spec-v2.md`](../spec-v2.md).

@@ -1,4 +1,4 @@
-import type { Candle } from './types'
+import type { Candle } from './types.js'
 
 /**
  * Did the last day end stuck at its price limit? The daily files do not give a stock's limit, so this is worked out: the high (or

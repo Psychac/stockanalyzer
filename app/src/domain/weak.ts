@@ -1,7 +1,7 @@
-import type { PortfolioConfig } from '../config/schema'
-import { sma } from './indicators/sma'
-import { istDate } from './time'
-import type { Candle } from './types'
+import type { PortfolioConfig } from '../config/schema.js'
+import { sma } from './indicators/sma.js'
+import { istDate } from './time.js'
+import type { Candle } from './types.js'
 
 /**
  * Whether the price of a long-term holding has been weak for long: below its slow average for many sessions in a row, and far under

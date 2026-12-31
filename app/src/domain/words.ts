@@ -1,10 +1,10 @@
-import { exact } from './buying'
-import type { PlanCosts } from './charges'
-import type { Lock } from './circuit'
-import type { Candle } from './types'
-import type { Refusal } from './rules'
-import { isDailyBarClosed, istDate } from './time'
-import type { Sizing, TradePlan } from './trade'
+import { exact } from './buying.js'
+import type { PlanCosts } from './charges.js'
+import type { Lock } from './circuit.js'
+import type { Candle } from './types.js'
+import type { Refusal } from './rules.js'
+import { isDailyBarClosed, istDate } from './time.js'
+import type { Sizing, TradePlan } from './trade.js'
 
 /** What the numbers say, in plain words. Every sentence is built from fixed rules, so the same data always reads the same. */
 

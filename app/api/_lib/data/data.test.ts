@@ -304,7 +304,7 @@ describe('ingest', () => {
     await advance({ store, ...world({ today: '2026-10-22', metaFails: true }) }, { startDate: '2026-10-22' })
     const job = ingestJob(() => ({ store, ...world({ today: '2026-10-26', metaFails: true }) }))
     const said: string[] = []
-    const ctx = { config: DEFAULT_CONFIG, trigger: 'manual' as const, resumed: false, budgetMs: 60_000, progress: (t: string) => said.push(t) }
+    const ctx = { config: DEFAULT_CONFIG, version: null, trigger: 'manual' as const, resumed: false, budgetMs: 60_000, progress: (t: string) => said.push(t) }
     const first = await job.run({}, ctx)
     expect(first).toMatchObject({ state: 'done', summary: expect.stringMatching(/^Added 2 days\. Data is up to 2026-10-26\.$/) })
     expect(first.warnings?.[0]).toMatch(/^Company info/)
@@ -836,7 +836,7 @@ describe('fetching days again', () => {
   it('changes nothing when a file cannot be had, at once or half way, and does not hold up the next day', async () => {
     const store = await start()
     const old = store.manifest()!
-    const ctx = { config: DEFAULT_CONFIG, trigger: 'manual' as const, resumed: false, budgetMs: 60_000, progress: () => undefined }
+    const ctx = { config: DEFAULT_CONFIG, version: null, trigger: 'manual' as const, resumed: false, budgetMs: 60_000, progress: () => undefined }
     const job = ingestJob(() => ({ store, ...world({ today: '2026-10-28', bseFails: ['2026-10-27'] }) }))
     expect(await job.run({ from: '2026-10-26' }, ctx)).toMatchObject({ state: 'failed', summary: expect.stringMatching(/nothing was changed\. BSE, 2026-10-27: .*503/), warnings: [] })
     expect(store.manifest()).toEqual(old)

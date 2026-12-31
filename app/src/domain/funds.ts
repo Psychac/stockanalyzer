@@ -1,5 +1,5 @@
-import type { FundsConfig } from '../config/schema'
-import type { Candle } from './types'
+import type { FundsConfig } from '../config/schema.js'
+import type { Candle } from './types.js'
 
 /**
  * Exchange-traded funds. A fund is a basket, so it is not judged by the setups for companies: what counts is what it follows, how

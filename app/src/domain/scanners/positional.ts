@@ -1,4 +1,4 @@
-import { f, r, root, v, type Preset } from '../preset'
+import { f, r, root, v, type Preset } from '../preset.js'
 
 const preset: Preset = {
   id: 'preset:positional', order: 50, name: 'Positional trend', version: 1, timeframe: '1D', universe: { minAvgTradedValueCr: 10 }, requires: null,

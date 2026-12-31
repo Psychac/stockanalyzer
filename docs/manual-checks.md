@@ -63,6 +63,9 @@ After `advofin-splits` is merged and Rebuild all is done. The download was never
 - [ ] Copy the last message here, with the first day of each exchange and any missing days: ______
 - [ ] Vercel → Storage → the Blob store → Usage: note the size and the number of advanced operations: ______ *(Expected: under 500 MB, and about 500 operations.)*
 - [ ] Open a company you know, such as Reliance, and tap **5 yr**, then **Max**. Compare a few old closes with another site, and look for jumps on days without a split: ______
+- [ ] Then Swing → **Test the strategies** → All years → **Test all years**. Keep the app open; it should take a few minutes. Note how long it took, and the message if it stops: ______
+- [ ] Note what it says for Together: the heading, what it made a year beside the index, the worst fall and the finished trades: ______
+- [ ] Open **Best and worst trades** and look up two of them on the chart (tap **Max**, then **Prices as traded**). The dates and the direction should fit: ______
 - [ ] On the phone, on mobile data: open a stock you have not opened before, with 3 indicators, and tap **5 yr**. It should show in under 2 seconds: ______
 - [ ] The same for an ETF, a BSE stock, and one that changed its symbol: ______
 

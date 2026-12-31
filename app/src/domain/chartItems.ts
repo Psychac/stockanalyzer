@@ -1,7 +1,7 @@
-import { STUDIES } from './fields'
-import { PLOT_COLORS, type EvalContext, type ParamDef, type Plot, type PlotColor, type Study } from './indicator'
-import { series } from './scanner'
-import type { CandleSet, Series } from './types'
+import { STUDIES } from './fields.js'
+import { PLOT_COLORS, type EvalContext, type ParamDef, type Plot, type PlotColor, type Study } from './indicator.js'
+import { series } from './scanner.js'
+import type { CandleSet, Series } from './types.js'
 
 /** One study on the chart, with its own parameters: the same average can be there twice, with two periods. */
 export interface ChartItem { study: string; params: Record<string, number>; /** For the lines that have no colour of their own. */ color: PlotColor }

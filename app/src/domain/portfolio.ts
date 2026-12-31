@@ -1,7 +1,7 @@
-import type { AccountCheck, Pool, PoolRecord, Trade } from '../../api/_lib/private/records'
-import type { Lot, Position } from './holdings'
-import { resultOf } from './journal'
-import { istDate } from './time'
+import type { AccountCheck, Pool, PoolRecord, Trade } from '../../api/_lib/private/records.js'
+import type { Lot, Position } from './holdings.js'
+import { resultOf } from './journal.js'
+import { istDate } from './time.js'
 
 /** The latest price of a stock in rupees, the close before it, and the day it is from (YYYY-MM-DD). */
 export interface Last { price: number; prev: number | null; date: string }

@@ -21,6 +21,8 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS checks (id TEXT PRIMARY KEY, checked_at INTEGER NOT NULL, definition TEXT NOT NULL)',
   // `touched_at` is the last sign of life, so a run whose function was killed can be told from one still working.
   'CREATE TABLE IF NOT EXISTS job_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL, params TEXT NOT NULL, "trigger" TEXT NOT NULL, status TEXT NOT NULL, progress TEXT NOT NULL, started_at TEXT NOT NULL, touched_at TEXT NOT NULL, finished_at TEXT, error TEXT)',
+  // What a job made for the app to show, by run. `done` is 0 while the run has work left.
+  'CREATE TABLE IF NOT EXISTS job_outputs (run_id INTEGER PRIMARY KEY, job TEXT NOT NULL, done INTEGER NOT NULL, output TEXT NOT NULL)',
   // One row per source: when it last gave something and the newest day it gave, and the last problem until it works again.
   'CREATE TABLE IF NOT EXISTS source_status (id TEXT PRIMARY KEY, ok_at TEXT, day TEXT, error TEXT, error_at TEXT)',
 ]

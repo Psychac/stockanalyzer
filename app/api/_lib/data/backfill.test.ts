@@ -5,7 +5,7 @@ import { DEFAULT_CONFIG } from '../../../src/config/schema.js'
 import { describe as words } from '../jobs/olderPrices.js'
 import bseOld from '../sources/bseOld.js'
 import nseOld from '../sources/nseOld.js'
-import type { ActionSource, OldPriceSource, PriceSource, Source } from '../source.js'
+import type { ActionSource, IndexSource, OldPriceSource, PriceSource, Source } from '../source.js'
 import { OLDER_INDEX, shardOf, type ArchiveStock, type OlderIndex, type Shard } from './archive.js'
 import { STATE, backfill, sourceFor, type ArchiveState, type BackfillOptions } from './backfill.js'
 import type { DayRow, Exchange } from './history.js'
@@ -43,7 +43,13 @@ const list: ActionSource = {
   fetch: async (_, date, _c, from) => { asked.push(`list ${from} ${date}`); return [{ status: listStatus, json: null }] },
   parse: ([{ status }]) => { if (status !== 200) throw new Error(`HTTP ${status}`); return [{ symbol: 'A', isin: 'INE000A01011', actions: [{ kind: 'bonus', exDate: '2015-06-01', free: 1, held: 1 }] }] },
 }
-const SOURCES: Source[] = [prices('NSE', 'prices'), prices('BSE', 'prices'), prices('NSE', 'old-prices'), prices('BSE', 'old-prices'), list]
+const levels: IndexSource = {
+  id: 'levels', label: 'levels', kind: 'indices',
+  fetch: async (_, date, _c, from) => { asked.push(`list levels ${from} ${date}`); return listStatus },
+  // Newest piece first, as they are asked for, and none for before it began.
+  parse: raw => (raw === 200 ? [{ id: 'I', name: 'I', bars: [['2016-01-04', 2, 2, 2, 2]] }, { id: 'I', name: 'I', bars: [['2014-01-01', 1, 1, 1, 1]] }, { id: 'I', name: 'I', problem: 'no bars returned' }] : [{ id: 'I', name: 'I', problem: `HTTP ${raw}` }]),
+}
+const SOURCES: Source[] = [levels, prices('NSE', 'prices'), prices('BSE', 'prices'), prices('NSE', 'old-prices'), prices('BSE', 'old-prices'), list]
 
 const run = (o: Partial<BackfillOptions> = {}) =>
   backfill({ store, now: () => clock } as unknown as Deps, { market: DEFAULT_CONFIG.market, archive: { ...DEFAULT_CONFIG.archive, fromYear: 2012 }, budgetMs: 1e9, ...o }, SOURCES)
@@ -78,12 +84,13 @@ describe('the older prices', () => {
     // The older files up to the day they are for, then the present ones, and the newest year first.
     expect(asked).toContain('NSE 2015-12-31 old-prices')
     expect(asked).toContain('NSE 2016-01-01 prices')
-    expect(asked[0]).toBe('NSE 2016-01-01 prices')
+    expect(asked.slice(0, 2)).toEqual([`list levels 2012-01-01 ${LATEST}`, 'NSE 2016-01-01 prices'])
     // Only what is in use is kept: the state, the list, three and two years, and the shards.
     const st = await state()
-    const used = [STATE, OLDER_INDEX, st.list!.file, ...Object.values(st.ex).flatMap(x => [...Object.values(x!.years).map(y => y.file), ...x!.built!.shards])].filter(f => !!f)
+    const used = [STATE, OLDER_INDEX, st.indices!.file, st.list!.file, ...Object.values(st.ex).flatMap(x => [...Object.values(x!.years).map(y => y.file), ...x!.built!.shards])].filter(f => !!f)
     expect([...store.files.keys()].sort()).toEqual([...new Set(used)].sort())
     expect((await store.getJson<OlderIndex>(OLDER_INDEX))!.ex.BSE).toEqual({ from: '2015-01-01', to: LATEST, files: st.ex.BSE!.built!.shards })
+    expect(await store.getJson((await store.getJson<OlderIndex>(OLDER_INDEX))!.indices!)).toEqual({ date: LATEST, items: [{ id: 'I', name: 'I', bars: [['2014-01-01', 1, 1, 1, 1], ['2016-01-04', 2, 2, 2, 2]] }] })
     asked = []
     const puts = store.puts()
     expect(await run()).toMatchObject({ state: 'done', worked: false })
@@ -153,7 +160,14 @@ describe('the older prices', () => {
     expect(r.state).toBe('done')
     expect((await stock('NSE:A')).s.f).toEqual([['2015-06-01', 1, 2]])
     expect(words(r).warnings?.[0]).toMatch(/list of splits could not be read in full \(HTTP 403, for 2016\)/)
-    expect(asked.filter(a => a.startsWith('list'))).toHaveLength(1)
+    expect(asked.filter(a => a.startsWith('list 2'))).toHaveLength(1)
+    expect(words(r).warnings?.at(-1)).toMatch(/index levels could not be read: HTTP 403/)
+    // Only those are asked for again.
+    listStatus = 200
+    asked = []
+    expect((await run()).state).toBe('done')
+    expect(asked).toEqual([`list levels 2012-01-01 ${LATEST}`])
+    expect((await store.getJson<OlderIndex>(OLDER_INDEX))!).toMatchObject({ indices: expect.any(String), ex: { NSE: expect.anything() } })
   })
 
   it('add the time since after the days in the settings, keeping the old ones until then', async () => {

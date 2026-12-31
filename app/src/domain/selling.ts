@@ -1,12 +1,12 @@
-import type { Entry } from '../../api/_lib/private/records'
-import type { ChargesConfig, TaxConfig } from '../config/schema'
-import { isTradingDay, nextTradingDay } from './calendar'
-import { orderCharges } from './charges'
-import { positionsOf, type Position } from './holdings'
-import { longTermFrom } from './portfolio'
-import { isFund } from './isFund'
-import { taxSale, yearOf, yearReport, type TaxedSale } from './tax'
-import { isDailyBarClosed, istDate } from './time'
+import type { Entry } from '../../api/_lib/private/records.js'
+import type { ChargesConfig, TaxConfig } from '../config/schema.js'
+import { isTradingDay, nextTradingDay } from './calendar.js'
+import { orderCharges } from './charges.js'
+import { positionsOf, type Position } from './holdings.js'
+import { longTermFrom } from './portfolio.js'
+import { isFund } from './isFund.js'
+import { taxSale, yearOf, yearReport, type TaxedSale } from './tax.js'
+import { isDailyBarClosed, istDate } from './time.js'
 
 /** What a sale would bring, worked out without recording anything. All money is in whole paise. */
 export interface Outcome {

@@ -159,13 +159,19 @@ A setup that is still forming has none of this yet, and is sized at its trigger.
 
 ## 4.13 Backtest
 
-`src/domain/backtest.ts` replays past days, the strategies sharing one account and each by itself. The stocks are those on the device: every NSE stock in the published data, or the demo stocks. It starts on the first day the market mood is known.
+`src/domain/backtest.ts` replays past days, the strategies sharing one account and each by itself. The page (Swing → Test the strategies) has two tests of the same engine:
+
+- **All years**: the `backtest` job on the server (5.1), over the archive of older prices, with every NSE company there was, those that no longer trade included. Its last result is shown with its date, and it says when settings were saved since.
+- **The last year**: on the device, with every NSE stock in the published data, or the demo stocks. Nothing is stored.
+
+It starts on the first day the market mood is known.
 
 - **Signals**: every day a stock passes the universe filters and an entry is open, judged on the bars up to that day only.
+- **Splits**: prices are those of each day. Signals between two splits are judged in the shares of that time, and an open trade's shares and prices follow a split.
 - **Orders**: that evening, by score and then by turnover, through the same `applyRules` as a plan. An order takes up room and cash at once. The drawdown pause and the cap on swing trades are left out.
 - **Buying**: at the next opening, `backtest.slippagePct` (0.1%) worse, if it is within the buying range. A stock with one price all day is not filled.
 - **Selling**: at the stop, or at the opening if that is lower; `backtest.firstTargetPct` (50%) at the first target and the rest at the second; what is left after the strategy's `maxHold` (20 or 10 sessions) at the next opening. On a day that reached both, the stop counts. A price that only touches a target does not. A stock without prices any more is sold at its last one.
-- **Shown**: return, worst fall and the index beside it, for everything and for the latest `backtest.holdoutPct` (30%); the figures of 4.11; charges, longest time below a high, Sharpe ratio, best and worst trades, and what was not bought and why. A yearly return only from a year on.
+- **Shown**: return, worst fall and the index beside it, for everything and for the latest `backtest.holdoutPct` (30%); the figures of 4.11; each year beside the index; charges and what was bought as a share of the capital a year, longest time below a high, Sharpe ratio, best and worst trades, and what was not bought and why. A yearly return only from a year on.
 - **Not proven** is the heading while there is any doubt: under `minYears` (3), under `minTrades` (50), a loss, a gain that is gone without its best `luckyTrades` (5) or when fills are 0.2% worse, targets 10% nearer or further, or trades held half as long, a loss in the latest part, or no better than the index.
 
-Today's data covers about 400 days, of which the first 200 sessions only set the averages, and only stocks that still trade. Both flatter or blur a result, and the page says so. Nothing is stored.
+The last year covers about 400 days, of which the first 200 sessions only set the averages, and only stocks that still trade. Both flatter or blur a result, and the page says so. All years uses today's charges, capital and rules throughout, and does not know which stocks were under surveillance.

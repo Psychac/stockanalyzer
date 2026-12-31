@@ -1,6 +1,6 @@
-import { period, type Indicator, type ParamDef } from '../indicator'
-import type { Series } from '../types'
-import { sma } from './sma'
+import { period, type Indicator, type ParamDef } from '../indicator.js'
+import type { Series } from '../types.js'
+import { sma } from './sma.js'
 
 /** The average of the last `period` closes, moved by `deviations` times their standard deviation (of all of them, not a sample). */
 export function band(closes: number[], period: number, deviations: number): Series {

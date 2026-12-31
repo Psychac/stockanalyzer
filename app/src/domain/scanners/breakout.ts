@@ -1,4 +1,4 @@
-import { f, r, root, v, type Preset } from '../preset'
+import { f, r, root, v, type Preset } from '../preset.js'
 
 const preset: Preset = {
   id: 'preset:breakout', order: 10, name: 'Breakout hunter', version: 1, timeframe: '1D', ranking: { trend: 2, relStrength: 2, volume: 3, momentum: 1 }, requires: null,

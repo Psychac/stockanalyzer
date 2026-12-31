@@ -1,10 +1,10 @@
-import type { ChargesConfig, LimitsConfig, RegimeConfig, Sizing as SizingConfig } from '../config/schema'
-import { highestPrice } from './buying'
-import { planCosts, type PlanCosts } from './charges'
-import type { Book } from './journal'
-import type { SwingMoney } from './portfolio'
-import type { Regime } from './regime'
-import { sizePosition, type Sizing, type TradePlan } from './trade'
+import type { ChargesConfig, LimitsConfig, RegimeConfig, Sizing as SizingConfig } from '../config/schema.js'
+import { highestPrice } from './buying.js'
+import { planCosts, type PlanCosts } from './charges.js'
+import type { Book } from './journal.js'
+import type { SwingMoney } from './portfolio.js'
+import type { Regime } from './regime.js'
+import { sizePosition, type Sizing, type TradePlan } from './trade.js'
 
 /** Why a plan must not be taken, even though its setup is there. */
 export interface Refusal {

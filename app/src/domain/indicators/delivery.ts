@@ -1,6 +1,6 @@
-import { period, type Indicator } from '../indicator'
-import type { Candle, Series } from '../types'
-import { sma } from './sma'
+import { period, type Indicator } from '../indicator.js'
+import type { Candle, Series } from '../types.js'
+import { sma } from './sma.js'
 
 /** Share of the day's volume that buyers took home, in percent. Null where the exchange gives none (BSE, trade-for-trade days). */
 const delivery = (candles: Candle[]): Series => candles.map(c => c.d ?? null)

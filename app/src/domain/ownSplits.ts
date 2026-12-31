@@ -1,7 +1,7 @@
-import type { Entry, Trade } from '../../api/_lib/private/records'
-import { asOf, positionsOf, type Position } from './holdings'
-import { resultOf } from './journal'
-import type { PriceEvent } from './types'
+import type { Entry, Trade } from '../../api/_lib/private/records.js'
+import { asOf, positionsOf, type Position } from './holdings.js'
+import { resultOf } from './journal.js'
+import type { PriceEvent } from './types.js'
 
 /**
  * Splits and bonuses in what you own. Prices follow them by themselves, but the number of shares is yours to say: this finds the

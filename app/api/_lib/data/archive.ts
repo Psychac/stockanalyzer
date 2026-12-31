@@ -26,7 +26,7 @@ export interface ArchiveStock extends Bars { sym: string; isin?: string; name?: 
 export interface Shard { version: 1; dates: string[]; stocks: Record<string, ArchiveStock> }
 
 /** What the app reads first: which file each shard is in. `files` by shard number, null for an empty one. */
-export interface OlderIndex { version: 1; ex: Partial<Record<Exchange, { from: string; to: string; files: (string | null)[] }>> }
+export interface OlderIndex { version: 1; ex: Partial<Record<Exchange, { from: string; to: string; files: (string | null)[] }>>; /** The indices' years, as in the published index file. */ indices?: string }
 /** Beside the published market files, under a name that never changes. */
 export const OLDER_INDEX = 'older/index.json.gz'
 

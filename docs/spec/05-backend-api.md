@@ -9,6 +9,7 @@ Vercel serverless functions under `app/api/`. Public market data is in Vercel Bl
 | `GET /api/data/manifest` | Public | Current manifest: which data files exist and their public URLs. 200 with the manifest; 404 if nothing is published or no Blob store is connected; 502 on a storage error. Edge-cached (`s-maxage=300`, `stale-while-revalidate=3600`). |
 | `GET /api/data/refresh` | Public | Catch-up when the app is opened while the data is behind. Runs the ingest job for up to 35 s, at most once in 10 minutes (once an hour when only the surveillance list is behind, from 19:30 on); does nothing when the data is current. |
 | `GET /api/jobs` | Signed-in cookie | The jobs with their Run now options, the latest 30 runs, and for each source when it last worked, its newest day and its last problem. |
+| `GET /api/jobs?output=<job>` | Signed-in cookie | `{output}`: what the last finished run of that job made, or null. 404 no such job. |
 | `POST /api/jobs` | Signed-in cookie | Body `{job, params, resume}`. Runs it for up to 240 s and answers `{state, summary, warnings, run}`; while `state` is `more`, call again with `resume: true`. 400 bad parameters, 404 no such job, 409 already running, 429 not needed yet, 502 the job failed. |
 | `GET /api/jobs?nightly=1` | `Authorization: Bearer $CRON_SECRET` only | The cron. Runs the jobs listed in the config (`jobs.nightly`), one after another. 502 if one failed. |
 | `POST /api/sync` | Signed-in cookie | Body `{changes}` (at most 100). Applies them in order and returns the whole watchlist, all scanners and chart layouts, the entries of your holdings, what each is for and when you last checked each account, your trades and your reviews (null without `TOTP_SECRET`), the refused changes by position, and the config in use. |
@@ -24,6 +25,8 @@ The private endpoints answer 503 when no database is set up and 502 when it cann
 
 **Job runs** are kept for 180 days in the private database (`job_runs`): parameters, what started it (`schedule`, `manual`, `app`), status (`running`, `paused`, `done`, `failed`), progress, times and errors. The table also stops the same job from running twice at once; a run that has been silent for 5.5 minutes counts as lost. A paused run is finished by the next plain run. If the database does not answer within 5 s, jobs run anyway, unrecorded.
 
+**Job results** (`job_outputs`, one row per run, the last ten for each job): what a job returns as `output`, as JSON. An unfinished run's part is handed back to it when it goes on. It is not in the answer of the run itself.
+
 **Source status** (`source_status`, one row per source) is updated after each run from what the job reports. An error stays until the source works again; when both have the same time, it worked in part. A source that had nothing out yet is not touched.
 
 **Ingest parameters**: `refreshMeta` re-fetches company metadata and rewrites snapshots even with no new day; `rebuild` builds the history again beside the published one and swaps it in when complete (two or three calls of about four minutes). `from` (a day up to today) does the same for that day and every later one, keeping the days before it; if a file cannot be had it is dropped, and the published data stays. By hand, an update is refused for 30 minutes after a fully successful one, `from` for 10 minutes, the other two for an hour.
@@ -38,6 +41,10 @@ The private endpoints answer 503 when no database is set up and 502 when it cann
 4. **Build** the shards in four rounds. `shardOf(id, count)` says which one a stock is in. A shard has everything of its stocks, raw prices with factors as in the daily history, companies that no longer trade included. What was built before stays until all new ones are there.
 
 An exchange that refuses, sends three unusable files in a row or goes silent for 15 days is stopped with a message, and nothing is lost. Once built, the job does nothing until the archive is `archive.renewDays` old; then it adds the time since. **Build again** (`rebuild`) also reads years with broken or missing days again. It goes on from the same state with `npm run backfill`, which needs `BLOB_READ_WRITE_TOKEN` in `app/.env` and must not run at the same time as the job on Vercel. A first run takes about 500 storage operations of the 2,000 a month.
+
+It also gets the levels of the market indices from `archive.fromYear` on, from Upstox in pieces of at most ten years. If that fails, the result says so and the next run tries again; the prices are not affected.
+
+**Long backtest job** (`backtest`, by hand; `api/_lib/data/longTest.ts`): replays the strategies (4.13) on the archive. It reads the shards one after another, finds all signals, then replays all strategies together and each alone. Each call finishes at least one of these reports; the rest follows in the next call, if the prices and the config version are still the same. It fails with a message when there are no older prices or too few days of the index.
 
 **Breeze relay constraints**: fixed ICICI hosts and paths; history parameters whitelisted (`interval`, `stock_code`, `exch_code`, `from_date`, `to_date`, `product_type`, `expiry_date`, `right`, `strike_price`) with a value pattern; credentials limited to printable ASCII up to 512 chars; request body at most 4 KB, response at most 5 MB; 9 s upstream timeout (under Vercel's 10 s); same-origin callers only (plus loopback Host check on dev servers); `no-store`; nothing stored or logged. The same module (`api/_lib/breezeRelay.ts`) runs as Vercel functions and inside the Vite dev and preview servers.
 
@@ -72,6 +79,7 @@ Its result is put into words for the run history by `api/_lib/jobs/ingest.ts`.
 | `meta-<date>-r<rev>.json.gz` | NSE symbol to ISIN and name; ISIN to industry |
 | `pulse-<date>-r<rev>.json.gz` | Breadth, 52-week highs and lows, top movers per exchange |
 | `older/index.json.gz` | For the app: from when to when each exchange's older prices go, and the file of each shard. Cached 5 minutes. Not in the manifest |
+| `older/indices-….json.gz` | The levels of the market indices since `archive.fromYear`. Named in `older/index.json.gz` |
 | `older/state.json.gz` | How far the older-prices job is. Only the job reads it |
 | `older/<EX>-<year>-<n>.json.gz` | One year as the exchange gave it (`YearFile`) |
 | `older/<EX>-part<shard>-<n>.json.gz` | One shard (`Shard`): all years of some stocks |

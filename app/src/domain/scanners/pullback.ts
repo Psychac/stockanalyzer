@@ -1,4 +1,4 @@
-import { f, newGroup, r, root, v, type Preset } from '../preset'
+import { f, newGroup, r, root, v, type Preset } from '../preset.js'
 
 const preset: Preset = {
   id: 'preset:pullback', order: 20, name: 'Trend pullback', version: 1, timeframe: '1D', ranking: { trend: 3, relStrength: 1, volume: 1, momentum: 2 }, requires: null,

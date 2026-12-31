@@ -1,4 +1,4 @@
-import type { Config } from './schema'
+import type { Config } from './schema.js'
 
 /** What each value is called on screen, in the forms and in the history. */
 export const NAMES = {

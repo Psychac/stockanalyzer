@@ -1,4 +1,4 @@
-import type { Indicator } from '../indicator'
+import type { Indicator } from '../indicator.js'
 
 const indicator: Indicator = {
   id: 'price', order: 10,

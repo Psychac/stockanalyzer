@@ -1,4 +1,4 @@
-import { f, r, root, v, type Preset } from '../preset'
+import { f, r, root, v, type Preset } from '../preset.js'
 
 const preset: Preset = {
   id: 'preset:momentum', order: 30, name: 'Momentum leaders', version: 1, timeframe: '1D', ranking: { trend: 2, relStrength: 4, volume: 1, momentum: 2 }, requires: null,

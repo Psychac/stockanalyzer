@@ -209,9 +209,10 @@ export const Facts = ({ items }: { items: (readonly [name: string, value: string
   </dl>
 )
 
-export const Disclaimer = () => (
+/** `test`: on the page that shows a test on past data. */
+export const Disclaimer = ({ test }: { test?: boolean }) => (
   <p className="px-1.5 pt-4 text-xs leading-relaxed text-mute">
-    Suggestions from fixed rules that have not been tested on past data, not investment advice. A stop does not guarantee the price you get out at. Charts by TradingView.
+    {test ? 'What worked on past data may not work again. This is not investment advice.' : 'Suggestions from fixed rules that have not been tested on past data, not investment advice.'} A stop does not guarantee the price you get out at. Charts by TradingView.
   </p>
 )
 

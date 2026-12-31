@@ -1,5 +1,5 @@
-import { period, type Indicator } from '../indicator'
-import type { Candle, Series } from '../types'
+import { period, type Indicator } from '../indicator.js'
+import type { Candle, Series } from '../types.js'
 
 const nulls = (n: number): Series => new Array(n).fill(null)
 

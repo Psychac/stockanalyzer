@@ -1,5 +1,5 @@
-import { istDate } from './time'
-import type { CandleSet, PriceEvent } from './types'
+import { istDate } from './time.js'
+import type { CandleSet, PriceEvent } from './types.js'
 
 /** A split, bonus or the like on a chart: the bar it falls in, and a word for the mark. */
 export interface EventMark { at: number; label: string; event: PriceEvent }

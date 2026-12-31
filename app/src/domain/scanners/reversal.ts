@@ -1,4 +1,4 @@
-import { f, r, root, v, type Preset } from '../preset'
+import { f, r, root, v, type Preset } from '../preset.js'
 
 const preset: Preset = {
   id: 'preset:reversal', order: 40, name: 'Reversal candidates', version: 1, timeframe: '1D', ranking: { trend: 1, relStrength: 1, volume: 2, momentum: 3 }, requires: null,

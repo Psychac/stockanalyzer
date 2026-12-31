@@ -41,7 +41,7 @@ export interface OldPriceSource extends Base<'old-prices', OldFile, OldParsed | 
 export type Bar = [string, number, number, number, number]
 export interface IndexBars { id: string; name: string; bars: Bar[] }
 /** Index history up to a day: bars or a problem for each index, so one bad index never loses the others. */
-export type IndexSource<Raw = unknown> = Base<'indices', Raw, (IndexBars | { id: string; name: string; problem: string })[]>
+export type IndexSource<Raw = unknown> = Omit<Base<'indices', Raw, (IndexBars | { id: string; name: string; problem: string })[]>, 'fetch'> & { /** `from`: for the older years. An index can then come in several pieces, some of them with a problem because it did not exist yet. */ fetch(net: Net, date: string, config: MarketConfig, from?: string): Promise<Raw> }
 
 /** One exchange's index levels for one day, by index id; an index it does not have is left out. Null when the columns are not the expected ones. */
 export interface IndexDaySource<Raw = unknown> extends Base<'index-day', Raw, { date: string | null; bars: Record<string, Bar> } | null> { exchange: Exchange }

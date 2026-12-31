@@ -25,6 +25,7 @@ export function describe(r: BackfillResult): JobResult {
       ...(built.doubts > built.examples.length ? [`${ex}: ${built.doubts - built.examples.length} more splits or similar events do not agree with NSE's list`] : []),
     ]),
   ])
+  if (r.indexIssue) warnings.push(`The older index levels could not be read: ${r.indexIssue}. The next run tries again`)
   return {
     state: r.state, summary: r.worked || r.state !== 'done' ? summary : `Nothing to do. ${summary}`,
     // Said when it was built, not every night after.

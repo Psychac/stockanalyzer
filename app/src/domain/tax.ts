@@ -1,7 +1,7 @@
-import type { TaxConfig } from '../config/schema'
-import type { Position, Sale } from './holdings'
-import { isFund } from './isFund'
-import { longTermFrom } from './portfolio'
+import type { TaxConfig } from '../config/schema.js'
+import type { Position, Sale } from './holdings.js'
+import { isFund } from './isFund.js'
+import { longTermFrom } from './portfolio.js'
 
 /**
  * Gains of a financial year (April to March) and an estimate of the tax, for a person resident in India. Rates are in the config.

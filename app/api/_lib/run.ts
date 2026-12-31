@@ -3,7 +3,7 @@ import type { Config } from '../../src/config/schema.js'
 import { JOBS, type Job, type JobResult, type Trigger } from './job.js'
 import { configForJob } from './private/config.js'
 import { privateDb, within } from './private/db.js'
-import { finishRun, saveProgress, startRun } from './private/runs.js'
+import { finishRun, runOutput, saveOutput, saveProgress, startRun } from './private/runs.js'
 import { saveSources } from './private/sources.js'
 import type { Registry } from './registry.js'
 
@@ -16,7 +16,7 @@ export interface RunDeps {
 export interface RunRequest { job: string; params?: unknown; trigger: Trigger; resume?: boolean; budgetMs: number }
 
 export type RunReply =
-  | ({ ok: true; job: string; run: number | null } & JobResult)
+  | ({ ok: true; job: string; run: number | null } & Omit<JobResult, 'output'>)
   | { ok: false; job: string; reason: 'unknown' | 'invalid' | 'busy' | 'limited'; why: string; retryAfterMs?: number }
 
 const PROGRESS_EVERY_MS = 4000
@@ -65,17 +65,25 @@ export async function runJob(req: RunRequest, { open = privateDb, jobs = JOBS, d
     saving = record((d, id) => saveProgress(d, id, t)).finally(() => { saving = null })
   }
 
+  let before: unknown
+  if (db && started.resumed && started.id !== null) try { before = await within(runOutput(db, started.id), dbTimeoutMs) } catch { /* it starts over */ }
   let result: JobResult
   try {
-    result = await job.run(started.params, { config: cfg.config, trigger: req.trigger, resumed: started.resumed, budgetMs: req.budgetMs, progress })
+    result = await job.run(started.params, { config: cfg.config, version: cfg.version, before, trigger: req.trigger, resumed: started.resumed, budgetMs: req.budgetMs, progress })
   } catch (e) { result = { state: 'failed', summary: text(e) } }
   result = { ...result, warnings: [...warnings, ...(result.warnings ?? [])] }
   await saving
-  await record((d, id) => finishRun(d, id, result))
-  const { sources } = result
+  const { sources, output, ...reply } = result
+  if (output !== undefined && result.state !== 'failed') {
+    // Kept before the run counts as finished, so a finished run always has its result.
+    let kept = false
+    await record(async (d, id) => { await saveOutput(d, id, job.id, result.state === 'done', output); kept = true })
+    if (!kept) reply.warnings = [...(reply.warnings ?? []), 'The result could not be kept, as the private database did not take it']
+  }
+  await record((d, id) => finishRun(d, id, reply))
   if (sources?.length) await record(d => saveSources(d, sources))
-  if (result.state === 'failed' || result.warnings?.length) console.warn(`Job ${job.id}: ${result.state}.`, result.summary, ...(result.warnings ?? []))
-  return { ok: true, job: job.id, run: started.id, ...result }
+  if (reply.state === 'failed' || reply.warnings?.length) console.warn(`Job ${job.id}: ${reply.state}.`, reply.summary, ...(reply.warnings ?? []))
+  return { ok: true, job: job.id, run: started.id, ...reply, ...(sources && { sources }) }
 }
 
 /** Everything the config lists for the night, one after another, within one function call. A failing job does not stop the next. */
