@@ -614,21 +614,30 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
 
 export const realDeps = (store: Store): Deps => ({ ...realNet, store, now: () => Date.now() })
 
+/** The exchange archives are slow or flaky at times; a couple of quick retries on timeouts and 5xx saves a whole restart. */
+async function patiently<T>(url: string, read: (r: Response) => Promise<T>, none: T): Promise<{ status: number; body: T }> {
+  let last: unknown
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; stock-analyzer-ingest)', accept: '*/*' }, signal: AbortSignal.timeout(15_000) })
+      if (r.status >= 500) { await r.body?.cancel(); last = new Error(`HTTP ${r.status}`); await new Promise(res => setTimeout(res, 800 * (attempt + 1))); continue }
+      return { status: r.status, body: r.status === 200 ? await read(r) : (await r.body?.cancel(), none) }
+    } catch (e) {
+      last = e
+      await new Promise(res => setTimeout(res, 800 * (attempt + 1)))
+    }
+  }
+  throw last instanceof Error ? last : new Error(String(last))
+}
+
 export const realNet: Net = {
   fetchText: async url => {
-    // The exchange archives are slow or flaky at times; a couple of quick retries on timeouts and 5xx saves a whole restart.
-    let last: unknown
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; stock-analyzer-ingest)', accept: '*/*' }, signal: AbortSignal.timeout(15_000) })
-        if (r.status >= 500) { await r.body?.cancel(); last = new Error(`HTTP ${r.status}`); await new Promise(res => setTimeout(res, 800 * (attempt + 1))); continue }
-        return { status: r.status, text: r.status === 200 ? await r.text() : (await r.body?.cancel(), '') }
-      } catch (e) {
-        last = e
-        await new Promise(res => setTimeout(res, 800 * (attempt + 1)))
-      }
-    }
-    throw last instanceof Error ? last : new Error(String(last))
+    const { status, body } = await patiently(url, r => r.text(), '')
+    return { status, text: body }
+  },
+  fetchBytes: async url => {
+    const { status, body } = await patiently(url, async r => new Uint8Array(await r.arrayBuffer()), new Uint8Array())
+    return { status, bytes: body }
   },
   fetchGzJson: async url => {
     const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; stock-analyzer-ingest)' }, signal: AbortSignal.timeout(60_000) })

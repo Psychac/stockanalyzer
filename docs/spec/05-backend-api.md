@@ -36,6 +36,8 @@ The private endpoints answer 503 when no database is set up and 502 when it cann
 
 Source files (public, per session): NSE `sec_bhavdata_full_DDMMYYYY.csv` and BSE `BhavCopy_BSE_CM_0_0_0_YYYYMMDD_F_0000.CSV`. NSE index levels from NSE's `ind_close_all_DDMMYYYY.csv`, one day at a time; past index bars, the BSE indices and days that file lacks from Upstox daily candles; NSE metadata from Upstox's instrument master; industries from the Nifty Total Market, Microcap 250 and IPO lists; splits and bonuses from NSE's corporate-actions list. Each is a module in `api/_lib/sources`.
 
+Older years come in other files, which only the coming archive will read (`nse-old` up to 2019, `bse-old` up to 2023; `api/_lib/data/oldFiles.ts`): one zipped CSV a day. No job uses them yet. NSE's have an ISIN in 2015 but not in 2005; BSE's never do, and give the day only in the name of the file. Rows without an ISIN still contain some funds and must be matched to a company first. Groups of BSE shares the reader does not know are left out and counted.
+
 The liquidity floors and the index list come from the config. If the private database cannot be read within 5 s, the run uses the built-in values and says so in its warnings.
 
 1. Read the manifest. If its `dataVersion` is older than `DATA_VERSION` (currently **4**), rebuild automatically.

@@ -242,6 +242,8 @@ Phase 2 extends history from about one year to 10+ years, makes split adjustment
 
 ### Already built
 
+The readers for the older daily files of both exchanges, on 31 Dec 2026, tested on real files of 2005 and 2015. The job that walks them, matching rows without an ISIN to companies, and the archive itself are still to be built.
+
 Adjustment, on 31 Dec 2026: raw prices with factors, checked against NSE's list, with marks and an as-traded view on the chart. Mismatches are shown as warnings of the job on the Data screen.
 
 Charts (Lightweight Charts) with 1m to 1M timeframes, weekly and monthly rolled up from daily, live updates to the last candle, moving averages, and index charts. Indicators: SMA, EMA, RSI, MACD, ATR, VWAP, relative volume. History is about 260 sessions.

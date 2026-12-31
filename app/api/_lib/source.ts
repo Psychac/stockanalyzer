@@ -4,6 +4,7 @@ import type { Surveillance } from '../../src/domain/surveillance.js'
 import type { Listed } from './data/actions.js'
 import type { Exchange } from './data/history.js'
 import type { Meta } from './data/meta.js'
+import type { OldParsed } from './data/oldFiles.js'
 import type { Parsed } from './data/parse.js'
 
 export interface Fetched { status: number; text: string }
@@ -11,6 +12,7 @@ export interface FetchedJson { status: number; json: unknown }
 /** How sources reach the network. The ingest passes the real thing, with timeouts and retries; tests pass canned files. */
 export interface Net {
   fetchText: (url: string) => Promise<Fetched>
+  fetchBytes: (url: string) => Promise<{ status: number; bytes: Uint8Array }>
   fetchJson: (url: string) => Promise<FetchedJson>
   /** A gzipped JSON file served as plain bytes. */
   fetchGzJson: (url: string) => Promise<FetchedJson>
@@ -29,6 +31,11 @@ interface Base<Kind extends string, Raw, Out> {
 
 /** One exchange's prices for one day. `parse` gives null when the columns are not the expected ones. */
 export interface PriceSource extends Base<'prices', Fetched, Parsed | null> { exchange: Exchange }
+
+/** A file out of a zip, with its own name. */
+export interface OldFile extends Fetched { name: string }
+/** One exchange's prices for one day, up to `until`, from the files it published before its present ones. For the archive only. */
+export interface OldPriceSource extends Base<'old-prices', OldFile, OldParsed | null> { exchange: Exchange; until: string }
 
 /** [date, open, high, low, close] */
 export type Bar = [string, number, number, number, number]
@@ -55,4 +62,4 @@ export type ActionSource = Omit<Base<'actions', FetchedJson[], Listed[]>, 'fetch
 export type HolidaySource = Base<'holidays', FetchedJson, Holiday[]>
 
 /** Where published market data comes from. Each file in `sources/` default-exports one. */
-export type Source = PriceSource | IndexSource | IndexDaySource<Fetched & { names: { id: string; name: string }[] }> | CompanySource | SurveillanceSource | ActionSource | HolidaySource
+export type Source = PriceSource | OldPriceSource | IndexSource | IndexDaySource<Fetched & { names: { id: string; name: string }[] }> | CompanySource | SurveillanceSource | ActionSource | HolidaySource

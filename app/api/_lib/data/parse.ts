@@ -18,11 +18,11 @@ export function splitCsv(line: string): string[] {
   return out
 }
 
-const paise = (s: string | undefined) => {
+export const paise = (s: string | undefined) => {
   const n = Number(s)
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0
 }
-const int = (s: string | undefined) => {
+export const int = (s: string | undefined) => {
   const n = Number(s)
   return Number.isFinite(n) && n > 0 ? Math.round(n) : 0
 }
@@ -52,7 +52,7 @@ export function nseDate(s: string): string | null {
 export interface Parsed { date: string | null; rows: DayRow[] }
 
 /** The NSE series that are shares. BZ and SZ, for companies that break the listing rules, are left out. */
-const NSE_SERIES: Record<string, Board | ''> = { EQ: '', BE: 'T', SM: 'S', ST: 'ST' }
+export const NSE_SERIES: Record<string, Board | ''> = { EQ: '', BE: 'T', SM: 'S', ST: 'ST' }
 
 /** NSE `sec_bhavdata_full`: main-board and SME shares. Null when the columns are not the expected ones. */
 export function parseNse(csv: string): Parsed | null {
@@ -79,7 +79,7 @@ export function parseNse(csv: string): Parsed | null {
  * shares sit in a handful of series (A, B, T, X, XT, Z, plus SME M, MT, MS) and have ISINs starting INE; funds are INF and
  * bonds are series F/G/IF, which this excludes.
  */
-const BSE_GROUPS: Record<string, Board | ''> = { A: '', B: '', X: '', P: '', E: '', T: 'T', XT: 'T', Z: 'T', M: 'S', MS: 'S', MT: 'ST' }
+export const BSE_GROUPS: Record<string, Board | ''> = { A: '', B: '', X: '', P: '', E: '', T: 'T', XT: 'T', Z: 'T', M: 'S', MS: 'S', MT: 'ST' }
 
 /** BSE `BhavCopy_BSE_CM_..._F_0000`: equity (STK) rows keyed by scrip code, since BSE symbols are reused and renamed. */
 export function parseBse(csv: string): Parsed | null {

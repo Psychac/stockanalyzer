@@ -4,6 +4,9 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-31 | The old daily files are read up to 31 Dec 2019 (NSE) and 31 Dec 2023 (BSE), the present ones after that | Both kinds were found around those days, so nothing is missed, and the present ones have more in them | Try one and then the other for each day: twice the requests |
+| 2026-12-31 | Old rows without an ISIN are passed on as they are, funds included | A fund cannot be told from a share by its name for certain. Matching to companies decides, in the backfill | Leave out names with ETF or BEES, which misses some |
+| 2026-12-31 | The zip files are opened with Node's own functions | They hold one plain file each, and the size and checksum are verified | A package |
 | 2026-12-31 | A stock is marked as at its limit when the day's high or low is exactly a limit price, and the close is within 0.1% of it | Checked with NSE's list of 30 Dec 2026: 43 of 52 found instead of 35, with 2 wrong as before. Some shares still move in 5-paise steps, and the close is an average of the last half hour. A wider 0.5% finds 4 more and is wrong 9 times. One day only, so not tuned further | Download NSE's list every night; it covers NSE only |
 | 2026-12-31 | Published prices stay as the exchange gave them, with split and bonus factors beside them; the app adjusts | One wrong factor can be corrected without the old prices, nothing drifts, and the real prices can be shown | Publish both raw and adjusted prices (twice the download) |
 | 2026-12-31 | NSE's list decides, and the previous close only where the list has nothing | NSE left SBCL's previous close at ₹1,165.40 on its bonus day, 24 Dec 2026, so the app showed a fall of 66.9% instead of 0.8% | Previous close alone |

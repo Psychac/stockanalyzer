@@ -262,7 +262,8 @@ function world(opts: { today: string; actions?: { status: number; json: unknown 
       { segment: 'NSE_FO', instrument_type: 'EQ', trading_symbol: 'AAA', isin: 'WRONG', name: 'derivative' },
     ] }
   }
-  return { fetchText, fetchJson, fetchGzJson, calls, now: () => nowMs }
+  const fetchBytes: Deps['fetchBytes'] = async () => ({ status: 404, bytes: new Uint8Array() })
+  return { fetchText, fetchBytes, fetchJson, fetchGzJson, calls, now: () => nowMs }
 }
 
 describe('ingest', () => {

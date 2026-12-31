@@ -137,7 +137,8 @@ describe('the nightly job', () => {
         return d && price[d] && d <= day ? { status: 200, text: `${HEAD}\nSBCL, EQ, ${d}-Dec-2026, ${price[d][0]}, ${price[d][1]}, ${price[d][1]}, ${price[d][1]}, ${price[d][1]}, ${price[d][1]}, 1, 1000000, 1, 1, 1, 1` } : { status: 404, text: '' }
       },
       fetchJson: async url => { if (!url.includes('corporateActions')) return { status: 403, json: null }; asked.push(url); if (answer instanceof Error) throw answer; return answer },
-      fetchGzJson: async () => ({ status: 403, json: null }),
+      fetchBytes: async () => ({ status: 403, bytes: new Uint8Array() }),
+    fetchGzJson: async () => ({ status: 403, json: null }),
     }
   }
   let store = memoryStore()
