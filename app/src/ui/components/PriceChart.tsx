@@ -66,16 +66,33 @@ function fill(b: Built, set: CandleSet) {
   }
 }
 
+/** Bars left before the first one when `onStart` is called, so more can come before it is reached. */
+const NEAR_START = 20
+/** Bars in view when a chart opens. */
+const USUAL = 130
+const usual = (n: number) => ({ from: Math.max(0, n - USUAL), to: n + 6 })
+/**
+ * What to show once there are `n` bars where there were `count`. With older bars in front, what was in view stays there, but a
+ * chart that had only a few and showed them all shows as many as any other. Null when nothing was in view yet.
+ */
+function viewAfter(view: { from: number; to: number } | null, count: number, n: number) {
+  if (!view || (n > count + 1 && count < USUAL && view.from <= 0 && view.to >= count - 1)) return usual(n)
+  const added = n > count + 1 ? n - count : 0
+  return { from: view.from + added, to: view.to + added }
+}
+
 /** Chart is built once per stock/option change. Live prices then touch only the latest bar, so it never flickers or loses zoom. */
-export default function PriceChart({ set, items, plan, cost, height, show, onPoint }: { set: CandleSet; /** Only those that can be drawn on these candles. */ items: ChartItem[]; plan: TradePlan | null; /** A line at what your shares cost. */ cost?: number | null; height: number; /** Move to the bars from this one on. A new object moves again. */ show?: { from: number } | null; /** The bar being pointed at, by position. */ onPoint?: (at: number | null) => void }) {
+export default function PriceChart({ set, items, plan, cost, height, show, onPoint, onStart }: { set: CandleSet; /** Only those that can be drawn on these candles. */ items: ChartItem[]; plan: TradePlan | null; /** A line at what your shares cost. */ cost?: number | null; height: number; /** Move to the bars from this one on. A new object moves again. */ show?: { from: number } | null; /** The bar being pointed at, by position. */ onPoint?: (at: number | null) => void; /** The oldest bars have come into view. */ onStart?: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const built = useRef<Built | null>(null)
   /** What was in view when the chart was last taken down, so a new indicator does not undo the zoom. */
-  const seen = useRef<{ id: string; range: LogicalRange } | null>(null)
+  const seen = useRef<{ id: string; count: number; range: LogicalRange } | null>(null)
   const latest = useRef(set)
   latest.current = set
   const pointed = useRef(onPoint)
   pointed.current = onPoint
+  const reached = useRef(onStart)
+  reached.current = onStart
   const dark = useTheme(s => s.dark)
 
   useEffect(() => {
@@ -122,18 +139,12 @@ export default function PriceChart({ set, items, plan, cost, height, show, onPoi
     fill(b, data)
 
     const n = data.candles.length
-    chart.timeScale().setVisibleLogicalRange(seen.current?.id === b.id ? seen.current.range : { from: Math.max(0, n - 130), to: n + 6 })
+    chart.timeScale().setVisibleLogicalRange(seen.current?.id === b.id ? viewAfter(seen.current.range, seen.current.count, n) : usual(n))
     chart.subscribeCrosshairMove(e => pointed.current?.(e.time !== undefined && e.logical !== undefined && e.logical < latest.current.candles.length ? e.logical : null))
+    chart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (r && r.from < NEAR_START) reached.current?.() })
     built.current = b
-    return () => { const range = chart.timeScale().getVisibleLogicalRange(); seen.current = range && { id: b.id, range }; built.current = null; chart.remove(); pointed.current?.(null) }
+    return () => { const range = chart.timeScale().getVisibleLogicalRange(); seen.current = range && { id: b.id, count: b.count, range }; built.current = null; chart.remove(); pointed.current?.(null) }
   }, [set.instrument.id, set.timeframe, items, dark])
-
-  useEffect(() => {
-    if (!show) return
-    const n = latest.current.candles.length
-    // A little room on the right, in proportion, so the last bar is not against the prices.
-    built.current?.chart.timeScale().setVisibleLogicalRange({ from: show.from - 0.5, to: n + (n - show.from) * 0.04 })
-  }, [show])
 
   // Live data: update only the latest bar (and a new bar when the day rolls over).
   useEffect(() => {
@@ -142,7 +153,9 @@ export default function PriceChart({ set, items, plan, cost, height, show, onPoi
     const n = set.candles.length
     if (n < b.count || n > b.count + 1 || firstOf(set) !== b.first) {
       // History was replaced (a refresh after a gap), not just extended by a tick: refill everything once.
+      const view = b.chart.timeScale().getVisibleLogicalRange()
       fill(b, set)
+      if (n > b.count + 1) b.chart.timeScale().setVisibleLogicalRange(viewAfter(view, b.count, n))
       b.count = n
       b.first = firstOf(set)
       return
@@ -155,6 +168,14 @@ export default function PriceChart({ set, items, plan, cost, height, show, onPoi
     }
     b.count = n
   }, [set])
+
+  // After the bars, which may have come together with this.
+  useEffect(() => {
+    if (!show) return
+    const n = latest.current.candles.length
+    // A little room on the right, in proportion, so the last bar is not against the prices.
+    built.current?.chart.timeScale().setVisibleLogicalRange({ from: show.from - 0.5, to: n + (n - show.from) * 0.04 })
+  }, [show])
 
   // Trade-plan lines. Keyed on the rounded numbers so a tick that does not move the plan does not redraw them.
   const planKey = useMemo(() => (plan ? JSON.stringify([plan.state, plan.entry, plan.stop, plan.targets].flat(2).map(v => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))) : ''), [plan])

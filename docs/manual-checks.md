@@ -57,11 +57,14 @@ After `advofin-splits` is merged and rebuilt:
 
 After `advofin-splits` is merged and Rebuild all is done. The download was never tried by code: this is its first real run.
 
-- [ ] More → Data and jobs → Older prices → **Get older prices**. Leave the page open; it takes about an hour or two. You can stop and press it again later: it goes on where it was. The app works as usual meanwhile, and shows nothing of it yet.
+- [ ] More → Data and jobs → Older prices → **Get older prices**. Leave the page open; it takes about an hour or two. You can stop and press it again later: it goes on where it was. The app works as usual meanwhile.
 - [ ] If it stops with a message, copy it here: ______ . Pressing again once is fine. If it says the same again, do not keep trying: the exchange may not want to be asked from Vercel, and we choose another way.
 - [ ] If the exchanges refuse Vercel, it can run on the home PC instead: put `BLOB_READ_WRITE_TOKEN` (Vercel → Storage → the Blob store) in `app/.env`, then `npm run backfill` in `app`. The token is a secret and may stand in no other file. Never run both at the same time.
 - [ ] Copy the last message here, with the first day of each exchange and any missing days: ______
 - [ ] Vercel → Storage → the Blob store → Usage: note the size and the number of advanced operations: ______ *(Expected: under 500 MB, and about 500 operations.)*
+- [ ] Open a company you know, such as Reliance, and tap **5 yr**, then **Max**. Compare a few old closes with another site, and look for jumps on days without a split: ______
+- [ ] On the phone, on mobile data: open a stock you have not opened before, with 3 indicators, and tap **5 yr**. It should show in under 2 seconds: ______
+- [ ] The same for an ETF, a BSE stock, and one that changed its symbol: ______
 
 # Phase 1: after the rebuild
 

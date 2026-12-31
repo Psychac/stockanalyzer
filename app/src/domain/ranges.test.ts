@@ -17,10 +17,14 @@ describe('ranges to show', () => {
     expect(labels(every(5, DAY))).toEqual(['Max'])
     expect(rangesFor([])).toEqual([])
   })
+  it('offer longer ones that still have to be loaded, as far back as there may be any', () => {
+    const c = every(380, DAY).map(x => ({ ...x, t: x.t + 1500 * DAY }))
+    expect(rangesFor(c, 0).slice(3)).toEqual([{ label: '1 yr', from: 15 }, { label: '3 yr', from: null }, { label: '5 yr', from: null }, { label: 'Max', from: null }])
+  })
   it('start at the first bar inside the stretch', () => {
     const c = every(380, DAY)
     const { from } = rangesFor(c)[0]
-    expect(c.length - from).toBe(31)
+    expect(c.length - from!).toBe(31)
     expect(rangesFor(c).at(-1)).toEqual({ label: 'Max', from: 0 })
   })
 })

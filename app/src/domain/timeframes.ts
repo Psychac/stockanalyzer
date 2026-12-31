@@ -78,15 +78,21 @@ const SPANS: { label: string; days: number }[] = [
 /** Fewer bars than this is not much of a chart. */
 const FEWEST = 10
 
-/** The stretches of time worth offering for these candles, each with its first bar. The last one is everything there is. */
-export function rangesFor(candles: Candle[]): { label: string; from: number }[] {
+export interface Range { label: string; from: number | null }
+/**
+ * The stretches of time worth offering for these candles, each with its first bar. The last one is everything there is. `older`:
+ * there may be bars back to this time that are not loaded yet. A stretch that needs them has no first bar.
+ */
+export function rangesFor(candles: Candle[], older: number | null = null): Range[] {
   if (!candles.length) return []
   const end = candles[candles.length - 1].t
-  const shorter = SPANS.flatMap(({ label, days }) => {
-    const from = candles.findIndex(c => c.t > end - days * DAY)
+  const shorter = SPANS.flatMap(({ label, days }): Range[] => {
+    const start = end - days * DAY
+    if (older !== null && start < candles[0].t) return start > older ? [{ label, from: null }] : []
+    const from = candles.findIndex(c => c.t > start)
     return from > 0 && candles.length - from >= FEWEST ? [{ label, from }] : []
   })
-  return [...shorter, { label: 'Max', from: 0 }]
+  return [...shorter, { label: 'Max', from: older === null ? 0 : null }]
 }
 
 /** IST wall-clock shift used to draw intraday bars at Indian times on a chart that only understands UTC. */

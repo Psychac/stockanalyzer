@@ -133,7 +133,7 @@ These may surprise you, or I would change them.
 
 ## Older prices
 
-Nothing on screen uses these yet.
+Only the chart uses these. It gets them when you pull it back to its first bars, or tap a longer stretch such as 5 yr.
 
 | No | What the app does | Effect | Change in | Your answer |
 | --- | --- | --- | --- | --- |
@@ -141,3 +141,4 @@ Nothing on screen uses these yet.
 | 71 | A company that changed its symbol before NSE's files had an ISIN (about 2011) starts at its new symbol | Its chart is shorter than it could be, and the older part stands apart as a company that ended | Code | |
 | 72 | A symbol that was away for over 400 days and came back at another price is taken for another company | A company that was suspended for long and split meanwhile can lose its earlier years | Config | |
 | 73 | BSE companies that stopped trading before 2024 have no ISIN, only BSE's short name | They cannot be linked to the same company on NSE | Later | |
+| 74 | Prices from a connected broker get no older years in front | With a broker connected, the chart of a stock it follows can be shorter | Code | |

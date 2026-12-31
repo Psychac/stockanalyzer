@@ -6,7 +6,7 @@ import { describe as words } from '../jobs/olderPrices.js'
 import bseOld from '../sources/bseOld.js'
 import nseOld from '../sources/nseOld.js'
 import type { ActionSource, OldPriceSource, PriceSource, Source } from '../source.js'
-import { shardOf, type ArchiveStock, type Shard } from './archive.js'
+import { OLDER_INDEX, shardOf, type ArchiveStock, type OlderIndex, type Shard } from './archive.js'
 import { STATE, backfill, sourceFor, type ArchiveState, type BackfillOptions } from './backfill.js'
 import type { DayRow, Exchange } from './history.js'
 import type { Deps } from './ingest.js'
@@ -50,7 +50,7 @@ const run = (o: Partial<BackfillOptions> = {}) =>
 const state = async () => (await store.getJson<ArchiveState>(STATE))!
 async function stock(id: string): Promise<{ s: ArchiveStock; dates: string[] }> {
   const { built } = (await state()).ex[id.slice(0, 3) as Exchange]!
-  const shard = (await store.getJson<Shard>(built!.shards[shardOf(id, built!.count)].file))!
+  const shard = (await store.getJson<Shard>(built!.shards[shardOf(id, built!.count)]!))!
   return { s: shard.stocks[id], dates: shard.dates }
 }
 const latest = (date: string) => store.putManifest({ ...emptyManifest(), latestDate: date, latest: { NSE: date, BSE: date } })
@@ -81,8 +81,9 @@ describe('the older prices', () => {
     expect(asked[0]).toBe('NSE 2016-01-01 prices')
     // Only what is in use is kept: the state, the list, three and two years, and the shards.
     const st = await state()
-    const used = [STATE, st.list!.file, ...Object.values(st.ex).flatMap(x => [...Object.values(x!.years).map(y => y.file), ...x!.built!.shards.map(x2 => x2?.file)])].filter(f => !!f)
+    const used = [STATE, OLDER_INDEX, st.list!.file, ...Object.values(st.ex).flatMap(x => [...Object.values(x!.years).map(y => y.file), ...x!.built!.shards])].filter(f => !!f)
     expect([...store.files.keys()].sort()).toEqual([...new Set(used)].sort())
+    expect((await store.getJson<OlderIndex>(OLDER_INDEX))!.ex.BSE).toEqual({ from: '2015-01-01', to: LATEST, files: st.ex.BSE!.built!.shards })
     asked = []
     const puts = store.puts()
     expect(await run()).toMatchObject({ state: 'done', worked: false })

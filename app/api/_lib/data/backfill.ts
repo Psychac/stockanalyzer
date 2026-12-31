@@ -2,7 +2,7 @@ import type { ArchiveConfig, MarketConfig } from '../../../src/config/schema.js'
 import type { SourceReport } from '../job.js'
 import type { ActionSource, OldPriceSource, PriceSource, Source } from '../source.js'
 import { ActionList, doubtWords, type Listed } from './actions.js'
-import { addDay, buildShards, emptyYear, matchStocks, shardOf, sightingsIn, type Matches, type Sighting, type YearFile } from './archive.js'
+import { OLDER_INDEX, addDay, buildShards, emptyYear, matchStocks, shardOf, sightingsIn, type Matches, type OlderIndex, type Sighting, type YearFile } from './archive.js'
 import { EXCHANGES, type Exchange } from './history.js'
 import { SOURCES, fetchDay, type Deps } from './ingest.js'
 import type { Meta } from './meta.js'
@@ -12,7 +12,7 @@ import type { Meta } from './meta.js'
  * It stops when its time is up and goes on from there the next time. What it has read is only stored once a year is complete or
  * the time is up, because storage operations are limited: a first run takes roughly 500 of the 2,000 a month, building again 300.
  *
- * Its files are its own. The nightly job neither reads nor deletes them, and nothing the app shows now depends on them.
+ * Its files are its own: the nightly job neither reads nor deletes them. The app finds them through OLDER_INDEX.
  */
 export const STATE = 'older/state.json.gz'
 /** Raise it when the rules that turn the year files into shards change: the shards are then built again. */
@@ -25,10 +25,12 @@ const SILENCE = 15
 const ROUNDS = 4
 /** Splits that disagree with the list, named one by one. */
 const NAMED = 5
+/** Seconds the app may use an index that has been replaced. */
+const INDEX_AGE = 300
 
 interface YearEntry { file: string | null; /** The first day with prices. */ first?: string; /** The last day asked for. */ at: string; days: number; /** Days whose file could not be used. */ bad: string[] }
 interface Stats { stocks: number; unknown: number; gaps: string[]; doubts: number; examples: string[] }
-export interface BuiltArchive extends Stats { from: string; to: string; count: number; rules: number; shards: { file: string; url: string }[]; listIssue?: string }
+export interface BuiltArchive extends Stats { from: string; to: string; count: number; rules: number; shards: (string | null)[]; listIssue?: string }
 interface ExchangeState {
   /** The day this archive goes up to, or will when it is finished. */
   target: string
@@ -38,7 +40,7 @@ interface ExchangeState {
   /** The newest year without a single file: the exchange has none from before it either. */
   none?: string
   matches?: string
-  building?: Stats & { round: number; shards: { file: string; url: string }[] }
+  building?: Stats & { round: number; shards: (string | null)[] }
   built?: BuiltArchive
   /** Counts the files written, so that none is ever overwritten. */
   rev: number
@@ -248,10 +250,11 @@ export async function backfill(deps: Deps, o: BackfillOptions, sources: readonly
         loaded.push({ year, file: { version: 1, dates, stocks: Object.fromEntries(mine) } })
       }
       const done = buildShards(ex, loaded, m, list, count, wanted)
-      const shards = [...b.shards]
+      const shards = Array.from({ length: count }, (_, i) => b.shards[i] ?? null)
       for (const [n, shard] of done.shards) {
         const file = nameFor(ex, s, `part${n}`)
-        shards[n] = { file, url: await store.putJson(file, shard) }
+        await store.putJson(file, shard)
+        shards[n] = file
       }
       s.building = {
         round: b.round + 1, shards, unknown: b.unknown, stocks: b.stocks + [...done.shards.values()].reduce((a, x) => a + Object.keys(x.stocks).length, 0),
@@ -260,10 +263,13 @@ export async function backfill(deps: Deps, o: BackfillOptions, sources: readonly
       }
       if (s.building.round < ROUNDS) { await save(); continue }
       const { round: _, ...stats } = s.building
-      const old = [s.matches, ...(s.built?.shards ?? []).map(x => x?.file)]
+      const old = [s.matches, ...(s.built?.shards ?? [])]
       s.built = { ...stats, from: loaded[0].file.dates[0], to: s.target, count, rules: RULES, ...(state.list?.issue && { listIssue: state.list.issue }) }
       s.open = false
       s.building = s.matches = undefined
+      const index: OlderIndex = { version: 1, ex: {} }
+      for (const x of EXCHANGES) { const a = state.ex[x]?.built; if (a) index.ex[x] = { from: a.from, to: a.to, files: a.shards } }
+      await store.putJson(OLDER_INDEX, index, INDEX_AGE)
       await save(old)
       return
     }

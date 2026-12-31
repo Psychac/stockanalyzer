@@ -71,7 +71,8 @@ Its result is put into words for the run history by `api/_lib/jobs/ingest.ts`.
 | `search-<date>-r<rev>.json.gz` | `[id, symbol, name, isin, sector]` per stock |
 | `meta-<date>-r<rev>.json.gz` | NSE symbol to ISIN and name; ISIN to industry |
 | `pulse-<date>-r<rev>.json.gz` | Breadth, 52-week highs and lows, top movers per exchange |
-| `older/state.json.gz` | How far the older prices are, and which files are in use. Not in the manifest; the app does not read it yet |
+| `older/index.json.gz` | For the app: from when to when each exchange's older prices go, and the file of each shard. Cached 5 minutes. Not in the manifest |
+| `older/state.json.gz` | How far the older-prices job is. Only the job reads it |
 | `older/<EX>-<year>-<n>.json.gz` | One year as the exchange gave it (`YearFile`) |
 | `older/<EX>-part<shard>-<n>.json.gz` | One shard (`Shard`): all years of some stocks |
 | `older/splits-…`, `older/<EX>-companies-…` | NSE's list for those years; which rows belong together, while building |

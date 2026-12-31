@@ -10,7 +10,6 @@ import { watchWords } from '../../domain/surveillance'
 import { sessionOpen } from '../../domain/time'
 import { isIntraday, rangesFor } from '../../domain/timeframes'
 import type { CandleSet } from '../../domain/types'
-import { asTraded } from '../../market/client'
 import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords } from '../../domain/words'
 import { indexStats, isGauge } from '../../indices'
 import { averageOf } from '../../domain/holdings'
@@ -22,7 +21,7 @@ import { useHoldings } from '../../stores/holdings'
 import { useJournal } from '../../stores/journal'
 import { layoutsFor, sameSetup, useLayouts } from '../../stores/layouts'
 import { useLive } from '../../stores/live'
-import { historyOf, isFundAt, isinFor, listingFor, marketSet, useMarket, watchFor } from '../../stores/market'
+import { isFundAt, isinFor, listingFor, marketSet, useMarket, watchFor } from '../../stores/market'
 import { back, go } from '../../stores/nav'
 import { errText, reportProblem } from '../../stores/problems'
 import { setFor, useStocks } from '../../stores/stocks'
@@ -36,6 +35,7 @@ import { useChartSetup } from '../components/chartSetup'
 import { SaveBar } from '../components/form'
 import { IndicatorChips, IndicatorSheet } from '../components/Indicators'
 import { LayoutSheet } from '../components/LayoutSheet'
+import { useOlderChart } from '../components/olderChart'
 import { LazyPanel } from '../components/LazyPanel'
 import { TradeCard } from '../components/TradeCard'
 import { TradeSheet } from '../components/TradeSheet'
@@ -50,6 +50,8 @@ if (location.hash.startsWith('#/stock/')) loadChart().catch(() => undefined)
 
 const USUAL_DAYS = 20
 const PANE_HEIGHT = 130
+/** Splits and the like told in words under the chart, the latest ones. */
+const MOST_EVENTS = 3
 
 /** One page for any stock or index, wherever it was opened from. */
 export function StockPage({ id }: { id: string }) {
@@ -114,12 +116,29 @@ function Chart({ set, plan, cost }: { set: CandleSet; plan: Judged | null; /** W
   const [showPlan, setShowPlan] = useState(true)
   const [showCost, setShowCost] = useState(true)
   const [traded, setTraded] = useState(false)
+  const older = useOlderChart(set, traded)
   // The shorter candles come from Upstox, not from our own prices and factors.
-  const events = isIntraday(tf) ? [] : eventMarks(set).map(m => m.event)
+  const events = isIntraday(tf) ? [] : eventMarks(older.set).map(m => m.event)
   const raw = traded && events.length > 0
-  const shown = useMemo(() => (raw ? asTraded(set, historyOf(exchangeOf(id))) : set), [set, raw, id])
-  const td = useTimeframeData(shown, tf)
+  const td = useTimeframeData(older.set, tf)
   const wide = useWide()
+  // A longer stretch than is loaded: get it, then show it.
+  const [wanted, setWanted] = useState<string | null>(null)
+  const oldest = isIntraday(tf) ? null : older.oldest
+  const ranges = td.view ? rangesFor(td.view.candles, oldest) : []
+  const reach = (label: string) => {
+    const r = ranges.find(x => x.label === label) ?? ranges.at(-1)
+    if (!r) return
+    if (r.from !== null) return setShow({ tf, from: r.from })
+    setWanted(label)
+    older.load()
+  }
+  useEffect(() => {
+    if (!wanted || older.loading) return
+    // Without them, there is nothing further back than what was in view.
+    if (oldest === null) reach(wanted)
+    setWanted(null)
+  }, [older.loading, oldest]) // eslint-disable-line react-hooks/exhaustive-deps
   // The chart is built again when this list changes, so it must stay the same one while prices tick.
   const view = td.view
   const fits = view ? items.filter(i => !whyNot(i, view)) : items
@@ -138,11 +157,11 @@ function Chart({ set, plan, cost }: { set: CandleSet; plan: Judged | null; /** W
         ) : !td.view ? (
           <div className="px-4 wide:px-0" style={{ height }}><Skeleton className="h-full" /></div>
         ) : (
-          <LazyPanel loading={<div style={{ height }} />}><PriceChart set={td.view} items={drawn} plan={showPlan && tf === '1D' ? plan : null} cost={showCost ? cost : null} height={height} show={show?.tf === tf ? show : null} onPoint={setAt} /></LazyPanel>
+          <LazyPanel loading={<div style={{ height }} />}><PriceChart set={td.view} items={drawn} plan={showPlan && tf === '1D' ? plan : null} cost={showCost ? cost : null} height={height} show={show?.tf === tf ? show : null} onPoint={setAt} onStart={oldest !== null && !older.problem ? older.load : undefined} /></LazyPanel>
         )}
       </div>
       <div className="mt-1 flex min-h-11" role="group" aria-label="Show">
-        {view && rangesFor(view.candles).map(r => <button key={r.label} className="min-h-11 min-w-0 flex-1 text-[13px] font-semibold whitespace-nowrap text-mute" onClick={() => setShow({ tf, from: r.from })}>{r.label}</button>)}
+        {ranges.map(r => <button key={r.label} className="min-h-11 min-w-0 flex-1 text-[13px] font-semibold whitespace-nowrap text-mute" aria-busy={wanted === r.label} onClick={() => reach(r.label)}>{r.label}</button>)}
       </div>
       <div><TimeframeBar tf={tf} onChange={t => change({ tf: t })} /></div>
       <div className="mt-1">
@@ -156,10 +175,11 @@ function Chart({ set, plan, cost }: { set: CandleSet; plan: Judged | null; /** W
         <p className="note px-1">
           {td.view ? `${TF_NAME[tf]} candles, ${td.view.candles.length} bars` : TF_NAME[tf]}{isIntraday(tf) ? '. Upstox public data, which may be delayed; refreshes every 45 seconds while the market is open' : tf === '1D' ? '' : ', built from daily candles'}.
           {plan && tf !== '1D' && ' The plan comes from daily candles, so its lines show on 1D only.'}
+          <span role="status">{isIntraday(tf) ? '' : older.loading ? ' Loading older prices…' : older.problem ? ` ${older.problem}` : ''}</span>
         </p>
         {events.length > 0 && (
           <p className="note px-1">
-            {events.map(e => eventWords(e, dateOnly(sessionOpen(e.date)))).join(' ')} {raw ? 'Prices are shown as they were traded, so there is a jump, which the indicators take for a real move.' : 'Earlier prices and volumes are shown in today\u2019s shares, so there is no jump.'}
+            {events.slice(-MOST_EVENTS).map(e => eventWords(e, dateOnly(sessionOpen(e.date)))).join(' ')}{events.length > MOST_EVENTS ? ` ${events.length - MOST_EVENTS} earlier ones are marked on the chart.` : ''} {raw ? 'Prices are shown as they were traded, so there is a jump, which the indicators take for a real move.' : 'Earlier prices and volumes are shown in today\u2019s shares, so there is no jump.'}
           </p>
         )}
       </div>

@@ -4,7 +4,12 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
-| 2026-12-31 | Older prices are a job of their own, with files of their own under `data/older/`. The nightly job and the app do not touch them yet | A fault in it cannot harm the prices the app shows. How the app finds the files is decided with the chart that reads them | Put them in the manifest now |
+| 2026-12-31 | A chart gets a stock's older years only when it is pulled back to its first bars or a longer stretch is tapped. The last 40 stocks stay on the device | It is about 1.5 MB a stock, too much to load with every page | Load them with the page |
+| 2026-12-31 | Only the chart uses the older years. Plans, scans and the backtest still work on the published year | They need no more, and scanning stays fast. The backtest is a piece of its own | Use them everywhere |
+| 2026-12-31 | Older years go in front of the shared end-of-day prices only, not of a broker's | A broker adjusts its bars in its own way, so a false jump could show where they meet | Join them anyway |
+| 2026-12-31 | When the archive ends before a stock's first published bar, the chart does not join them and says why | A split in between would be missing, and all older prices wrong | Show a hole |
+| 2026-12-31 | The app finds the archive through a small index file with a fixed name beside the market files | The nightly job writes the manifest over several minutes, so a second writer could undo its work | A field in the manifest |
+| 2026-12-31 | Older prices are a job of their own, with files of their own under `data/older/`. The nightly job does not touch them | A fault in it cannot harm the prices the app shows | Put them in the manifest |
 | 2026-12-31 | The daily files are first kept as one raw file per exchange and year, and the shards are built from those | A new rule, a better list of splits or another number of shards needs no second download of thousands of files. It costs about 150 MB of the 1 GB | Write the shards directly |
 | 2026-12-31 | Newest year first, three days at a time per exchange, weekends included | Ten years are there long before 2005 is. There have been sessions on weekends, and the calendar knows only 2026 and 2027 | Oldest first; one day at a time |
 | 2026-12-31 | 64 shards per exchange instead of the planned 32 | Measured with made-up prices on the real 2015 files: with 32, one is about 3 MB, too slow for a chart in 2 s on 4G. It costs 64 more uploads a build | 32; packing prices as differences saves only about a quarter more |

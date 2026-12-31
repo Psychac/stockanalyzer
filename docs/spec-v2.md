@@ -242,7 +242,7 @@ Phase 2 extends history from about one year to 10+ years, makes split adjustment
 
 ### Already built
 
-The readers for the older daily files of both exchanges, on 31 Dec 2026, tested on real files of 2005 and 2015. The job that walks them, the matching of rows without an ISIN, and the archive, on 31 Dec 2026. Tested with made-up exchanges and the real sample files; the first real run is still to be done. The chart does not load the archive yet, and the backtest does not use it.
+The readers for the older daily files of both exchanges, on 31 Dec 2026, tested on real files of 2005 and 2015. The job that walks them, the matching of rows without an ISIN, and the archive, on 31 Dec 2026. Tested with made-up exchanges and the real sample files; the first real run is still to be done. The chart loads the archive when it is scrolled back, with stretches up to Max, on the same day; tested in a browser with made-up prices. The backtest does not use it yet.
 
 Adjustment, on 31 Dec 2026: raw prices with factors, checked against NSE's list, with marks and an as-traded view on the chart. Mismatches are shown as warnings of the job on the Data screen.
 
