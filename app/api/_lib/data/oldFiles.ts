@@ -37,8 +37,9 @@ export function parseOldNse({ text }: OldFile): OldParsed | null {
   let date: string | null = null
   for (const r of rows) {
     const board = NSE_SERIES[r[col.SERIES]]
+    // Funds stay in, as in the present files: these series hold shares and funds only.
     const isin = r[col.ISIN] || undefined
-    if (board === undefined || (isin && !isin.startsWith('INE'))) continue
+    if (board === undefined) continue
     const [o, h, l, c, pc] = numbers(r, prices)
     if (!(o && h && l && c) || h < l) continue
     date ??= nseDate(r[col.TIMESTAMP])

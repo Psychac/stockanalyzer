@@ -130,3 +130,14 @@ These may surprise you, or I would change them.
 | 67 | Half is sold at the first target. What is left is sold after 20 sessions (breakout) or 10 (pullback) | You may trade differently, and then your results differ too | Config, Code | |
 | 68 | The cap on swing trades and the pause after a fall are left out | A real account would have taken fewer trades | Code | |
 | 69 | Only NSE stocks that still trade are tested, over a few months | Results look better than they were, so the page says "Not proven" | Later, with the long history | |
+
+## Older prices
+
+Nothing on screen uses these yet.
+
+| No | What the app does | Effect | Change in | Your answer |
+| --- | --- | --- | --- | --- |
+| 70 | Goes back to 2005 at most, or to where an exchange's files begin | Crashes before that, such as 2000, are not in tests | Config | |
+| 71 | A company that changed its symbol before NSE's files had an ISIN (about 2011) starts at its new symbol | Its chart is shorter than it could be, and the older part stands apart as a company that ended | Code | |
+| 72 | A symbol that was away for over 400 days and came back at another price is taken for another company | A company that was suspended for long and split meanwhile can lose its earlier years | Config | |
+| 73 | BSE companies that stopped trading before 2024 have no ISIN, only BSE's short name | They cannot be linked to the same company on NSE | Later | |

@@ -242,7 +242,7 @@ Phase 2 extends history from about one year to 10+ years, makes split adjustment
 
 ### Already built
 
-The readers for the older daily files of both exchanges, on 31 Dec 2026, tested on real files of 2005 and 2015. The job that walks them, matching rows without an ISIN to companies, and the archive itself are still to be built.
+The readers for the older daily files of both exchanges, on 31 Dec 2026, tested on real files of 2005 and 2015. The job that walks them, the matching of rows without an ISIN, and the archive, on 31 Dec 2026. Tested with made-up exchanges and the real sample files; the first real run is still to be done. The chart does not load the archive yet, and the backtest does not use it.
 
 Adjustment, on 31 Dec 2026: raw prices with factors, checked against NSE's list, with marks and an as-traded view on the chart. Mismatches are shown as warnings of the job on the Data screen.
 
@@ -252,7 +252,7 @@ Charts (Lightweight Charts) with 1m to 1M timeframes, weekly and monthly rolled 
 
 | Area | Change |
 | --- | --- |
-| Depth | Past years go into a per-exchange archive split into shards by instrument (count in config, default 32). Opening a chart loads the current snapshot; scrolling back loads that stock’s shard once and caches it. Shards are rebuilt yearly and after a backfill, so uploads stay far under 2,000 a month |
+| Depth | Past years go into a per-exchange archive split into shards by instrument (count in config, default 64). Opening a chart loads the current snapshot; scrolling back loads that stock’s shard once and caches it. Shards are rebuilt yearly and after a backfill, so uploads stay far under 2,000 a month |
 | Backfill | A chunked, resumable job walks the archived daily files back to 2005 (or the earliest available), one day per step at about 1.4 s a day. It runs in several 300-second passes, or from your laptop with `npm run backfill` |
 | Adjustment | Store raw prices plus a list of factors per stock, instead of rewriting history. This removes the rounding drift the code review found and allows a Raw/Adjusted toggle. Each factor is checked against the exchange’s corporate-action file; a mismatch is flagged on the Data screen |
 | Indicators | One registry: each indicator declares name, parameters with limits, pane, outputs and warm-up; the add menu and parameter form are built from that. Add Bollinger, Supertrend and delivery % |

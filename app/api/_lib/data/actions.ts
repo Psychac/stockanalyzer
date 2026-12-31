@@ -66,7 +66,7 @@ export const actionWords = (a: Action) => {
   const rs = (p: number) => `₹${p / 100}`
   return a.kind === 'split' ? `${a.to < a.from ? 'Split' : 'Merged shares'}, ${rs(a.from)} to ${rs(a.to)}` : a.kind === 'bonus' ? `Bonus ${a.free}:${a.held}` : a.what
 }
-const wordsOf = (actions: Action[]) => actions.map(actionWords).join(' and ')
+export const wordsOf = (actions: Action[]) => actions.map(actionWords).join(' and ')
 
 export interface StockDoubt extends Doubt { id: string; sym: string; what: string }
 

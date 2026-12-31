@@ -25,7 +25,7 @@ describe('Run now', () => {
   it('gives up after a bounded number of calls', async () => {
     server([200, { ok: true, state: 'more', summary: 'Still going.' }])
     await runNow('ingest', {})
-    expect(posts).toHaveLength(8)
+    expect(posts).toHaveLength(30)
     expect(message()?.text).toMatch(/Run it again/)
   })
   it('says why nothing ran, what failed, and what went wrong on the side', async () => {

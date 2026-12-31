@@ -122,6 +122,14 @@ regime:
 jobs:
   nightly: [ ingest, calendar ] # in this order
 
+# The older prices, collected by a job of their own
+archive:
+  fromYear: 2005 # as far back as to ask; an exchange can have less
+  shards: 64 # files per exchange. More of them are smaller, so a chart loads faster, but uploads are limited to 2,000 a month
+  atOnce: 3 # days asked for at the same time, per exchange
+  matchDays: 400 # a symbol that comes back after more days than this, at another price, is another company
+  renewDays: 300 # days after which the job adds the time since. The app itself holds about 380 days
+
 # The nightly market data
 market:
   # A stock joins on a day its turnover reaches the first value (rupees), and is set aside when its average falls below the second.

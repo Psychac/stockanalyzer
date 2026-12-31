@@ -34,7 +34,7 @@ export interface PriceSource extends Base<'prices', Fetched, Parsed | null> { ex
 
 /** A file out of a zip, with its own name. */
 export interface OldFile extends Fetched { name: string }
-/** One exchange's prices for one day, up to `until`, from the files it published before its present ones. For the archive only. */
+/** One exchange's prices for one day, up to `until`, from the files it published before its present ones. For the older-prices job only. */
 export interface OldPriceSource extends Base<'old-prices', OldFile, OldParsed | null> { exchange: Exchange; until: string }
 
 /** [date, open, high, low, close] */

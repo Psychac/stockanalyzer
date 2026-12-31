@@ -43,8 +43,7 @@ export function jobsEndpoint(deps: RunDeps & { allowed?: (req: IncomingMessage) 
           if (opening) {
             const [runs, status] = await within(opening.then(db => Promise.all([listRuns(db), listSources(db)])), 5000)
             reply.runs = runs
-            // No job reads the old files yet.
-            reply.sources = SOURCES.list.filter(s => s.kind !== 'old-prices').map(({ id, label }) => ({ okAt: null, day: null, error: null, errorAt: null, ...status.find(s => s.id === id), id, label }))
+            reply.sources = SOURCES.list.map(({ id, label }) => ({ okAt: null, day: null, error: null, errorAt: null, ...status.find(s => s.id === id), id, label }))
           }
           else reply.problem = 'The run history needs the private database, which is not set up.'
         } catch { reply.problem = 'The run history could not be read. Try again.' }

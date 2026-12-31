@@ -12,7 +12,7 @@ import { holidayOn, isTradingDay, isWeekend } from '../../../src/domain/calendar
 import { DEFAULT_CONFIG, type MarketConfig } from '../../../src/config/schema.js'
 import { registry } from '../registry.js'
 import type { SourceReport } from '../job.js'
-import type { ActionSource, Bar, CompanySource, Fetched, IndexBars, IndexDaySource, IndexSource, Net, PriceSource, Source, SurveillanceSource } from '../source.js'
+import type { ActionSource, Bar, CompanySource, Fetched, IndexBars, IndexDaySource, IndexSource, Net, OldFile, OldPriceSource, PriceSource, Source, SurveillanceSource } from '../source.js'
 import entries from '../sources/index.js'
 
 /**
@@ -121,12 +121,14 @@ export interface IndexFile { date: string; items: IndexBars[] }
 
 type Outcome = { kind: 'rows'; rows: DayRow[] } | { kind: 'missing' } | { kind: 'error'; why: string }
 
-async function fetchDay(deps: Deps, source: PriceSource, date: string, config: MarketConfig): Promise<Outcome> {
-  let r: Awaited<ReturnType<PriceSource['fetch']>>
+/** One exchange's day, from its present or its older files. */
+export async function fetchDay(deps: Net, source: PriceSource | OldPriceSource, date: string, config: MarketConfig): Promise<Outcome> {
+  let r: Fetched | OldFile
   try { r = await source.fetch(deps, date, config) } catch (e) { return { kind: 'error', why: e instanceof Error ? e.message : String(e) } }
   if (r.status === 404) return { kind: 'missing' }
   if (r.status !== 200) return { kind: 'error', why: `${source.label}: HTTP ${r.status}` }
-  const p = source.parse(r)
+  // Each source gets back what it fetched.
+  const p = source.parse(r as OldFile)
   // BSE answers a date with no file (a holiday or weekend) with a 200 and an HTML page rather than a 404.
   if (!p) return /^\s*</.test(r.text) ? { kind: 'missing' } : { kind: 'error', why: `${source.label}: unexpected columns` }
   // A file for another date (a redirect, or an exchange serving a stale file) must never be filed under this date.

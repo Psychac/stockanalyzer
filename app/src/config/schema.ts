@@ -221,11 +221,21 @@ const regime = z.strictObject({
 })
 export type RegimeConfig = z.infer<typeof regime>
 
+const archive = z.strictObject({
+  fromYear: z.number().int().min(1995).max(2100).default(2005),
+  shards: z.number().int().min(1).max(256).default(64),
+  atOnce: z.number().int().min(1).max(5).default(3),
+  matchDays: z.number().int().min(30).max(3650).default(400),
+  // The app holds about 380 days itself, so the archive must be renewed before that.
+  renewDays: z.number().int().min(7).max(350).default(300),
+})
+export type ArchiveConfig = z.infer<typeof archive>
+
 const jobs = z.strictObject({
   nightly: z.array(z.string()).refine(ids => new Set(ids).size === ids.length, 'a job is listed twice').default(['ingest', 'calendar']),
 })
 
-export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}), regime: regime.prefault({}), limits: limits.prefault({}), bets: bets.prefault({}), portfolio: portfolio.prefault({}), metals: metals.prefault({}), funds: funds.prefault({}), backtest: backtest.prefault({}) })
+export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), archive: archive.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}), regime: regime.prefault({}), limits: limits.prefault({}), bets: bets.prefault({}), portfolio: portfolio.prefault({}), metals: metals.prefault({}), funds: funds.prefault({}), backtest: backtest.prefault({}) })
 export type Config = z.infer<typeof configSchema>
 
 export const DEFAULT_CONFIG: Config = configSchema.parse({})

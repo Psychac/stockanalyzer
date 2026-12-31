@@ -30,13 +30,22 @@ The private endpoints answer 503 when no database is set up and 502 when it cann
 
 **Calendar job** (`calendar`, nightly after the ingest): compares NSE's holiday list with `src/domain/calendar.ts`, from today on, and warns about days added or dropped and years the app does not have. It changes nothing. It fails when the list cannot be read.
 
+**Older prices job** (`older-prices`, by hand; `api/_lib/data/backfill.ts` and `archive.ts`): collects the daily files from the latest day back to `archive.fromYear`, and builds the archive. Settings are under `archive` in the config. It is not in the nightly list, but can be ticked there.
+
+1. **Read**, newest year first, both exchanges side by side. Each year becomes one raw file. Progress is kept in `older/state.json.gz`, so a call that runs out of time, or a new run days later, goes on from there.
+2. **List**: NSE's splits and bonuses for all those years. If it cannot be read, the previous closes decide, and the result says so.
+3. **Match** rows to companies across years, by ISIN, else by symbol or code.
+4. **Build** the shards in four rounds. `shardOf(id, count)` says which one a stock is in. A shard has everything of its stocks, raw prices with factors as in the daily history, companies that no longer trade included. What was built before stays until all new ones are there.
+
+An exchange that refuses, sends three unusable files in a row or goes silent for 15 days is stopped with a message, and nothing is lost. Once built, the job does nothing until the archive is `archive.renewDays` old; then it adds the time since. **Build again** (`rebuild`) also reads years with broken or missing days again. It goes on from the same state with `npm run backfill`, which needs `BLOB_READ_WRITE_TOKEN` in `app/.env` and must not run at the same time as the job on Vercel. A first run takes about 500 storage operations of the 2,000 a month.
+
 **Breeze relay constraints**: fixed ICICI hosts and paths; history parameters whitelisted (`interval`, `stock_code`, `exch_code`, `from_date`, `to_date`, `product_type`, `expiry_date`, `right`, `strike_price`) with a value pattern; credentials limited to printable ASCII up to 512 chars; request body at most 4 KB, response at most 5 MB; 9 s upstream timeout (under Vercel's 10 s); same-origin callers only (plus loopback Host check on dev servers); `no-store`; nothing stored or logged. The same module (`api/_lib/breezeRelay.ts`) runs as Vercel functions and inside the Vite dev and preview servers.
 
 ## 5.2 Ingest behaviour
 
 Source files (public, per session): NSE `sec_bhavdata_full_DDMMYYYY.csv` and BSE `BhavCopy_BSE_CM_0_0_0_YYYYMMDD_F_0000.CSV`. NSE index levels from NSE's `ind_close_all_DDMMYYYY.csv`, one day at a time; past index bars, the BSE indices and days that file lacks from Upstox daily candles; NSE metadata from Upstox's instrument master; industries from the Nifty Total Market, Microcap 250 and IPO lists; splits and bonuses from NSE's corporate-actions list. Each is a module in `api/_lib/sources`.
 
-Older years come in other files, which only the coming archive will read (`nse-old` up to 2019, `bse-old` up to 2023; `api/_lib/data/oldFiles.ts`): one zipped CSV a day. No job uses them yet. NSE's have an ISIN in 2015 but not in 2005; BSE's never do, and give the day only in the name of the file. Rows without an ISIN still contain some funds and must be matched to a company first. Groups of BSE shares the reader does not know are left out and counted.
+Older years come in other files, which only the older-prices job reads (`nse-old` up to 2019, `bse-old` up to 2023; `api/_lib/data/oldFiles.ts`): one zipped CSV a day. NSE's have an ISIN in 2015 but not in 2005; BSE's never do, and give the day only in the name of the file. Rows without an ISIN still contain some funds and must be matched to a company first. Groups of BSE shares the reader does not know are left out and counted.
 
 The liquidity floors and the index list come from the config. If the private database cannot be read within 5 s, the run uses the built-in values and says so in its warnings.
 
@@ -62,6 +71,10 @@ Its result is put into words for the run history by `api/_lib/jobs/ingest.ts`.
 | `search-<date>-r<rev>.json.gz` | `[id, symbol, name, isin, sector]` per stock |
 | `meta-<date>-r<rev>.json.gz` | NSE symbol to ISIN and name; ISIN to industry |
 | `pulse-<date>-r<rev>.json.gz` | Breadth, 52-week highs and lows, top movers per exchange |
+| `older/state.json.gz` | How far the older prices are, and which files are in use. Not in the manifest; the app does not read it yet |
+| `older/<EX>-<year>-<n>.json.gz` | One year as the exchange gave it (`YearFile`) |
+| `older/<EX>-part<shard>-<n>.json.gz` | One shard (`Shard`): all years of some stocks |
+| `older/splits-…`, `older/<EX>-companies-…` | NSE's list for those years; which rows belong together, while building |
 
 Manifest fields: `version`, `dataVersion`, `latestDate`, `latest{NSE,BSE}` (the last day of each exchange), `snapshots{NSE,BSE,NSE-INACTIVE,BSE-INACTIVE}`, `deltas[]`, `indices`, `surveillance`, `meta`, `search`, `pulse`, `rev`, `unchecked` (the first day whose splits were not checked against NSE's list), `updatedAt`, `urls{file: publicUrl}`, `retired[]`. A replaced file is retired, not deleted: it stays downloadable for at least 2 hours, because a cached manifest can be up to 65 minutes old, and a later run deletes it. Files are immutable per name and cached for a year; a same-date rewrite gets a new `-rN` name so neither the CDN nor a device cache serves stale bytes.
 

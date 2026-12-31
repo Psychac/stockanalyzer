@@ -18,12 +18,13 @@ const read = async (source: OldPriceSource, date: string, name: string) => {
 }
 
 describe('the real old files', () => {
-  it('NSE, 15 Jan 2015: shares only, by their ISIN', async () => {
+  it('NSE, 15 Jan 2015: shares and funds, by their ISIN', async () => {
     const { date, rows, by } = await read(nse, '2015-01-15', 'cm15JAN2015bhav.csv.zip')
     expect(date).toBe('2015-01-15')
     expect(by.get('NSE:20MICRONS')).toEqual({ id: 'NSE:20MICRONS', ex: 'NSE', sym: '20MICRONS', isin: 'INE144J01027', o: 4600, h: 4750, l: 4215, c: 4565, pc: 4570, v: 103198 })
-    expect(rows.every(r => r.isin?.startsWith('INE'))).toBe(true)
-    expect(by.has('NSE:NIFTYBEES')).toBe(false)
+    expect(rows.every(r => r.isin?.startsWith('IN'))).toBe(true)
+    expect(by.get('NSE:NIFTYBEES')?.isin).toMatch(/^INF/)
+    expect(rows.length).toBe(1505) // 1460 EQ and BE shares, 1 SME, 40 funds, 4 shares with other voting rights
     expect(rows.filter(r => r.b === 'T').length).toBeGreaterThan(50)
   })
   it('NSE, 13 Jan 2005: no ISIN, so funds are still among them', async () => {

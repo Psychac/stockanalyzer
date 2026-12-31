@@ -53,6 +53,16 @@ After `advofin-splits` is merged and rebuilt:
 - [ ] Warnings of the job that name a stock with a split: compare one with NSE's site.
 - [ ] Markets → **ETFs**: look through the kinds. Note any fund in the wrong place, or under Others that you know: ______ An ETF's page shows no Breakout or Pullback, and a scan of NSE says how many funds it left out.
 
+# Older prices, back to 2005
+
+After `advofin-splits` is merged and Rebuild all is done. The download was never tried by code: this is its first real run.
+
+- [ ] More → Data and jobs → Older prices → **Get older prices**. Leave the page open; it takes about an hour or two. You can stop and press it again later: it goes on where it was. The app works as usual meanwhile, and shows nothing of it yet.
+- [ ] If it stops with a message, copy it here: ______ . Pressing again once is fine. If it says the same again, do not keep trying: the exchange may not want to be asked from Vercel, and we choose another way.
+- [ ] If the exchanges refuse Vercel, it can run on the home PC instead: put `BLOB_READ_WRITE_TOKEN` (Vercel → Storage → the Blob store) in `app/.env`, then `npm run backfill` in `app`. The token is a secret and may stand in no other file. Never run both at the same time.
+- [ ] Copy the last message here, with the first day of each exchange and any missing days: ______
+- [ ] Vercel → Storage → the Blob store → Usage: note the size and the number of advanced operations: ______ *(Expected: under 500 MB, and about 500 operations.)*
+
 # Phase 1: after the rebuild
 
 - [ ] If one exchange's file is late one evening, Markets shows the other's new prices and says which one is behind. The next update fills it in. *(This may take a while to happen by itself.)*
