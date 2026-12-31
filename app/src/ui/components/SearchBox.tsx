@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { marks } from '../../domain/board'
 import type { Instrument } from '../../domain/types'
-import { isListedFund } from '../../domain/tax'
+import { isListedFund } from '../../domain/isFund'
 import { rankMatches } from '../../domain/search'
 import { useCurrentEntry, useLogin } from '../../stores/connection'
 import { useLive } from '../../stores/live'

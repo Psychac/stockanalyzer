@@ -6,7 +6,9 @@ Everything that waits for you is in this file: decisions to make, and checks tha
 
 Each has a recommendation, which is what gets built if you do not say otherwise. Write your answer next to it, or say it in the chat. Once settled, a decision moves to [decisions.md](decisions.md).
 
-Nothing open. Settled on 25 Dec 2026 and recorded in [decisions.md](decisions.md): the look (D1), light and dark (D2), the Shortlist's groups and notes (D3). The final style is in [design/README.md](design/README.md).
+**Open: read [choices-to-review.md](choices-to-review.md).** It lists the choices built into the app that affect what it shows or does, the ones to look at first on top.
+
+Settled on 25 Dec 2026 and recorded in [decisions.md](decisions.md): the look (D1), light and dark (D2), the Shortlist's groups and notes (D3). The final style is in [design/README.md](design/README.md).
 
 # To do at home
 

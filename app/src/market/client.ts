@@ -2,7 +2,7 @@ import { adjustedOf, applyDay, boardNow, type DayRow, type Exchange, type Histor
 import type { Board } from '../domain/board'
 import type { Surveillance } from '../domain/surveillance'
 import { UNCLASSIFIED, type Candle, type CandleSet, type Instrument } from '../domain/types'
-import { isListedFund } from '../domain/tax'
+import { isListedFund } from '../domain/isFund'
 import { sessionOpen } from '../domain/time'
 import { cooldownFor, lagging, latestOf, needsRefresh } from '../../api/_lib/data/refresh'
 

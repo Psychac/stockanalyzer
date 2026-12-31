@@ -4,7 +4,8 @@ import { isTradingDay, nextTradingDay } from './calendar'
 import { orderCharges } from './charges'
 import { positionsOf, type Position } from './holdings'
 import { longTermFrom } from './portfolio'
-import { isFund, taxSale, yearOf, yearReport, type TaxedSale } from './tax'
+import { isFund } from './isFund'
+import { taxSale, yearOf, yearReport, type TaxedSale } from './tax'
 import { isDailyBarClosed, istDate } from './time'
 
 /** What a sale would bring, worked out without recording anything. All money is in whole paise. */

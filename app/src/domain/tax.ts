@@ -1,5 +1,6 @@
 import type { TaxConfig } from '../config/schema'
 import type { Position, Sale } from './holdings'
+import { isFund } from './isFund'
 import { longTermFrom } from './portfolio'
 
 /**
@@ -12,10 +13,6 @@ export type Kind = TaxConfig['kinds'][string]
 export type Group = 'equityLong' | 'equityShort' | 'otherLong' | 'slab' | 'intraday' | 'undated' | 'unmatched'
 export const GROUPS: Group[] = ['equityLong', 'equityShort', 'otherLong', 'slab', 'intraday', 'undated', 'unmatched']
 
-/** Funds have an ISIN that starts with INF, companies INE. Without one, only the name can tell. */
-export const isFund = (s: Pick<Sale, 'isin' | 'name'>) => (s.isin ? s.isin.startsWith('INF') : /\b(etf|bees)\b/i.test(s.name))
-/** The same for a stock of the market data, whose name can be only its symbol, such as NIFTYBEES. */
-export const isListedFund = (s: { isin?: string; name?: string; sym: string }) => isFund({ isin: s.isin, name: s.name ?? '' }) || (!s.isin && /(etf|bees)$/i.test(s.sym))
 export function kindOf(s: Pick<Sale, 'instrumentId' | 'isin' | 'name'>, cfg: Pick<TaxConfig, 'words' | 'kinds'>): Kind {
   if (cfg.kinds[s.instrumentId]) return cfg.kinds[s.instrumentId]
   if (!isFund(s)) return 'equity'

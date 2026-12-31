@@ -914,6 +914,17 @@ describe('market pulse', () => {
     expect(p.NSE!.total).toBe(5) // illiquid stocks still count toward breadth
   })
 
+  it('leaves funds out of everything, and keeps a company whose symbol only sounds like one', () => {
+    const h = history({
+      'NSE:GOLDIAM': ['NSE', [10000, 10500]], 'NSE:OILBETA': ['NSE', [10000, 12000]], 'NSE:NIFTYBEES': ['NSE', [10000, 9000]],
+    })
+    h.stocks['NSE:GOLDIAM'].isin = 'INE025B01025'
+    h.stocks['NSE:OILBETA'].isin = 'INF000X01AB1' // known by its ISIN; NIFTYBEES has none here, and is known by its symbol
+    const p = buildPulse(h)
+    expect(p.NSE).toMatchObject({ total: 1, adv: 1, dec: 0, losers: [] })
+    expect(p.NSE!.gainers.map(m => m.sym)).toEqual(['GOLDIAM'])
+  })
+
   it('skips stocks that did not trade on the latest session, and has no entry for an exchange with nothing', () => {
     const h = emptyHistory()
     applyDay(h, '2026-01-01', [mk('NSE:X', 'NSE', [10000])[0], mk('NSE:Y', 'NSE', [10000])[0]])

@@ -4,6 +4,7 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-31 | The market summary (rising and falling, highs and lows, biggest moves) counts companies only | Asked for by the owner. Several funds on one index would count the same move many times | Leave funds out of the biggest moves only |
 | 2026-12-31 | An ETF has its own page and a section under Markets, and no swing plan | Asked for by the owner. A fund is a basket: what it follows, how easily it trades and its price against its real worth matter, not a company's setup | Show the same page with a warning |
 | 2026-12-31 | What a fund follows is worked out from its symbol or name with a list of words in the config | No free list says it, and a wrong one can be corrected without new code. Unknown ones are listed under Others, not guessed | Ask NSE for its ETF list, not tried yet |
 | 2026-12-31 | The page shows no iNAV, yearly cost or tracking, and says so | There is no source yet. Returns of funds that follow the same stand in for cost and tracking | Leave it out in silence |

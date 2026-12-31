@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { boardNow, type Exchange, type History } from '../../api/_lib/data/history'
 import type { Board } from '../domain/board'
-import { isListedFund } from '../domain/tax'
+import { isListedFund } from '../domain/isFund'
 import { watchOf, type Surveillance, type Watch } from '../domain/surveillance'
 import type { Candle, CandleSet } from '../domain/types'
 import { clearMarketCache, loadMarketMeta, marketCache, type MarketMeta } from '../db/db'
