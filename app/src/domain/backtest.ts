@@ -24,7 +24,7 @@ type Universe = Pick<ScannerDefaults, 'minPrice' | 'minAvgTradedValueCr' | 'incl
 /** Every open entry of one stock from the day `from` on. Each is judged on the bars up to its own day only. */
 export function signalsOf(set: CandleSet, strategies: Strategy[], rr: [number, number], from: string, u: Universe): Signal[] {
   const { instrument, candles } = set
-  if ((isSme(instrument.board) && !u.includeSme) || (isT2t(instrument.board) && u.skipT2t)) return []
+  if (instrument.fund || (isSme(instrument.board) && !u.includeSme) || (isT2t(instrument.board) && u.skipT2t)) return []
   const ctx = makeContext(set, null)
   const traded = series(ctx, 'avgTradedValue', { period: 20 })
   const out: Signal[] = []

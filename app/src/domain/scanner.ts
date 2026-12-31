@@ -282,7 +282,7 @@ export function combineScore(factors: Factor[]): number | null {
 /* ───────────────────────── Running a scan ───────────────────────── */
 
 /** Left out for what kind of stock it is, or because that is not known: worth a mention, unlike a price outside the range. */
-export type LeftOut = 'sector' | 'sme' | 't2t' | 'locked' | 'watched' | 'unchecked'
+export type LeftOut = 'fund' | 'sector' | 'sme' | 't2t' | 'locked' | 'watched' | 'unchecked'
 
 export interface ScanResult {
   instrumentId: string
@@ -344,7 +344,8 @@ export function scanStock(config: ScannerConfig, set: CandleSet, benchmark: Cand
   else if (u.maxPrice !== null && close > u.maxPrice) excludedBy = `Price above ₹${u.maxPrice}`
   else if (u.minAvgTradedValueCr !== null && (avgTv === null || avgTv / 1e7 < u.minAvgTradedValueCr)) {
     excludedBy = avgTv === null ? 'Liquidity unknown' : `Avg traded value ₹${(avgTv / 1e7).toFixed(1)} Cr below minimum`
-  } else if (u.sectors.length && !u.sectors.includes(inst.sector)) {
+  } else if (inst.fund) { excludedBy = 'A fund, not a company'; leftOut = 'fund' }
+  else if (u.sectors.length && !u.sectors.includes(inst.sector)) {
     excludedBy = inst.sector === UNCLASSIFIED ? 'Sector not known' : `Sector ${inst.sector} not selected`
     if (inst.sector === UNCLASSIFIED) leftOut = 'sector'
   } else if (isSme(inst.board) && !u.includeSme) { excludedBy = 'SME stock'; leftOut = 'sme' }
@@ -372,7 +373,7 @@ const count = (n: NonNullable<ScanRun['leftOut']>, r: ScanResult | null) => { if
 
 /** "Left out: 12 whose sector is not known, 34 SME." Null when there is nothing to say. */
 export function leftOutWords(n: ScanRun['leftOut']): string | null {
-  const parts = ([['sector', 'whose sector is not known'], ['sme', 'SME'], ['t2t', 'trade-for-trade'], ['locked', 'at a price limit'], ['watched', 'under surveillance'], ['unchecked', 'whose surveillance status is not known']] as const).flatMap(([k, words]) => (n?.[k] ? [`${n[k].toLocaleString('en-IN')} ${words}`] : []))
+  const parts = ([['fund', 'that are funds'], ['sector', 'whose sector is not known'], ['sme', 'SME'], ['t2t', 'trade-for-trade'], ['locked', 'at a price limit'], ['watched', 'under surveillance'], ['unchecked', 'whose surveillance status is not known']] as const).flatMap(([k, words]) => (n?.[k] ? [`${n[k].toLocaleString('en-IN')} ${words}`] : []))
   return parts.length ? `Left out: ${parts.join(', ')}.` : null
 }
 

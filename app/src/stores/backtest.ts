@@ -38,9 +38,10 @@ export async function runBacktest() {
     const ids = demo ? [...own.keys()] : Object.keys(history?.stocks ?? {})
     const bars = new Map<string, Candle[]>()
     const signals: Signal[] = []
-    let since = performance.now()
+    let since = performance.now(), funds = 0
     for (const [i, id] of ids.entries()) {
       const s: CandleSet | null | undefined = demo ? own.get(id) : toCandleSet(history!, id, names)
+      if (s?.instrument.fund) funds++
       const found = s ? signalsOf(s, STRATEGIES, [values.sizing.rr1, values.sizing.rr2], from, values.scanners) : []
       // Only the prices of stocks that are ever bought are kept.
       if (found.length) { signals.push(...found); bars.set(id, s!.candles) }
@@ -58,6 +59,6 @@ export async function runBacktest() {
       reports[id] = report(id === 'all' ? signals : signals.filter(s => s.strategy.id === id), id => bars.get(id)!, index, rules)
     }
     if (useConnection.getState().source !== source) return set({ progress: null })
-    set({ progress: null, result: { demo, stocks: ids.length, signals: signals.length, ranAt: Date.now(), version, reports } })
+    set({ progress: null, result: { demo, stocks: ids.length - funds, signals: signals.length, ranAt: Date.now(), version, reports } })
   } catch (e) { set({ progress: null, error: errText(e) }) }
 }

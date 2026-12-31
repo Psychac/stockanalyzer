@@ -16,6 +16,8 @@ export interface Instrument {
   kind: 'equity' | 'index'
   /** SME or trade-for-trade, when it is. */
   board?: Board
+  /** An index, gold, silver or other fund, traded like a share. */
+  fund?: boolean
   /** Whether an exchange keeps it under surveillance. Left out when there was no list to look at. */
   watch?: Watch
   /** Shares in one lot, for an SME stock when known. */

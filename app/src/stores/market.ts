@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { boardNow, type Exchange, type History } from '../../api/_lib/data/history'
 import type { Board } from '../domain/board'
+import { isListedFund } from '../domain/tax'
 import { watchOf, type Surveillance, type Watch } from '../domain/surveillance'
 import type { Candle, CandleSet } from '../domain/types'
 import { clearMarketCache, loadMarketMeta, marketCache, type MarketMeta } from '../db/db'
@@ -71,9 +72,9 @@ export const isinFor = (id: string): string | undefined =>
   historyOf(exchangeOf(id))?.stocks[id]?.isin || get().searchIndex?.find(i => i[0] === id)?.[3] || undefined
 
 /** How a stock trades, if known. A live source does not say, so it always comes from the end-of-day data. */
-export function listingFor(id: string): { board?: Board; lot?: number } {
+export function listingFor(id: string): { board?: Board; lot?: number; fund?: boolean } {
   const s = historyOf(exchangeOf(id))?.stocks[id]
-  return s ? { board: boardNow(s), lot: s.lot } : { board: get().searchIndex?.find(i => i[0] === id)?.[5] }
+  return s ? { board: boardNow(s), lot: s.lot, fund: isListedFund(s) } : { board: get().searchIndex?.find(i => i[0] === id)?.[5] }
 }
 
 /** Whether an exchange is watching this stock. Undefined while there is no list, or a BSE stock's ISIN is still to be loaded. */

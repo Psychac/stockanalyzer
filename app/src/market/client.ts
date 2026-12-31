@@ -2,6 +2,7 @@ import { adjustedOf, applyDay, boardNow, type DayRow, type Exchange, type Histor
 import type { Board } from '../domain/board'
 import type { Surveillance } from '../domain/surveillance'
 import { UNCLASSIFIED, type Candle, type CandleSet, type Instrument } from '../domain/types'
+import { isListedFund } from '../domain/tax'
 import { sessionOpen } from '../domain/time'
 import { cooldownFor, lagging, latestOf, needsRefresh } from '../../api/_lib/data/refresh'
 
@@ -176,7 +177,7 @@ export function toCandleSet(h: History, id: string, names?: Map<string, string>,
     gap = 0
   }
   if (!candles.length) return null
-  const inst: Instrument = { id, exchange: s.ex, symbol: s.sym, name: s.name ?? names?.get(s.sym) ?? s.sym, sector: s.sector ?? UNCLASSIFIED, kind: 'equity', board: boardNow(s), lot: s.lot }
+  const inst: Instrument = { id, exchange: s.ex, symbol: s.sym, name: s.name ?? names?.get(s.sym) ?? s.sym, sector: s.sector ?? UNCLASSIFIED, kind: 'equity', board: boardNow(s), lot: s.lot, ...(isListedFund(s) && { fund: true }) }
   return { instrument: inst, timeframe: '1D', candles, source: 'market', asOf: candles[candles.length - 1].t, ...(s.f?.length ? { events: s.f.map(([date, num, den, what]) => ({ date, factor: num / den, what: what ?? null })) } : {}) }
 }
 
