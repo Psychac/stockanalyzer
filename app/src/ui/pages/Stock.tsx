@@ -14,19 +14,22 @@ import { asTraded } from '../../market/client'
 import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords } from '../../domain/words'
 import { indexStats, isGauge } from '../../indices'
 import { averageOf } from '../../domain/holdings'
+import { followsOf, tradedADay } from '../../domain/funds'
 import { resultOf } from '../../domain/journal'
+import { kindOf } from '../../domain/tax'
 import { useConfig } from '../../stores/config'
 import { useHoldings } from '../../stores/holdings'
 import { useJournal } from '../../stores/journal'
 import { layoutsFor, sameSetup, useLayouts } from '../../stores/layouts'
 import { useLive } from '../../stores/live'
-import { historyOf, listingFor, marketSet, useMarket, watchFor } from '../../stores/market'
-import { back } from '../../stores/nav'
+import { historyOf, isFundAt, isinFor, listingFor, marketSet, useMarket, watchFor } from '../../stores/market'
+import { back, go } from '../../stores/nav'
 import { errText, reportProblem } from '../../stores/problems'
 import { setFor, useStocks } from '../../stores/stocks'
 import { updateItem, useWatchlist } from '../../stores/watchlist'
 import { isSynthetic } from '../../providers/registry'
 import { Disclaimer, Facts, Icon, NoData, Pass, Segmented, Skeleton, StarButton, exchangeOf } from '../components/bits'
+import { FUNDS, FundRow } from './Funds'
 import { BarLegend } from '../components/BarLegend'
 import { HoldingCard } from '../components/HoldingCard'
 import { useChartSetup } from '../components/chartSetup'
@@ -37,8 +40,8 @@ import { LazyPanel } from '../components/LazyPanel'
 import { TradeCard } from '../components/TradeCard'
 import { TradeSheet } from '../components/TradeSheet'
 import { TF_NAME, TimeframeBar, useTimeframeData } from '../components/timeframe'
-import { dateMs, dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
-import { judge, sectorOf, useBets, useLiveSince, usePrices, useRules, useWide, type Judged } from '../hooks'
+import { dateMs, dateOnly, dayLong, pct, perDay, price, rupees, timeOnly, tone } from '../format'
+import { judge, sectorOf, useBets, useFunds, useLiveSince, usePrices, useRules, useWide, type Judged } from '../hooks'
 
 const loadChart = () => import('../components/PriceChart')
 const PriceChart = lazy(loadChart)
@@ -60,7 +63,9 @@ export function StockPage({ id }: { id: string }) {
   const set = useMemo(() => setFor(id), [id, sets, extras, counts])
   const mine = extraStatus?.id === id ? extraStatus : null
 
-  if (set) return set.instrument.kind === 'index' ? <IndexView key={id} set={set} /> : <StockView key={id} set={set} />
+  const listed = useMarket(s => s.searchIndex) // what isFundAt reads
+  const fund = useMemo(() => !!set && !isSynthetic(set.source) && isFundAt(id, set.instrument.name), [id, set, listed]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (set) return set.instrument.kind === 'index' ? <IndexView key={id} set={set} /> : fund ? <FundView key={id} set={set} /> : <StockView key={id} set={set} />
   const loading = status === 'loading' || mine?.state === 'loading'
   return (
     <>
@@ -380,6 +385,70 @@ function Notes({ id }: { id: string }) {
       </form>
       <p className="note mt-2">Added {dateOnly(item.addedAt)}, from {item.source}.</p>
     </section>
+  )
+}
+
+const SAME = 5
+/** A fund is judged by what it follows, how easily it trades and what others like it did, not by the setups for companies. */
+function FundView({ set }: { set: CandleSet }) {
+  const { id, name, symbol } = set.instrument
+  const positions = useHoldings(s => s.positions)
+  const trades = useJournal(s => s.trades)
+  const cfg = useConfig(s => s.values.funds)
+  const tax = useConfig(s => s.values.tax)
+  const { feed } = useLive()
+  const since = useLiveSince()
+  const { funds } = useFunds()
+  const [every, setEvery] = useState(false)
+  const last = set.candles[set.candles.length - 1]
+  const stats = indexStats(set.candles)
+  const traded = tradedADay(set.candles)
+  const follows = followsOf({ sym: symbol, name }, cfg)
+  const same = follows ? funds.filter(f => f.follows?.name === follows.name && f.id !== id).sort((a, b) => b.traded - a.traded) : []
+  const taxed = { equity: `Like shares, long-term after ${tax.longTermMonths} months`, other: `Like gold, long-term after ${tax.longTermMonths} months`, debt: 'As income, however long you hold it' }[kindOf({ instrumentId: id, name, isin: isinFor(id) }, tax)]
+  const when = !last.closed && since ? `Live, ${timeOnly(since)}` : !last.closed && feed.mode === 'stale' && feed.updatedAt ? `Stale, last price at ${timeOnly(feed.updatedAt)}` : `${last.closed ? 'Close' : 'Last price'} of ${dayLong(last.t)}`
+  return (
+    <>
+      <Bar id={id} />
+      <Head name={company(name)} value={`₹${price(last.c)}`} change={stats?.changePct ?? null} when={when}>
+        <p className="mt-3 text-[19px] font-semibold leading-snug text-balance">{follows ? `An ETF that follows ${follows.name}.` : 'An ETF. Its name does not say what it follows.'}</p>
+        {traded !== null && traded < cfg.thinTurnover && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">Thinly traded: only about {perDay(traded)} a day. You may pay more than it is worth, or get less when you sell. Use a limit order{same.some(f => f.traded > traded) ? ', or take one below that trades more' : ''}.</p>}
+      </Head>
+      <Chart set={set} plan={null} cost={averageOf(positions, id)} />
+      {trades.filter(t => t.instrumentId === id && resultOf(t).left > 0).map(t => <TradeCard key={t.id} t={t} here />)}
+      <HoldingCard id={id} name={name} last={last.c} />
+      <div className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-3">
+        <section className="card mt-3">
+          <h2 className="card-title">Before you buy</h2>
+          <p className="mt-1.5">Compare the price with the fund&rsquo;s own value (iNAV) on its website. Paying above it is a loss from the first day.</p>
+          <Facts items={[['Traded a day, last month', traded === null ? 'Not known' : perDay(traded)], ['Taxed', taxed]]} />
+          <p className="note mt-3">The app does not know the iNAV, the yearly cost, or how closely the fund follows. The fund&rsquo;s website has all three.</p>
+          {follows?.kind === 'metal' && <button className="btn mt-3" onClick={() => go('portfolio', 'metals')}>Gold and silver this week</button>}
+        </section>
+        {stats && (
+          <section className="card mt-3">
+            <h2 className="card-title">Returns</h2>
+            <Facts items={[
+              ...stats.returns.map(r => [r.label, r.pct === null ? 'Not enough history' : pct(r.pct), r.pct === null ? 'text-mute' : tone(r.pct)] as const),
+              [`From the high of ${Math.min(252, stats.bars)} days`, pct(stats.fromHighPct), tone(stats.fromHighPct)],
+              ['200-day average', stats.sma200 === null ? 'Not enough history' : `₹${price(stats.sma200)}, ${stats.last > stats.sma200 ? 'above' : 'below'}`],
+            ]} />
+            <p className="note mt-3">Of the price only, without dividends.</p>
+          </section>
+        )}
+      </div>
+      {same.length > 0 && (
+        <section className="card mt-3">
+          <h2 className="card-title">Others that follow {follows!.name}</h2>
+          <ul>{(every ? same : same.slice(0, SAME)).map(f => <FundRow key={f.id} f={f} />)}</ul>
+          {same.length > SAME && <button className="btn-text" onClick={() => setEvery(!every)}>{every ? 'Fewer' : `All ${same.length}`}</button>}
+          <p className="note mt-1.5">Two funds on the very same index should return nearly the same. If one returned less, it usually costs more or follows less closely. These are put together by name, so some may be on slightly different indices.</p>
+        </section>
+      )}
+      <button className="btn-text px-1" onClick={() => go('markets', FUNDS)}>All ETFs</button>
+      <Notes id={id} />
+      <Disclaimer />
+    </>
   )
 }
 

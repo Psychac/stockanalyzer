@@ -74,7 +74,14 @@ export const isinFor = (id: string): string | undefined =>
 /** How a stock trades, if known. A live source does not say, so it always comes from the end-of-day data. */
 export function listingFor(id: string): { board?: Board; lot?: number; fund?: boolean } {
   const s = historyOf(exchangeOf(id))?.stocks[id]
-  return s ? { board: boardNow(s), lot: s.lot, fund: isListedFund(s) } : { board: get().searchIndex?.find(i => i[0] === id)?.[5] }
+  return s ? { board: boardNow(s), lot: s.lot, fund: isListedFund(s) } : { board: get().searchIndex?.find(i => i[0] === id)?.[5], fund: isFundAt(id) }
+}
+/** Whether this is a fund. The prices tell, else the search list, else its symbol. */
+export function isFundAt(id: string, name?: string): boolean {
+  const s = historyOf(exchangeOf(id))?.stocks[id]
+  if (s) return isListedFund(s)
+  const item = get().searchIndex?.find(i => i[0] === id)
+  return isListedFund({ sym: id.slice(4), name: item?.[2] || name, isin: item?.[3] || undefined })
 }
 
 /** Whether an exchange is watching this stock. Undefined while there is no list, or a BSE stock's ISIN is still to be loaded. */

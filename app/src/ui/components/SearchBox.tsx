@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { marks } from '../../domain/board'
 import type { Instrument } from '../../domain/types'
+import { isListedFund } from '../../domain/tax'
 import { rankMatches } from '../../domain/search'
 import { useCurrentEntry, useLogin } from '../../stores/connection'
 import { useLive } from '../../stores/live'
@@ -18,6 +19,7 @@ type Hit = {
   kind: 'live' | 'market' | 'provider' | 'index'
   sector?: string
   board?: Instrument['board']
+  fund?: boolean
 }
 
 const KIND_LABEL: Record<Hit['kind'], string> = { live: 'Live', market: 'End-of-day', provider: 'On demand', index: 'Index' }
@@ -58,10 +60,11 @@ export function SearchBox({ autoFocus, onDone, onPick }: { autoFocus?: boolean; 
     const out = new Map<string, Hit>()
     // Stocks already loaded from the live source (or the demo) open straight away.
     for (const s of liveSets.values()) out.set(s.instrument.id, { id: s.instrument.id, symbol: s.instrument.symbol, name: s.instrument.name, ex: s.instrument.exchange, kind: 'live', sector: s.instrument.sector })
-    for (const [id, symbol, name, , sector, board] of index ?? []) {
+    for (const [id, symbol, name, isin, sector, board] of index ?? []) {
+      const fund = isListedFund({ sym: symbol, name, isin: isin || undefined })
       const loaded = out.get(id)
-      if (loaded) { if (!demo) loaded.board = board; continue }
-      out.set(id, { id, symbol, name: name || symbol, ex: id.startsWith('BSE:') ? 'BSE' : 'NSE', kind: 'market', sector: sector || undefined, board })
+      if (loaded) { if (!demo) { loaded.board = board; loaded.fund = fund } continue }
+      out.set(id, { id, symbol, name: name || symbol, ex: id.startsWith('BSE:') ? 'BSE' : 'NSE', kind: 'market', sector: sector || undefined, board, fund })
     }
     for (const i of catalog && listed?.of === catalog ? listed.items : []) {
       if (!out.has(i.id)) out.set(i.id, { id: i.id, symbol: i.symbol, name: i.name, ex: i.exchange, kind: 'provider' })
@@ -98,7 +101,7 @@ export function SearchBox({ autoFocus, onDone, onPick }: { autoFocus?: boolean; 
           <Icon name="search" className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-mute" />
           <input
             className="field !rounded-full !pl-10" type="search" inputMode="search" autoComplete="off" autoCapitalize="characters" spellCheck={false}
-            placeholder={onPick ? 'Search NSE and BSE stocks' : 'Search stocks and indices'} aria-label="Search stocks" autoFocus={autoFocus}
+            placeholder={onPick ? 'Search NSE and BSE stocks' : 'Search stocks, ETFs and indices'} aria-label="Search stocks" autoFocus={autoFocus}
             value={q} onFocus={() => setOpen(true)} onKeyDown={onKey}
             onChange={e => { setQ(e.target.value); setOpen(true); setCursor(0) }}
           />
@@ -112,7 +115,7 @@ export function SearchBox({ autoFocus, onDone, onPick }: { autoFocus?: boolean; 
             {hits.map((h, i) => (
               <li key={h.id} role="option" aria-selected={i === cursor}>
                 <button className={`flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${i === cursor ? 'bg-soft' : ''}`} onMouseEnter={() => setCursor(i)} onClick={() => pick(h)}>
-                  <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{company(h.name)}</span><span className="block truncate text-[13px] text-mute">{h.symbol}{h.sector ? `, ${h.sector}` : ''}{marks('', h.board)}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{company(h.name)}</span><span className="block truncate text-[13px] text-mute">{h.symbol}{h.sector ? `, ${h.sector}` : ''}{marks('', h.board, h.fund)}</span></span>
                   <span className="shrink-0 text-right text-[13px] text-mute">{h.ex}<span className="block">{onPick ? '' : demo && h.kind === 'live' ? 'Demo' : KIND_LABEL[h.kind]}</span></span>
                 </button>
               </li>

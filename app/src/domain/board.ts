@@ -8,7 +8,7 @@ export const isSme = (b: Board | undefined) => b === 'S' || b === 'ST'
 export const isT2t = (b: Board | undefined) => b === 'T' || b === 'ST'
 
 /** Short marks for a list, e.g. " · BSE · SME". NSE is the usual case and is not named. */
-export const marks = (id: string, b?: Board) => [id.startsWith('BSE:') && 'BSE', isSme(b) && 'SME', isT2t(b) && 'T2T'].filter(Boolean).map(m => ` · ${m}`).join('')
+export const marks = (id: string, b?: Board, fund?: boolean) => [fund && 'ETF', id.startsWith('BSE:') && 'BSE', isSme(b) && 'SME', isT2t(b) && 'T2T'].filter(Boolean).map(m => ` · ${m}`).join('')
 
 /** What the marks mean for someone about to buy. `lot` is the number of shares in one lot, when known. */
 export function boardWords(b: Board | undefined, lot?: number): string[] {

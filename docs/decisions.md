@@ -4,6 +4,9 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-31 | An ETF has its own page and a section under Markets, and no swing plan | Asked for by the owner. A fund is a basket: what it follows, how easily it trades and its price against its real worth matter, not a company's setup | Show the same page with a warning |
+| 2026-12-31 | What a fund follows is worked out from its symbol or name with a list of words in the config | No free list says it, and a wrong one can be corrected without new code. Unknown ones are listed under Others, not guessed | Ask NSE for its ETF list, not tried yet |
+| 2026-12-31 | The page shows no iNAV, yearly cost or tracking, and says so | There is no source yet. Returns of funds that follow the same stand in for cost and tracking | Leave it out in silence |
 | 2026-12-31 | Funds stay in the NSE market data and are left out of every scan, with no setting for it | Holdings and the weekly metals buy need their prices; swing setups are meant for companies | Drop them from the data |
 | 2026-12-31 | The old daily files are read up to 31 Dec 2019 (NSE) and 31 Dec 2023 (BSE), the present ones after that | Both kinds were found around those days, so nothing is missed, and the present ones have more in them | Try one and then the other for each day: twice the requests |
 | 2026-12-31 | Old rows without an ISIN are passed on as they are, funds included | A fund cannot be told from a share by its name for certain. Matching to companies decides, in the backfill | Leave out names with ETF or BEES, which misses some |

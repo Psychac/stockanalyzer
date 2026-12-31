@@ -145,6 +145,55 @@ const metals = z.strictObject({
 })
 export type MetalsConfig = z.infer<typeof metals>
 
+const funds = z.strictObject({
+  thinTurnover: fee.default(10_000_000),
+  follows: z.array(z.strictObject({ name: z.string().min(1), kind: z.enum(['index', 'sector', 'strategy', 'metal', 'foreign', 'bond', 'cash']), words: z.array(z.string().regex(/[a-z0-9]/i)).min(1) })).default([
+    { name: 'Cash', kind: 'cash', words: ['liquid', 'liq', 'overnight', 'cash', '1d rate', 'money market'] },
+    { name: 'Government and other bonds', kind: 'bond', words: ['gilt', 'gsec', 'g-sec', 'sdl', 'bond', 'ebbetf', 'bbetf'] },
+    { name: 'Gold and silver together', kind: 'metal', words: ['gold silver', 'gold and silver', 'silver gold'] },
+    { name: 'Silver', kind: 'metal', words: ['silver', 'silv', 'sbisil'] },
+    { name: 'Gold', kind: 'metal', words: ['gold'] },
+    { name: 'Nasdaq', kind: 'foreign', words: ['nasdaq', 'mon100', 'monq50'] },
+    { name: 'S&P 500', kind: 'foreign', words: ['s&p 500', 'masptop50'] },
+    { name: 'US technology giants', kind: 'foreign', words: ['fang'] },
+    { name: 'Hang Seng Tech', kind: 'foreign', words: ['hang seng tech', 'mahktech'] },
+    { name: 'Hang Seng', kind: 'foreign', words: ['hang seng', 'hngsng'] },
+    { name: 'Equal weight', kind: 'strategy', words: ['equal', '100ew'] },
+    { name: 'Low volatility', kind: 'strategy', words: ['low vol', 'alpl30'] },
+    { name: 'Momentum', kind: 'strategy', words: ['moment', 'mom30', 'mom50', 'mommidcap', 'mommidtm', 'mommtm', 'midmtm', 'smidmom', 'midmom'] },
+    { name: 'Quality', kind: 'strategy', words: ['qual', 'qlity'] },
+    { name: 'Alpha', kind: 'strategy', words: ['alpha'] },
+    { name: 'Value', kind: 'strategy', words: ['value', 'val30', 'valetf', 'nv20'] },
+    { name: 'Dividend', kind: 'strategy', words: ['dividend', 'divopp'] },
+    { name: 'PSU Bank', kind: 'sector', words: ['psu bank', 'psubnk', 'psubk', 'bank psu'] },
+    { name: 'Private Bank', kind: 'sector', words: ['private bank', 'pvt bank', 'pvtban', 'pvtbnk', 'pvtbk'] },
+    { name: 'Bank', kind: 'sector', words: ['bank', 'bnketf'] },
+    { name: 'Insurance', kind: 'sector', words: ['insur'] },
+    { name: 'Financial Services', kind: 'sector', words: ['financial', 'finietf', 'bfsi'] },
+    { name: 'IT', kind: 'sector', words: ['nifty it', 'itbees', 'itetf', 'itietf', 'itadd', 'itaxis', 'itbeta', 'information technology'] },
+    { name: 'Health and pharma', kind: 'sector', words: ['health', 'pharma'] },
+    { name: 'Auto and electric vehicles', kind: 'sector', words: ['auto', 'evietf', 'electric vehicle'] },
+    { name: 'Consumption', kind: 'sector', words: ['fmcg', 'consum'] },
+    { name: 'Metal', kind: 'sector', words: ['metal'] },
+    { name: 'Infrastructure', kind: 'sector', words: ['infra'] },
+    { name: 'Oil, gas and power', kind: 'sector', words: ['oil', 'energy', 'power'] },
+    { name: 'Realty', kind: 'sector', words: ['realty'] },
+    { name: 'Defence', kind: 'sector', words: ['defence', 'defenc', 'sbidef'] },
+    { name: 'Public sector companies', kind: 'sector', words: ['cpse', 'bharat 22'] },
+    { name: 'Manufacturing', kind: 'sector', words: ['manufac', 'manufg'] },
+    { name: 'Commodities', kind: 'sector', words: ['commo'] },
+    { name: 'Sensex Next 30', kind: 'index', words: ['snxt30', 'sensex next 30'] },
+    { name: 'Next 50', kind: 'index', words: ['next 50', 'junior'] },
+    { name: 'Smallcap', kind: 'index', words: ['small', 'sml100'] },
+    { name: 'Midcap', kind: 'index', words: ['midcap', 'mid150', 'midselect', 'midsel', 'mid100'] },
+    { name: 'Nifty 500 and wider', kind: 'index', words: ['nifty 500', 'bse 500', 'nifty500', 'bse500', 'total market'] },
+    { name: 'Nifty 100', kind: 'index', words: ['nifty 100', 'nif100', 'top100'] },
+    { name: 'Sensex', kind: 'index', words: ['sensex', 'licnetfsen'] },
+    { name: 'Nifty 50', kind: 'index', words: ['nifty 50', 'niftybees', 'niftyetf', 'niftyietf', 'niftycase', 'niftyadd', 'niftybeta', 'niftybetf', 'niftyaxis', 'nifty1', 'bslnifty', 'enifty', 'monifty', 'hdfcnifty', 'ivzinnifty', 'growwnifty', 'aonenifty', 'qnifty', 'licnetfn50', 'idfnifty'] },
+  ]),
+})
+export type FundsConfig = z.infer<typeof funds>
+
 const backtest = z.strictObject({
   slippagePct: z.number().min(0).max(5).default(0.1),
   firstTargetPct: pct.default(50),
@@ -172,7 +221,7 @@ const jobs = z.strictObject({
   nightly: z.array(z.string()).refine(ids => new Set(ids).size === ids.length, 'a job is listed twice').default(['ingest', 'calendar']),
 })
 
-export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}), regime: regime.prefault({}), limits: limits.prefault({}), bets: bets.prefault({}), portfolio: portfolio.prefault({}), metals: metals.prefault({}), backtest: backtest.prefault({}) })
+export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}), regime: regime.prefault({}), limits: limits.prefault({}), bets: bets.prefault({}), portfolio: portfolio.prefault({}), metals: metals.prefault({}), funds: funds.prefault({}), backtest: backtest.prefault({}) })
 export type Config = z.infer<typeof configSchema>
 
 export const DEFAULT_CONFIG: Config = configSchema.parse({})

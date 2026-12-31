@@ -21,6 +21,7 @@ These need the exchange sites or a broker login, which the work network blocks. 
 - [ ] **Phase 2: splits and bonuses.** On NSE's site, open the list of corporate actions for equities, choose dates that include 24 Dec 2026 (a month is enough), and save the download as `docs/samples/nse-corporate-actions.csv`. Do the same on BSE's site as `docs/samples/bse-corporate-actions.csv`. Note here if SBCL's bonus is missing from either: ______ *(For adjusting prices exactly.)* **NSE done on 30 Dec 2026: December saved as `nse-corporate-actions.json`, and SBCL's 2:1 bonus is in it. BSE refused the automatic download, so save that one from the browser.**
 - [X] **Phase 2: old NSE daily files.** Save `https://nsearchives.nseindia.com/content/historical/EQUITIES/2015/JAN/cm15JAN2015bhav.csv.zip` and `https://nsearchives.nseindia.com/content/historical/EQUITIES/2005/JAN/cm13JAN2005bhav.csv.zip` in `docs/samples/`, under their own names. *(For 10+ years of history. The addresses could not be tried from here.)* **Saved on 30 Dec 2026. The 2005 file has no ISIN column; the 2015 one has.**
 - [X] **Phase 2: old BSE daily files.** The same for `https://www.bseindia.com/download/BhavCopy/Equity/EQ150115_CSV.ZIP` and `https://www.bseindia.com/download/BhavCopy/Equity/EQ130105_CSV.ZIP`. The second may not exist: note what you saw here: ______ *(It is not known how far back BSE's files go.)* **The 2015 file was saved on 30 Dec 2026. The 2005 address gives a web page, not a file.**
+- [ ] **ETFs: worth, cost and index.** On NSE's site, open the ETF list under Market data, and save its download as `docs/samples/nse-etf.csv`, or the address its data comes from. On [amfiindia.com](https://www.amfiindia.com), save the daily NAV text file as `docs/samples/amfi-nav.txt`. Note here whether NSE's list has a column for the NAV or iNAV, and for the index: ______ *(To show when an ETF costs more than it is worth.)*
 - [ ] **Breeze with the browser console open.** See "Security policy" under part 2.
 
 # Going live
@@ -47,6 +48,7 @@ After `advofin-splits` is merged and rebuilt:
 - [ ] Search SBCL. The chart has a mark on 24 Dec 2026 and no fall of 67%; that day was about -0.8%. **Prices as traded** under the chart shows the real prices, with the jump.
 - [ ] The same for a stock on BSE that had a split or bonus in the last year.
 - [ ] Warnings of the job that name a stock with a split: compare one with NSE's site.
+- [ ] Markets → **ETFs**: look through the kinds. Note any fund in the wrong place, or under Others that you know: ______ An ETF's page shows no Breakout or Pullback, and a scan of NSE says how many funds it left out.
 
 # Phase 1: after the rebuild
 

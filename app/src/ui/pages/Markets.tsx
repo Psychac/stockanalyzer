@@ -13,7 +13,7 @@ import { staleNote } from '../../market/freshness'
 import { isSynthetic } from '../../providers/registry'
 import { useCurrentEntry } from '../../stores/connection'
 import { useLive } from '../../stores/live'
-import { listingFor, useMarket, watchFor } from '../../stores/market'
+import { isFundAt, listingFor, useMarket, watchFor } from '../../stores/market'
 import { go } from '../../stores/nav'
 import { openChart, openIndex, openMarketStock } from '../../stores/stocks'
 import { AreaLine, Change, Disclaimer, Empty, Icon, NoData, Segmented, Skeleton, Sparkline, exchangeOf } from '../components/bits'
@@ -22,6 +22,7 @@ import { SwipeRow } from '../components/SwipeRow'
 import { restar, unstar } from '../../stores/app'
 import { reportProblem } from '../../stores/problems'
 import { isIndex } from '../../stores/watchlist'
+import { FUNDS } from './Funds'
 import { dayMonth, pct, price, timeOnly, tone } from '../format'
 import { useGroup, useLiveSince, useWatchRows, type WatchRow } from '../hooks'
 
@@ -41,10 +42,22 @@ export function MarketsPage() {
       <NeedsYou rows={rows.filter(r => r.needsYou)} />
       <MoodCard />
       <Watchlist rows={rows} onRemove={remove} />
+      <FundsLink />
       <WholeMarket />
       <Disclaimer />
       {removed && <Undo name={removed.name} onUndo={() => { void restar(removed.item).catch((e: unknown) => reportProblem('Your stocks', e)); setRemoved(null) }} onDone={() => setRemoved(null)} />}
     </>
+  )
+}
+
+/** Real prices only, so not beside demo ones. */
+function FundsLink() {
+  if (useCurrentEntry()?.synthetic) return null
+  return (
+    <button className="card mt-3 flex w-full items-center gap-3 text-left" onClick={() => go('markets', FUNDS)}>
+      <span className="min-w-0 flex-1"><span className="card-title block">ETFs</span><span className="note block">Index, gold, sector and other funds you buy like a share</span></span>
+      <Icon name="next" className="size-5 text-mute" />
+    </button>
   )
 }
 
@@ -186,7 +199,7 @@ function Watchlist({ rows, onRemove }: { rows: WatchRow[]; onRemove: (r: WatchRo
             <button className="row" onClick={() => openStock(r.item.instrumentId)}>
               <span className="min-w-0 flex-1 py-2">
                 <span className="line-clamp-2 text-base font-semibold leading-snug">{nameOf(r)}</span>
-                <span className={r.needsYou ? 'block text-[13px] font-semibold leading-snug' : 'note block'}>{r.set || r.index ? r.note : loading ? 'Loading prices…' : 'Tap to load its prices'}{!r.index && marks(r.item.instrumentId, isSynthetic(r.set?.source ?? 'market') ? undefined : r.set?.instrument.board ?? listingFor(r.item.instrumentId).board)}{!r.index && !isSynthetic(r.set?.source ?? 'market') && watchMark(watchFor(r.item.instrumentId))}{r.set && lockMark(circuitLock(r.set.candles))}</span>
+                <span className={r.needsYou ? 'block text-[13px] font-semibold leading-snug' : 'note block'}>{r.set || r.index ? r.note : loading ? 'Loading prices…' : 'Tap to load its prices'}{!r.index && marks(r.item.instrumentId, isSynthetic(r.set?.source ?? 'market') ? undefined : r.set?.instrument.board ?? listingFor(r.item.instrumentId).board, !isSynthetic(r.set?.source ?? 'market') && isFundAt(r.item.instrumentId, r.set?.instrument.name))}{!r.index && !isSynthetic(r.set?.source ?? 'market') && watchMark(watchFor(r.item.instrumentId))}{r.set && lockMark(circuitLock(r.set.candles))}</span>
               </span>
               {r.last > 0 && <>{r.spark.length > 1 && <Sparkline values={r.spark} plain={isGauge(r.item.instrumentId)} />}<span className="w-[76px] shrink-0 text-right"><span className="block text-base font-semibold">{price(r.last)}</span>{isGauge(r.item.instrumentId) ? <span className="text-[13px] font-semibold text-mute">{pct(r.changePct)}</span> : <Change value={r.changePct} />}</span></>}
             </button>

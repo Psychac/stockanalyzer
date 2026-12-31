@@ -97,7 +97,7 @@ Each source is an adapter in the sources registry. Sources marked verify are tes
 | Intraday charts | Upstox public candles | — | Built; undocumented endpoint, may close |
 | Holdings | Breeze (ICICI Direct); Groww by hand or export | ICICI export | Not built |
 | Fundamentals | Screener.in Excel upload | Exchange XBRL, later | Not built |
-| Gold/silver ETF NAV, iNAV | AMFI NAV file, NSE ETF quotes | — | Not built |
+| ETF NAV, iNAV and what each ETF follows | AMFI NAV file, NSE ETF quotes | What it follows: its name | Not built; samples are on the home list. ETFs have a page and a section of their own since 31 Dec 2026, without these |
 | Macro (USD-INR, US real yield, dollar index, COT) | FBIL/RBI, FRED, CFTC | — | Not built |
 
 Rules for every source: store the raw file unchanged, record source and fetch time on every row, respect each site’s terms and rate limits, and never reuse stale data silently.
