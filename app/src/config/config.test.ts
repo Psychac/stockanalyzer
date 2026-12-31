@@ -26,6 +26,12 @@ describe('config document', () => {
     expect(parseConfig('sizing:\n  riskPct: 2\n  roundTripCostPct: 0.3\n')).toEqual(parseConfig('sizing:\n  riskPct: 2\n'))
     expect(error('sizing:\n  roundTripCostPct: 0.3\n  capital: x\n')).toMatch(/^Line 3: sizing\.capital: /)
   })
+  it('drops MSCI from a saved copy of the old list of funds, and keeps a list of your own', () => {
+    const others = (list: string) => { const r = parseConfig(`tax:\n  words:\n    other: [ ${list} ]\n    debt: [ gilt ]\n`); return r.ok && r.config.tax.words.other }
+    expect(others('gold, silver, nasdaq, s&p 500, hang seng, fang, msci')).toEqual(DEFAULT_CONFIG.tax.words.other)
+    expect(DEFAULT_CONFIG.tax.words.other).not.toContain('msci')
+    expect(others('gold, msci')).toEqual(['gold', 'msci'])
+  })
   it('refuses a broker without rates', () => {
     expect(error('charges:\n  broker: nobody\n')).toBe('Line 2: charges.broker: there are no rates for "nobody" under brokers')
   })

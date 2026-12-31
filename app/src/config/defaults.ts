@@ -170,7 +170,7 @@ tax:
     - { from: 2025, equityShortPct: 20, equityLongPct: 12.5, equityLongFree: 125000, otherLongPct: 12.5, cessPct: 4 }
   # Funds with these words in the name are not taxed like shares: "other" as gold is, "debt" always as income
   words:
-    other: [ gold, silver, nasdaq, s&p 500, hang seng, fang, msci ]
+    other: [ gold, silver, nasdaq, s&p 500, hang seng, fang ]
     debt: [ liquid, overnight, gilt, g-sec, gsec, sdl, bond, debt, 1d rate ]
   kinds: {} # your own choice for a stock: equity, other or debt
 

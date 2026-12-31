@@ -1,5 +1,6 @@
 import { exact } from './buying'
 import type { PlanCosts } from './charges'
+import type { Lock } from './circuit'
 import type { Candle } from './types'
 import type { Refusal } from './rules'
 import { isDailyBarClosed, istDate } from './time'
@@ -52,6 +53,9 @@ export const bestPlan = <P extends Pick<TradePlan, 'state' | 'score'> & { refusa
 
 /** An entry that is open now. A signal whose days have run out (old data) is not. */
 export const entryOpen = (p: Pick<TradePlan, 'state' | 'validUntil'>, now: number) => p.state === 'entry_eligible' && !isDailyBarClosed(istDate(p.validUntil), now)
+
+/** Why an open entry should wait, though your rules allow it. Null when nothing speaks against it. A lower limit does not stop a purchase. */
+export const holdOff = (watched: boolean, lock: Lock | null): string | null => (watched ? 'the exchange has it under surveillance' : lock?.side === 'up' ? 'it looks stuck at its upper limit' : null)
 
 type Refusable = TradePlan & { refusal?: Refusal | null }
 /** One line about a watched stock, and why its setup must not be taken, if so. `kind` is the strategy's short name, e.g. Breakout. */

@@ -19,12 +19,13 @@ import { longTrend, type NotJudged, type Trend, type WeakRules } from '../domain
 import { followsOf, tradedADay, type Fund } from '../domain/funds'
 import { isFund, isListedFund } from '../domain/isFund'
 import { applyRules, type RuleInput, type Ruled } from '../domain/rules'
-import { bestPlan, entryOpen, stockNote } from '../domain/words'
+import { circuitLock } from '../domain/circuit'
+import { bestPlan, entryOpen, holdOff, stockNote } from '../domain/words'
 import { useConfig } from '../stores/config'
 import { followedExchanges, useHoldings } from '../stores/holdings'
 import { useJournal } from '../stores/journal'
 import { indexName, useLive } from '../stores/live'
-import { historyOf, isFundAt, listingFor, loadMarketData, marketSet, useMarket } from '../stores/market'
+import { historyOf, isFundAt, listingFor, loadMarketData, marketSet, useMarket, watchFor } from '../stores/market'
 import { isSynthetic } from '../providers/registry'
 import { setFor } from '../stores/stocks'
 import { isIndex, useWatchlist } from '../stores/watchlist'
@@ -105,9 +106,10 @@ export function useTrends(): Trending[] {
   return useMemo(() => {
     const own = held.filter(h => h.pool === 'long' && h.position.quantity > 0 && !isFund({ name: h.position.name, isin: h.position.entries.find(e => e.isin)?.isin }))
     return [...new Map(own.map(h => [h.position.instrumentId, h.position.name]))].flatMap(([id, name]) => {
-      // The market data has the longest history.
-      const candles = (marketSet(id) ?? heldSet(id))?.candles
-      return candles?.length ? [{ id, name, trend: longTrend(candles, rules) }] : []
+      // The market data has the longest history, and follows splits. A broker's prices may not.
+      const market = marketSet(id)
+      const candles = (market ?? heldSet(id))?.candles
+      return candles?.length ? [{ id, name, trend: longTrend(candles, rules, !!market) }] : []
     })
   }, [held, rules])
 }
@@ -234,7 +236,7 @@ export interface WatchRow {
   spark: number[]
   plan: Judged | undefined
   note: string
-  /** An entry is open now that your rules allow, on a stock you have not rejected. */
+  /** An entry is open now that your rules allow, on a stock you have not rejected, that is not under surveillance or stuck at its upper limit. */
   needsYou: boolean
 }
 
@@ -251,6 +253,7 @@ export function useWatchRows(): WatchRow[] {
   const demo = useRules(true)
   const fundRules = useConfig(s => s.values.funds)
   const listed = useMarket(s => s.searchIndex) // what isFundAt reads
+  const watched = useMarket(s => s.surveillance) // what watchFor reads
   return useMemo(() => {
     const now = Date.now()
     const rows = items.map((item): WatchRow => {
@@ -275,14 +278,16 @@ export function useWatchRows(): WatchRow[] {
       }
       const plan = bestPlan(judge(set, isSynthetic(set.source) ? demo : real))
       const last = c[c.length - 1].c
+      const open = !!plan && !plan.refusal && entryOpen(plan, now)
+      const wait = open ? holdOff(!isSynthetic(set.source) && !!watchFor(item.instrumentId), circuitLock(c)) : null
       return {
         item, set, last, plan, changePct: (last / c[c.length - 2].c - 1) * 100, spark: c.slice(-30).map(x => x.c),
-        note: stockNote(plan, plan?.kind ?? '', c, now), needsYou: !!plan && item.status !== 'rejected' && !plan.refusal && entryOpen(plan, now),
+        note: `${stockNote(plan, plan?.kind ?? '', c, now)}${wait ? `, but ${wait}` : ''}`, needsYou: open && !wait && item.status !== 'rejected',
       }
     })
     const rank = (r: WatchRow) => (r.item.status === 'rejected' ? 3 : r.needsYou ? 0 : r.plan?.state === 'setup_forming' ? 1 : 2)
     return rows.sort((a, b) => rank(a) - rank(b))
     // sets, extras and counts are what setFor reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, sets, extras, counts, real, demo, levels, histories, demoOn, fundRules, listed])
+  }, [items, sets, extras, counts, real, demo, levels, histories, demoOn, fundRules, listed, watched])
 }

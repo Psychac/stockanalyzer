@@ -73,6 +73,10 @@ const live = z.strictObject({
   staleSec: z.number().int().min(5).max(600).default(30),
 })
 
+const OTHER_FUNDS = ['gold', 'silver', 'nasdaq', 's&p 500', 'hang seng', 'fang']
+/** The built-in list until 31 Dec 2026. Saved settings hold a copy of it. The MSCI funds in India hold Indian shares, so the word is gone. */
+const OTHER_FUNDS_BEFORE = [...OTHER_FUNDS, 'msci'].join()
+
 const tax = z.strictObject({
   longTermMonths: z.number().int().min(1).max(60).default(12),
   slabPct: pct.default(30),
@@ -80,8 +84,8 @@ const tax = z.strictObject({
   years: z.array(z.strictObject({
     from: z.number().int().min(2000).max(2100), equityShortPct: pct, equityLongPct: pct, equityLongFree: z.number().nonnegative(), otherLongPct: pct, cessPct: pct,
   })).min(1).default([{ from: 2025, equityShortPct: 20, equityLongPct: 12.5, equityLongFree: 125_000, otherLongPct: 12.5, cessPct: 4 }]),
-  words: z.strictObject({ other: z.array(z.string().min(1)), debt: z.array(z.string().min(1)) }).default({
-    other: ['gold', 'silver', 'nasdaq', 's&p 500', 'hang seng', 'fang', 'msci'], debt: ['liquid', 'overnight', 'gilt', 'g-sec', 'gsec', 'sdl', 'bond', 'debt', '1d rate'],
+  words: z.strictObject({ other: z.array(z.string().min(1)).transform(w => (w.join() === OTHER_FUNDS_BEFORE ? OTHER_FUNDS : w)), debt: z.array(z.string().min(1)) }).default({
+    other: OTHER_FUNDS, debt: ['liquid', 'overnight', 'gilt', 'g-sec', 'gsec', 'sdl', 'bond', 'debt', '1d rate'],
   }),
   kinds: z.record(z.string(), z.enum(['equity', 'other', 'debt'])).default({}),
 })

@@ -4,6 +4,9 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-31 | A stock under surveillance, or that looks stuck at its upper limit, is not under "Needs you". Its line says why, and its plan and warnings stay on its page. SME stocks and those with unknown status still are | Chosen by the owner. Scans leave watched stocks out too, and at the upper limit there may be nobody to buy from | Refuse the plan itself |
+| 2026-12-31 | Funds on MSCI India are taxed like shares. A saved copy of the old word list is replaced while reading it; a list of your own stays | They hold Indian shares. Saved settings hold every built-in value, so a new one alone would not reach them. A foreign MSCI fund would now need its kind set by hand | Change the built-in list only |
+| 2026-12-31 | A holding with a one-day move of 25% or more is checked for weakness when its prices are from the shared data. This replaces leaving it out | Those prices follow splits now, so the move is real. A broker's prices may not, so there it is still left out | Check all of them |
 | 2026-12-31 | A split or bonus is offered on each holding and open trade, and applied only when you agree | Whether your numbers already count it cannot always be known, and a wrong change would double the shares | Apply it by itself |
 | 2026-12-31 | A split is an entry of its own (`side: split`, `quantity` for every `per`), a bonus is free shares dated the ex-date | Dates and cost stay as tax needs them, sales from before keep their numbers, and removing the entry undoes it | Rewrite the earlier entries |
 | 2026-12-31 | "Already held" entries and imports count as of the day they were made, whatever date is given for the purchase | They are the number the broker shows that day, so a split before it is already in them | Go by the purchase date |
