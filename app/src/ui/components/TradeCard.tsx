@@ -4,12 +4,13 @@ import { resultOf, tradeAlert } from '../../domain/journal'
 import { istDate } from '../../domain/time'
 import { STRATEGIES } from '../../domain/trade'
 import { company, say } from '../../domain/words'
-import { noteTrade, removeTrade, undoExit } from '../../stores/journal'
+import { answerTradeSplit, noteTrade, removeTrade, undoExit } from '../../stores/journal'
 import { errText } from '../../stores/problems'
 import { openMarketStock } from '../../stores/stocks'
 import { dateMs, dateOnly, dayLong, pct, price, rupees, tone } from '../format'
-import { heldSet } from '../hooks'
+import { heldSet, tradeSplitOf } from '../hooks'
 import { Facts } from './bits'
+import { SplitNotice } from './SplitNotice'
 import { ExitSheet } from './TradeSheet'
 
 const times = (r: number) => `${r < 0 ? '−' : '+'}${Math.abs(r).toFixed(1)} R`
@@ -24,7 +25,9 @@ export function TradeCard({ t, here }: { t: Trade; here?: boolean }) {
   const r = resultOf(t)
   const last = r.left ? heldSet(t.instrumentId)?.candles.at(-1) : undefined
   const paid = t.amountPaise / 100 / t.quantity
-  const alert = last && tradeAlert(t, last.c, istDate(last.t))
+  const due = tradeSplitOf(t)
+  // Until it follows the split, the stop is one for the old shares.
+  const alert = last && !due && tradeAlert(t, last.c, istDate(last.t))
   const strategy = t.strategy && STRATEGIES.find(s => s.id === t.strategy!.id)
   const run = (work: Promise<string | null | void>) => { void work.then(x => setError(x ?? null), (e: unknown) => setError(errText(e))) }
   const title = here ? (r.left ? 'Your open trade' : 'Your trade') : company(t.name)
@@ -40,6 +43,7 @@ export function TradeCard({ t, here }: { t: Trade; here?: boolean }) {
         <>
           <p className="mt-1">{many(r.left)} at {say(paid)}, get out below {say(t.stopPaise / 100)}.</p>
           <p className="note">{last ? <>{last.closed ? 'Closed at' : 'Now'} {say(last.c)}, <span className={tone(last.c - paid)}>{pct((last.c / paid - 1) * 100)}</span>, on {dayLong(last.t)}</> : 'No price yet'}</p>
+          {due && <SplitNotice key={due.event.date} due={due} trade onAnswer={follow => answerTradeSplit(t.id, due, follow)} />}
           {alert === 'stop' && <p className="mt-2 rounded-xl bg-hint p-3 text-sm font-semibold">It is at or below your stop. Your plan says to sell.</p>}
           {alert === 'target' && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">It has reached your next target.</p>}
           {t.exits.length > 0 && <p className="note mt-1">{many(t.quantity - r.left)} sold so far: {made(r.netPaise).toLowerCase()} after charges.</p>}
@@ -53,6 +57,7 @@ export function TradeCard({ t, here }: { t: Trade; here?: boolean }) {
           ...t.targetsPaise.map((x, i) => [`Target ${i + 1}`, `₹${price(x / 100)}`] as const),
           ['Charges', rupees((t.chargesPaise + t.exits.reduce((n, x) => n + x.chargesPaise, 0)) / 100)], ['Strategy', t.strategy ? `${strategy?.name ?? t.strategy.id}, version ${t.strategy.version}` : 'Your own'],
         ]} />
+        {t.splits?.some(s => s.get !== s.per) && <p className="note mt-2">In today&rsquo;s shares, after the split or bonus of {t.splits.filter(s => s.get !== s.per).map(s => dateOnly(dateMs(s.date))).join(' and ')}.</p>}
         {t.exits.length > 0 && <ul className="mt-3 text-sm">{t.exits.map((x, i) => <li key={i} className="py-1">Sold {many(x.quantity)} at ₹{price(x.amountPaise / 100 / x.quantity)}<span className="text-mute">, {dateOnly(dateMs(x.date))}</span></li>)}</ul>}
         <form className="mt-3" onSubmit={e => { e.preventDefault(); if (note !== null) run(noteTrade(t.id, note.trim()).then(x => { if (!x) setNote(null); return x })) }}>
           <label className="block"><span className="label">Note</span><textarea rows={2} maxLength={20_000} className="field mt-1 resize-y py-2" placeholder="What you learned" value={note ?? t.note} onChange={e => setNote(e.target.value)} /></label>

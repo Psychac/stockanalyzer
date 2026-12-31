@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { listed } from '../../domain/bets'
+import { eventWords } from '../../domain/events'
 import { worth } from '../../domain/holdings'
 import { accountsKept, holdingPeriods, stakes, tooMuch, totals, valueOf, weights, type Held, type Stake } from '../../domain/portfolio'
 import { isFund } from '../../domain/isFund'
@@ -22,7 +23,7 @@ import { ImportSheet } from '../components/ImportSheet'
 import { PasteSheet } from '../components/PasteSheet'
 import { Locked } from '../components/Locked'
 import { dateMs, dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
-import { NO_SECTOR, useHeld, useLiveSince, useMetals, usePrices, useTrends, useWeakRules } from '../hooks'
+import { NO_SECTOR, useHeld, useLiveSince, useMetals, usePrices, useSplitsDue, useTrends, useWeakRules } from '../hooks'
 import { metalsLine } from './Metals'
 
 /** Weights shown before asking for the rest. */
@@ -84,6 +85,7 @@ export function PortfolioPage() {
         ) : <p className="mt-1 text-mute">{loading ? 'Loading prices…' : 'No prices for these stocks yet.'}</p>}
         {t.without > 0 && !loading && t.day && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{t.without === 1 ? 'One holding has' : `${t.without} holdings have`} no price in the market data, so the total leaves {t.without === 1 ? 'it' : 'them'} out.</p>}
       </section>
+      <SplitsDue />
       <LeftAlone onAdd={setAdding} />
       {t.day && <TooMuch held={held} onSector={sector => setFilter({ sector, pool: LONG })} />}
       {t.day && <Weak newest={t.day} />}
@@ -110,6 +112,19 @@ function useKept() {
   const { positions, checks } = useHoldings()
   const today = istDate(Date.now())
   return useMemo(() => accountsKept(positions, checks, today, imports), [positions, checks, today])
+}
+
+/** Only there when a stock you own was split and your numbers do not follow yet. */
+function SplitsDue() {
+  const due = useSplitsDue()
+  if (!due.length) return null
+  return (
+    <section aria-label="Splits and bonuses" className="mt-3 rounded-[18px] bg-hint px-[18px] py-3.5">
+      <h2 className="font-semibold">The number of shares may have changed</h2>
+      <ul>{due.map(d => <li key={d.id}><button className="block min-h-11 w-full py-1.5 text-left text-sm" onClick={() => void openMarketStock(d.id)}><span className="font-semibold">{company(d.name)}</span>: {eventWords(d.due.event, dateOnly(dateMs(d.due.event.date)))}</button></li>)}</ul>
+      <p className="note mt-1">Tap one to put it right. Until then its value and gain are wrong.</p>
+    </section>
+  )
 }
 
 /** Only there when an account you keep by hand has not been updated for some time. */

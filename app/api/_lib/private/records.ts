@@ -27,8 +27,8 @@ export const layoutRecord = z.object({
 export type LayoutRecord = z.infer<typeof layoutRecord>
 
 /**
- * One thing you did in a broker account: bought, sold, or `held` for shares you had already, whose date may not be known. What you
- * hold is worked out from these (src/domain/holdings.ts). Money is in whole paise, and the amount is for all the shares together.
+ * One thing you did in a broker account: bought, sold, or `held` for shares you had already, whose date may not be known. A `split`
+ * changes the number of shares held before its date. What you hold is worked out from these (src/domain/holdings.ts). Money is in whole paise, and the amount is for all the shares together.
  */
 export const entryRecord = z.object({
   id: z.string().min(1).max(100),
@@ -36,9 +36,11 @@ export const entryRecord = z.object({
   instrumentId: watchItem.shape.instrumentId,
   isin: z.string().max(12).optional(),
   name: z.string().min(1).max(200),
-  side: z.enum(['buy', 'sell', 'held']),
+  side: z.enum(['buy', 'sell', 'held', 'split']),
   date: z.iso.date().nullable(),
   quantity: z.number().int().positive(),
+  /** Only for a split: every `per` shares became `quantity`. 1 and 1 says the entries were right already. */
+  per: z.number().int().positive().optional(),
   amountPaise: z.number().int().nonnegative(),
   chargesPaise: z.number().int().nonnegative().default(0),
   addedAt: z.number().int().nonnegative(),
@@ -87,6 +89,8 @@ export const tradeRecord = z.object({
   riskPaise: z.number().int().positive(),
   /** In the order they were made. */
   exits: z.array(exit).max(50),
+  /** The splits and bonuses that the numbers above follow already: every `per` shares became `get`. */
+  splits: z.array(z.object({ date: z.iso.date(), get: z.number().int().positive(), per: z.number().int().positive() })).max(20).optional(),
   note: z.string().max(20_000),
   addedAt: z.number().int().nonnegative(),
 })

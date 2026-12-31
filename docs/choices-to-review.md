@@ -16,7 +16,7 @@ These may surprise you, or I would change them.
 
 | No | What happens now | What I suggest | Your answer |
 | --- | --- | --- | --- |
-| 1 | **Your own shares and open trades do not follow a split or bonus.** Prices are adjusted, but a holding kept by hand keeps its old number of shares, and an open trade its old number and stop. After a 1:1 bonus the holding would show about half its value, and the trade would look stopped out. A Breeze import brings the new number for ICICI Direct | Show a notice on the holding or trade that offers the new numbers | |
+| 1 | **Fixed on 31 Dec 2026: splits and bonuses in your own shares and trades.** The app now asks on the holding or trade, and changes it only when you agree. It knows of events of about the last year. Where NSE’s list has no terms, as for companies on BSE alone, it only warns, and only when the price changed by 25% or more | Keep | |
 | 2 | **A stock in your list can show under "Needs you" while it is under surveillance, SME, or stuck at its upper limit.** Scans leave out the first two, but trade plans do not check any of the three. The stock's page only shows a warning | Keep surveillance and upper-limit stocks out of "Needs you", and leave the warning on the page | |
 | 3 | **ETFs on MSCI India are taxed "like gold".** The tax rules take the word MSCI for a foreign fund, but MSCIINDIA, MSCIADD, MSCI360 and ABSLMSCIN hold Indian shares. They hardly trade, so it matters only if you hold one | Take MSCI out of that list | |
 | 4 | **A holding that moved 25% or more in one day in about the last year is not checked for weakness.** This was to avoid mistaking a split for a fall. Splits are now adjusted, so it mostly hides real crashes. The app does name the stock | Check them too | |

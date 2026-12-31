@@ -1,4 +1,5 @@
 import type { Entry } from '../../api/_lib/private/records'
+import { istDate } from './time'
 
 /**
  * What you hold, worked out from what was bought and sold. Nothing derived is stored, so two devices can never disagree, and
@@ -43,9 +44,13 @@ export interface Position {
   updatedAt: number
 }
 
-/** By day, undated ones first, and what was bought on a day before what was sold on it. */
+/** The day whose number of shares an entry gives. One for shares you `held` says how many there were when it was made, whatever its date. */
+export const asOf = (e: Entry) => (e.side === 'held' || !e.date ? istDate(e.addedAt) : e.date)
+
+const TURN: Record<Entry['side'], number> = { split: 0, buy: 1, held: 1, sell: 2 }
+/** By day, undated ones first. A split comes before what was bought that day, and that before what was sold. */
 const inOrder = (a: Entry, b: Entry) =>
-  (a.date ?? '').localeCompare(b.date ?? '') || Number(a.side === 'sell') - Number(b.side === 'sell') || a.addedAt - b.addedAt || a.id.localeCompare(b.id)
+  (a.date ?? '').localeCompare(b.date ?? '') || TURN[a.side] - TURN[b.side] || a.addedAt - b.addedAt || a.id.localeCompare(b.id)
 
 /** Take `quantity` of the `of` shares an amount is for. The rest keeps whatever is not taken, so no paisa is lost to rounding. */
 const part = (paise: number, quantity: number, of: number) => (quantity === of ? paise : Math.round((paise * quantity) / of))
@@ -70,6 +75,21 @@ function sell(lots: Lot[], e: Entry, isin: string | undefined, boughtThatDay: (l
   return out
 }
 
+/** Every `per` shares become `get`, and cost what they did together. Broken shares are left off the total, as they are paid out in cash. */
+function split(lots: Lot[], get: number, per: number, isOld: (l: Lot) => boolean) {
+  let before = 0, after = 0, cost = 0, charges = 0
+  for (const lot of lots.filter(isOld)) {
+    before += lot.quantity
+    lot.quantity = Math.floor((before * get) / per) - after
+    after += lot.quantity
+    // A lot too small for one new share passes what it cost to the next.
+    cost += lot.costPaise
+    charges += lot.chargesPaise
+    if (lot.quantity > 0) { lot.costPaise = cost; lot.chargesPaise = charges; cost = charges = 0 }
+  }
+  lots.splice(0, lots.length, ...lots.filter(l => l.quantity > 0))
+}
+
 /** One position per account and stock, by account and name. Those sold completely have a quantity of 0. */
 export function positionsOf(entries: Entry[]): Position[] {
   const groups = new Map<string, Entry[]>()
@@ -83,10 +103,13 @@ export function positionsOf(entries: Entry[]): Position[] {
     const sorted = [...group].sort(inOrder)
     const lots: Lot[] = []
     const sales: Sale[] = []
-    const boughtOn = new Map(sorted.flatMap(e => (e.side === 'buy' ? [[e.id, e.date] as const] : [])))
+    // Free shares are from a bonus, not bought to be sold the same day.
+    const boughtOn = new Map(sorted.flatMap(e => (e.side === 'buy' && e.amountPaise > 0 ? [[e.id, e.date] as const] : [])))
+    const from = new Map(sorted.map(e => [e.id, asOf(e)]))
     const isin = sorted.findLast(e => e.isin)?.isin
     for (const e of sorted) {
       if (e.side === 'sell') sales.push(...sell(lots, e, e.isin ?? isin, l => boughtOn.get(l.id) === e.date))
+      else if (e.side === 'split') { if (e.per) split(lots, e.quantity, e.per, l => from.get(l.id)! < e.date!) }
       else lots.push({ id: e.id, date: e.date, quantity: e.quantity, costPaise: e.amountPaise, chargesPaise: e.chargesPaise })
     }
     const { account, instrumentId, name } = sorted[sorted.length - 1]

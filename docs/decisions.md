@@ -4,6 +4,10 @@ Choices made while building Advofin, newest first. The plan itself is [spec-v2.m
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2026-12-31 | A split or bonus is offered on each holding and open trade, and applied only when you agree | Whether your numbers already count it cannot always be known, and a wrong change would double the shares | Apply it by itself |
+| 2026-12-31 | A split is an entry of its own (`side: split`, `quantity` for every `per`), a bonus is free shares dated the ex-date | Dates and cost stay as tax needs them, sales from before keep their numbers, and removing the entry undoes it | Rewrite the earlier entries |
+| 2026-12-31 | "Already held" entries and imports count as of the day they were made, whatever date is given for the purchase | They are the number the broker shows that day, so a split before it is already in them | Go by the purchase date |
+| 2026-12-31 | On a trade, the shares, stop, targets and earlier sales change together, and 1 R stays | The money at risk did not change. Until you answer, it raises no stop or target alert, as those are for the old shares | Work it out each time from the events |
 | 2026-12-31 | The market summary (rising and falling, highs and lows, biggest moves) counts companies only | Asked for by the owner. Several funds on one index would count the same move many times | Leave funds out of the biggest moves only |
 | 2026-12-31 | An ETF has its own page and a section under Markets, and no swing plan | Asked for by the owner. A fund is a basket: what it follows, how easily it trades and its price against its real worth matter, not a company's setup | Show the same page with a warning |
 | 2026-12-31 | What a fund follows is worked out from its symbol or name with a list of words in the config | No free list says it, and a wrong one can be corrected without new code. Unknown ones are listed under Others, not guessed | Ask NSE for its ETF list, not tried yet |

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { Review, Trade, TradeExit } from '../../api/_lib/private/records'
 import { madeSoFar, tradeProblem } from '../domain/journal'
+import { tradeAfter, type Due } from '../domain/ownSplits'
 import { uid } from '../domain/scanner'
 import { istDate } from '../domain/time'
 import { db, record } from '../db/db'
@@ -33,6 +34,7 @@ export const addTrade = (t: Omit<Trade, 'id' | 'addedAt' | 'exits' | 'configVers
   put({ ...t, id: uid(), addedAt: Date.now(), exits: [], configVersion: useConfig.getState().version })
 export const addExit = (id: string, exit: TradeExit) => change(id, t => ({ ...t, exits: [...t.exits, exit].sort((a, b) => a.date.localeCompare(b.date)) }))
 export const undoExit = (id: string) => change(id, t => ({ ...t, exits: t.exits.slice(0, -1) }))
+export const answerTradeSplit = (id: string, due: Due, follow: boolean) => change(id, t => tradeAfter(t, due, follow))
 export const noteTrade = (id: string, note: string) => change(id, t => ({ ...t, note }))
 
 /** A review that says nothing would make the pause pointless. */

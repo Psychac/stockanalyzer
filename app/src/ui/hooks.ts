@@ -10,6 +10,9 @@ import { marketRegime, type Regime } from '../domain/regime'
 import { worstOpening } from '../domain/buying'
 import type { Bet } from '../domain/bets'
 import { bookOf, type Book } from '../domain/journal'
+import { holdingDue, tradeDue, type Due } from '../domain/ownSplits'
+import type { Position } from '../domain/holdings'
+import type { Trade } from '../../api/_lib/private/records'
 import { metalPlans, type MetalPlan } from '../domain/metals'
 import { poolOf, swingMoney, swingParts, type Held, type SwingMoney } from '../domain/portfolio'
 import { longTrend, type NotJudged, type Trend, type WeakRules } from '../domain/weak'
@@ -107,6 +110,21 @@ export function useTrends(): Trending[] {
       return candles?.length ? [{ id, name, trend: longTrend(candles, rules) }] : []
     })
   }, [held, rules])
+}
+
+/** A split or bonus this holding, or open trade, does not follow yet. The published prices know of them; those of a broker do not. */
+export const splitOf = (p: Position): Due | null => holdingDue(p, marketSet(p.instrumentId)?.events, useConfig.getState().values.bets.splitPct)
+export const tradeSplitOf = (t: Trade): Due | null => tradeDue(t, marketSet(t.instrumentId)?.events, useConfig.getState().values.bets.splitPct)
+/** The holdings and open trades that wait for an answer about one. */
+export function useSplitsDue(): { id: string; name: string; due: Due }[] {
+  const positions = useHoldings(s => s.positions)
+  const trades = useJournal(s => s.trades)
+  const counts = useMarket(s => s.market.counts) // what marketSet changes with
+  return useMemo(() => {
+    const found = [...positions.map(p => ({ id: p.instrumentId, name: p.name, due: splitOf(p) })), ...trades.map(t => ({ id: t.instrumentId, name: t.name, due: tradeSplitOf(t) }))]
+    return [...new Map(found.flatMap(f => (f.due ? [[f.id, { ...f, due: f.due }] as const] : []))).values()]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [positions, trades, counts])
 }
 
 /** Every fund with prices on this device. `load`: get the prices when they are not here. */

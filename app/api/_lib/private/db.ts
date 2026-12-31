@@ -35,6 +35,9 @@ export async function within<T>(work: Promise<T>, ms: number): Promise<T> {
 export async function openDb(url: string, authToken?: string): Promise<Client> {
   const db = createClient({ url, authToken })
   await db.batch(TABLES, 'write')
+  // Added on 31 Dec 2026. Older databases have the table without it.
+  const { rows } = await db.execute('PRAGMA table_info(entries)')
+  if (!rows.some(r => r.name === 'per')) await db.execute('ALTER TABLE entries ADD COLUMN per INTEGER')
   return db
 }
 

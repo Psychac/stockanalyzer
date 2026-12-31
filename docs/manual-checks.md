@@ -39,7 +39,7 @@ These need the exchange sites or a broker login, which the work network blocks. 
   git push
   ```
 
-- **Until it is merged, do not run jobs and do not save settings on its preview.** A preview shares the live app's data, and the live app would show the new files with a jump on every split.
+- **Until it is merged, do not run jobs, save settings or answer a split question on its preview.** A preview shares the live app's data, and the live app would show the new files with a jump on every split.
 - [ ] Wait until Vercel shows the new version of `main` as ready, then open the live app, not a preview.
 - [ ] There: More → **Data and jobs** → **Rebuild all**, and leave it open until it says Done (a few minutes; the app shows the old data meanwhile). Without this, the nightly run does it, which may take two nights.
 
@@ -49,6 +49,7 @@ After `advofin-splits` is merged and rebuilt:
 - [ ] More → Data and jobs: **NSE splits and bonuses** says Working. *(The job's own download was never tried, neither at home nor on Vercel. If it says otherwise, copy the message here: ______ . Prices still come in then, adjusted by the exchange's previous close as before.)*
 - [ ] Search SBCL. The chart has a mark on 24 Dec 2026 and no fall of 67%; that day was about -0.8%. **Prices as traded** under the chart shows the real prices, with the jump.
 - [ ] The same for a stock on BSE that had a split or bonus in the last year.
+- [ ] If you own a stock that had a split or bonus in the last year: Portfolio asks about it. Check the new number of shares with your broker before you say yes. An import from ICICI Direct should not be asked about, unless it was made before the event.
 - [ ] Warnings of the job that name a stock with a split: compare one with NSE's site.
 - [ ] Markets → **ETFs**: look through the kinds. Note any fund in the wrong place, or under Others that you know: ______ An ETF's page shows no Breakout or Pullback, and a scan of NSE says how many funds it left out.
 
