@@ -6,7 +6,7 @@ It only suggests: no code path places a real order until the "Later" phase.
 **The plan is `docs/plan.md`. Read it before starting any work.** It is the master copy: when the plan changes, edit that file.
 `docs/spec/` describes the app as built; update it when something is built, and shorten its entry in the plan.
 `docs/README.md` lists every document. Each fact has one home; the others link to it.
-`docs/design/README.md` is the chosen look: colours, type, rules and every screen. Follow it for any UI work.
+`docs/design/yardstick.md` is the chosen design: every screen, colour, size and word, each with its reason. Follow it for any UI work. `docs/design/README.md` links the drawings and describes the old look, which holds for screens not yet rebuilt.
 
 ## Guiding principles (decide every choice; higher wins when two conflict, but a speed target is never given up)
 

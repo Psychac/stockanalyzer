@@ -20,7 +20,7 @@ How Advofin looks, and the files to carry on designing from any computer. Every 
 
 ## Yardstick, the chosen direction, in the Sky colours
 
-Everything is one line against its yardstick. **[yardstick.md](yardstick.md) has every rule and its reason**: the investor, structure, taps, colour, type, parts, words, states. Canvas page "Yardstick"; `tools/draw_yard.py` draws it and runs the other two scripts first. It replaces the style and rules below once the app is built this way.
+Everything is one line against its yardstick. **[yardstick.md](yardstick.md) has every rule and its reason**: the investor, structure, taps, colour, type, parts, words, states. Canvas page "Yardstick"; `tools/draw_yard.py` draws it and runs the other two scripts first. Provisionally approved on 1 Jan 2027; the [plan](../plan.md#redesign-yardstick) has the order of building. **New UI work follows it.** The style and rules below describe the screens not yet rebuilt.
 
 - Explained: [Mine](canvas/YardMineWhy.dc.html), [a stock](canvas/YardStockWhy.dc.html), [the parts](canvas/YardParts.dc.html)
 - Lists: [Mine](canvas/YardMine.dc.html), [quiet day](canvas/YardQuiet.dc.html), [Watching](canvas/YardWatching.dc.html), [Market](canvas/YardMarket.dc.html), [Strategies](canvas/YardStrategies.dc.html), [Search](canvas/YardSearch.dc.html)
@@ -31,7 +31,7 @@ Everything is one line against its yardstick. **[yardstick.md](yardstick.md) has
 - Settings and first use: [settings](canvas/YardSettings.dc.html), [accounts](canvas/YardAccounts.dc.html), [importing](canvas/YardImport.dc.html), [tax](canvas/YardTax.dc.html), [limits](canvas/YardLimits.dc.html), [prices and data](canvas/YardData.dc.html), [first opening](canvas/YardFirst.dc.html), [sign-in](canvas/YardCode.dc.html)
 - [Desktop](canvas/YardDesktop.dc.html). Every phone screen also has a dark one: the same name ending in `Dark`, on the canvas page "Yardstick, dark"
 
-## Three directions from scratch, not chosen yet
+## Three directions from scratch, not chosen
 
 Drawn on 1 Jan 2027 because the proposed structure below kept too much of the old design. Each has its own structure, navigation and look. Canvas page "From scratch"; `tools/draw_new.py` draws them (run it after `draw_next.py`).
 
