@@ -14,6 +14,7 @@ Advofin is a personal, mobile-first investing app for Indian markets. It shows m
 - [Config and registries](#config-and-registries)
 - [Build conventions](#build-conventions)
 - [Open questions](#open-questions)
+- [Known problems](#known-problems)
 - Phases: [0](#phase-0-rework-the-base) · [1](#phase-1-market-data) · [2](#phase-2-history-and-charts) · [3](#phase-3-live-prices) · [4](#phase-4-holdings) · [5](#phase-5-portfolio-watchlist-and-tax) · [6](#phase-6-gold-and-silver-review) · [7](#phase-7-fundamentals) · [8](#phase-8-holdings-review) · [9](#phase-9-swing-planning) · [10](#phase-10-backtest-and-paper) · [Later](#later)
 
 ## Guiding principles
@@ -159,6 +160,21 @@ Each source is a module in the sources registry. Every source keeps to the site'
 | When does a strategy move from paper to real money? Suggested: 8 weeks or more, 30 trades or more, a fall under 10% | Phase 10 |
 | Is the name safe to publish? An Austrian litigation funder, AdvoFin Prozessfinanzierung AG, has used it since 2001. Fine for personal use; check IP India and WIPO first | Publishing anything |
 
+## Known problems
+
+Found while checking the live app on 1 Jan 2027. None is fixed yet.
+
+| Problem | Effect | Idea |
+| --- | --- | --- |
+| Both swing strategies lose money on all years: together -9.8% a year beside +12.0% for the Nifty 500, with a worst fall of 90%. Breakout alone -3.2%, pullback alone -1.9% | Not to be used with real money | Change or replace the rules before Phase 10 goes on |
+| Breeze's daily highs and lows differ from NSE's (Reliance, 28 Dec 2026: 1,266.20 instead of 1,237.70) | Supertrend, and maybe stops, are off for followed stocks | NSE's prices for past days, Breeze only for today |
+| With too little capital for one share, a plan still offers "I took this trade" | A trade of no shares could be noted | Hide the button |
+| Large one-time dividends and demergers missing from NSE's list count as falls (AURUM 2020, INDIABULLS 2006, Reliance on 18 Jan 2006) | False jumps on old charts, and losses in the test that holders did not have | A short list of our own for such events |
+| A company first listed after 2019 is not joined with its old symbol (ETERNAL, formerly ZOMATO) | Its chart begins at the new name | Find out why first: companies are already told apart by ISIN |
+| More than 1,558 splits and similar events on BSE do not agree with NSE's list | Some old BSE charts may be wrong | BSE's own file, see [manual checks](manual-checks.md#g-exchange-sites-and-tax) |
+| Files of single days are unusable (NSE 2022-08-08; BSE 2011-06-02, 2011-10-13, 2014-03-26), and NSE seems to lack a day before 2021-11-08 and 2022-08-10 | Those days are missing, and BSE's old prices say "Worked in part" under Sources | Leave |
+| The price files take 580 MB of 1 GB, and a full build of the older prices about 200 of 2,000 monthly operations | Little room for repeated rebuilds | Rebuild only when a rule changes |
+
 ---
 
 ## Phase 0: Rework the base
@@ -190,7 +206,9 @@ More than 10 years of history, exact and reversible split adjustment, and indica
 
 **To do**
 
-- The first real run of Older prices ([steps](manual-checks.md#3-older-prices-back-to-2005)).
+- Join a company listed after 2019 with its old symbol (see [Known problems](#known-problems)).
+
+The first real run was on 1 Jan 2027: NSE has 5,077 stocks from January 2005, BSE 8,347 from March 2006.
 
 **Done when**
 
