@@ -40,7 +40,7 @@ Several files were only ever downloaded from the home PC, not from Vercel. After
 
 ### Splits and bonuses
 
-- [ ] Search SBCL. The chart has a mark on 24 Dec 2026 and no fall of 67%; that day was about -0.8%. **Prices as traded** shows the jump. **1 Jan 2027: right on BSE, with the mark and with Prices as traded. The published NSE prices are right too, but a device can still show its old copy, see part 1.**
+- [X] Search SBCL. The chart has a mark on 24 Dec 2026 and no fall of 67%; that day was about -0.8%. **Prices as traded** shows the jump. **1 Jan 2027: right on BSE, with the mark and with Prices as traded. The published NSE prices are right too, but a device can still show its old copy, see part 1.** **Right in the live app on NSE too, 1 Jan 2027.**
 - [X] The same for a BSE stock that had a split or bonus in the last year. **SBCL, 1 Jan 2027.**
 - [ ] If you own a stock that had one, Portfolio asks about it. Check the new number of shares with your broker before you say yes. An import made after the event should not be asked about.
 - [ ] If the job warns about a split, compare that one with NSE's site. **1 Jan 2027: 236 warnings. NSE keeps splits of SME stocks and of ETFs in lists of their own (index=sme and index=mf), which the app does not read, so about 30 of them are not adjusted. Demergers are listed without terms, and the previous close does not show them: INDIAGLYCO, VEDL, TRIVENI, BHAGYANGR, VERANDA and DCMSRIND show a fall that did not happen. Fixed and live on 1 Jan 2027.**
@@ -50,9 +50,9 @@ Several files were only ever downloaded from the home PC, not from Vercel. After
 - [X] Nifty 50 on Markets is that day's close on NSE's site. **The close of 31 Dec is the same as in NSE's file.**
 - [X] An NSE stock has a **Delivery** card, and the percentage matches NSE's site for five stocks. BSE stocks have no such card. **1 Jan 2027: all 2,521 published figures and 2,618 closes of 31 Dec match NSE's file.**
 - [X] A stock on NSE's ASM list says so on its page, with the stage and the day of the list, and has the mark ASM in Your stocks. **1 Jan 2027: A-One Steels says so, and all 3,641 stocks match NSE's list of 31 Dec.**
-- [ ] An NSE SME stock shows its company name, not only its symbol, and is marked SME in search and on its page. **1 Jan 2027: all 193 NSE SME stocks have a name in the published list. A device that already has the prices of that day shows it only after the fix of part 1.**
+- [X] An NSE SME stock shows its company name, not only its symbol, and is marked SME in search and on its page. **1 Jan 2027: all 193 NSE SME stocks have a name in the published list. A device that already has the prices of that day shows it only after the fix of part 1.** **AIMTRON shows its name in the live app, 1 Jan 2027.**
 - [ ] A scan of BSE says how many stocks were left out as under surveillance or with unknown status. With **Include SME stocks** on, under More → **Scanners and market**, SME stocks can appear, marked. **1 Jan 2027: it says so. Not tried yet with SME stocks included.**
-- [ ] Markets → **ETFs**: note any fund in the wrong group, or under Others that you know: ______ An ETF's page shows no Breakout or Pullback, and a scan of NSE says how many funds it left out. **1 Jan 2027: 41 are under Others, such as GROWWSLVR (silver), HDFCNIFBAN and ABSLBANETF (bank), IT, TECH, HDFCNIFIT and SBIIT (IT), HDFCSML250 (smallcap), HDFCNIMEG (metal), GROWWDEFNC (defence) and SBIEQLWT50 (equal weight). NSE's ETF list says what each one follows. Fixed and live on 1 Jan 2027. Under Others are only NIFTYJBLK, AXISTECETF and an Axis bond fund of 2026.**
+- [X] Markets → **ETFs**: note any fund in the wrong group, or under Others that you know: ______ An ETF's page shows no Breakout or Pullback, and a scan of NSE says how many funds it left out. **1 Jan 2027: 41 are under Others, such as GROWWSLVR (silver), HDFCNIFBAN and ABSLBANETF (bank), IT, TECH, HDFCNIFIT and SBIIT (IT), HDFCSML250 (smallcap), HDFCNIMEG (metal), GROWWDEFNC (defence) and SBIEQLWT50 (equal weight). NSE's ETF list says what each one follows. Fixed and live on 1 Jan 2027. Under Others are only NIFTYJBLK, AXISTECETF and an Axis bond fund of 2026.** **NIFTYBEES shows no Breakout or Pullback, and the NSE scan left out 51 funds.**
 
 ## 3. Older prices, back to 2005
 
@@ -76,7 +76,7 @@ Then test the strategies on all those years:
 
 - [ ] The averages you had switched on before are still there, as chips under the chart.
 - [ ] **+ Indicator**: add Bollinger and Supertrend, and compare their last values with another site, with the same stock, day and settings. *(Small differences are normal without the older years.)* **1 Jan 2027: for Reliance on 31 Dec, Bollinger 20, 2 is the same as worked out separately from NSE prices, and Supertrend 10, 3 looked the same on the chart. With Breeze prices Supertrend differs (1,338 instead of 1,285): its daily highs and lows are not those of NSE, for example 1,266.20 instead of 1,237.70 on 28 Dec. To be decided.**
-- [ ] On an NSE stock, add **Delivery %**: bars with an average line. **1 Jan 2027: works on NSE prices. On a stock you follow with Breeze connected it says "not shown", as Breeze has no delivery.**
+- [X] On an NSE stock, add **Delivery %**: bars with an average line. **1 Jan 2027: works on NSE prices. On a stock you follow with Breeze connected it says "not shown", as Breeze has no delivery.**
 - [ ] On the phone, press and hold on the chart: the numbers follow your finger, and return to the last bar when you let go. Up and down scrolls the page; sideways and pinching move the chart.
 - [ ] **Layouts**: save one for all stocks on the phone. Within a minute it is on the laptop and gives the same chart. One saved for a single stock opens with that stock only.
 - [ ] On mobile data, close the app fully and open it on a stock page: the chart is there in under 2 seconds.
