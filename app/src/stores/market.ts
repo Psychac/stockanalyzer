@@ -42,7 +42,7 @@ const get = useMarket.getState
 const set = useMarket.setState
 
 /** The histories are tens of MB, so they stay outside the store; `market.counts` changes when they do. */
-const histories: Partial<Record<Exchange, { history: History; date: string }>> = {}
+const histories: Partial<Record<Exchange, { history: History; date: string; /** Goes up when the same days are published again, as after a rebuild. */ rev: number }>> = {}
 let nseNames: Map<string, string> | undefined
 /** Candle sets built from the histories, reused until that data changes (a fresh object each render would redraw charts). */
 const setCache = new Map<string, CandleSet>()
@@ -51,8 +51,8 @@ const exchangeOf = (id: string) => id.slice(0, 3) as Exchange
 export const historyOf = (ex: Exchange): History | undefined => histories[ex]?.history
 export const nseNamesNow = () => nseNames
 
-function store(ex: Exchange, history: History, date: string) {
-  histories[ex] = { history, date }
+function store(ex: Exchange, history: History, date: string, rev: number) {
+  histories[ex] = { history, date, rev }
   for (const k of setCache.keys()) if (exchangeOf(k) === ex) setCache.delete(k)
 }
 const countsOf = () => Object.fromEntries(Object.entries(histories).map(([ex, h]) => [ex, Object.keys(h.history.stocks).length])) as Partial<Record<Exchange, number>>
@@ -107,7 +107,7 @@ function inTurn<T>(job: () => Promise<T>): Promise<T> {
 async function readSaved(ex: Exchange) {
   if (histories[ex]) return
   const c = await marketCache.get(ex)
-  if (c) store(ex, c.history, c.date)
+  if (c) store(ex, c.history, c.date, c.rev ?? 0)
 }
 
 /** Show what this device already holds, without downloading anything. */
@@ -123,10 +123,11 @@ export const loadMarketData = (exchanges: Exchange[]) => inTurn(async (): Promis
   try {
     const m = await fetchManifest()
     for (const ex of exchanges) {
-      if (histories[ex] && histories[ex].date === latestOf(m, ex)) continue
+      const held = histories[ex]
+      if (held && held.date === latestOf(m, ex) && held.rev >= (m.snapshots[ex]?.rev ?? 0)) continue
       const r = await syncExchange(ex, m, marketCache, realNet, (loaded, total) => set({ market: { ...get().market, progress: { loaded, total } } }))
       if (!r) throw new MarketUnavailable(`${ex} market data has not been published.`)
-      store(ex, r.history, r.date)
+      store(ex, r.history, r.date, r.rev)
     }
     nseNames ??= await loadMaster().then(rows => new Map(rows.map(r => [r.symbol, r.name]))).catch(() => new Map<string, string>())
     // The date is that of the exchange that is furthest behind, so nothing is taken for newer than it is.

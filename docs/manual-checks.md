@@ -21,9 +21,9 @@ These need the exchange sites, a broker login, a real phone or your own judgemen
 
 `advofin-splits` is merged, and everything below builds on it. A rebuild done before the merge does not count.
 
-- [ ] Wait until Vercel shows the new version of `main` as ready. Then open the live app, not a preview: a preview shares the live app's data.
-- [ ] More → **Data and jobs** → **Rebuild all**. Leave it open until it says Done, a few minutes; the app shows the old data meanwhile. *(Without this the nightly run does it, which may take two nights.)*
-- [ ] Close the app fully on each device and open it again. It downloads the prices once more, about 6 MB per exchange. *(Until then, stocks with a split can show a jump.)*
+- [X] Wait until Vercel shows the new version of `main` as ready. Then open the live app, not a preview: a preview shares the live app's data. **Ready on 1 Jan 2027.**
+- [X] More → **Data and jobs** → **Rebuild all**. Leave it open until it says Done, a few minutes; the app shows the old data meanwhile. *(Without this the nightly run does it, which may take two nights.)* **Done on 1 Jan 2027 at 15:08.**
+- [ ] Close the app fully on each device and open it again. It downloads the prices once more, about 6 MB per exchange. *(Until then, stocks with a split can show a jump.)* **1 Jan 2027: this is not enough. A device that already has prices of the same day keeps its copy from before the rebuild, as only the date is compared. It gets them with the next trading day, or after Remove from this device. Fixed on the branch `fix-splits-and-refresh`, not live yet.**
 
 ## 2. After the rebuild
 
@@ -31,28 +31,28 @@ These need the exchange sites, a broker login, a real phone or your own judgemen
 
 Several files were only ever downloaded from the home PC, not from Vercel. After a nightly run, look at More → **Data and jobs**:
 
-- [ ] Every line under **Sources** says Working, with the time and day of its data. Look above all at **NSE splits and bonuses**, **NSE index closes** and the **NSE surveillance list**. If one does not, copy its message here: ______
-- [ ] No warning says "Industries could not all be read". A-One Steels, a recent listing, shows Capital Goods as its sector.
-- [ ] **Market holidays** has Run every night ticked. Press **Check now**: NSE's list agrees with the one in the app. The days of 2027 match the exchange's list.
+- [ ] Every line under **Sources** says Working, with the time and day of its data. Look above all at **NSE splits and bonuses**, **NSE index closes** and the **NSE surveillance list**. If one does not, copy its message here: ______ **1 Jan 2027: splits and bonuses, index closes, the surveillance list and both daily files say Working. Still to run: company names, and the two old daily files.**
+- [ ] No warning says "Industries could not all be read". A-One Steels, a recent listing, shows Capital Goods as its sector. **1 Jan 2027: A-One Steels has no sector yet. The company info is of 30 Dec, so Refresh company info first.**
+- [ ] **Market holidays** has Run every night ticked. Press **Check now**: NSE's list agrees with the one in the app. The days of 2027 match the exchange's list. **1 Jan 2027: NSE agrees, and the days of 2027 match. Run every night is not ticked yet.**
 - [ ] The number of stocks per exchange is somewhat lower than before, not wildly different.
 - [ ] **Fetch again**: pick a day about a week back. It ends with "Fetched again from …", and a stock you know has the same prices as before.
 - [ ] When one exchange's file is late one evening, Markets shows the other's new prices and says which one is behind. The next update fills it in. *(This may take a while to happen.)*
 
 ### Splits and bonuses
 
-- [ ] Search SBCL. The chart has a mark on 24 Dec 2026 and no fall of 67%; that day was about -0.8%. **Prices as traded** shows the jump.
-- [ ] The same for a BSE stock that had a split or bonus in the last year.
+- [ ] Search SBCL. The chart has a mark on 24 Dec 2026 and no fall of 67%; that day was about -0.8%. **Prices as traded** shows the jump. **1 Jan 2027: right on BSE, with the mark and with Prices as traded. The published NSE prices are right too, but a device can still show its old copy, see part 1.**
+- [X] The same for a BSE stock that had a split or bonus in the last year. **SBCL, 1 Jan 2027.**
 - [ ] If you own a stock that had one, Portfolio asks about it. Check the new number of shares with your broker before you say yes. An import made after the event should not be asked about.
-- [ ] If the job warns about a split, compare that one with NSE's site.
+- [ ] If the job warns about a split, compare that one with NSE's site. **1 Jan 2027: 236 warnings. NSE keeps splits of SME stocks and of ETFs in lists of their own (index=sme and index=mf), which the app does not read, so about 30 of them are not adjusted. Demergers are listed without terms, and the previous close does not show them: INDIAGLYCO, VEDL, TRIVENI, BHAGYANGR, VERANDA and DCMSRIND show a fall that did not happen. Fixed on the branch `fix-splits-and-refresh`, not live yet.**
 
 ### What stocks show
 
-- [ ] Nifty 50 on Markets is that day's close on NSE's site.
-- [ ] An NSE stock has a **Delivery** card, and the percentage matches NSE's site for five stocks. BSE stocks have no such card.
-- [ ] A stock on NSE's ASM list says so on its page, with the stage and the day of the list, and has the mark ASM in Your stocks.
-- [ ] An NSE SME stock shows its company name, not only its symbol, and is marked SME in search and on its page.
-- [ ] A scan of BSE says how many stocks were left out as under surveillance or with unknown status. With **Include SME stocks** on, under More → **Scanners and market**, SME stocks can appear, marked.
-- [ ] Markets → **ETFs**: note any fund in the wrong group, or under Others that you know: ______ An ETF's page shows no Breakout or Pullback, and a scan of NSE says how many funds it left out.
+- [X] Nifty 50 on Markets is that day's close on NSE's site. **The close of 31 Dec is the same as in NSE's file.**
+- [X] An NSE stock has a **Delivery** card, and the percentage matches NSE's site for five stocks. BSE stocks have no such card. **1 Jan 2027: all 2,521 published figures and 2,618 closes of 31 Dec match NSE's file.**
+- [X] A stock on NSE's ASM list says so on its page, with the stage and the day of the list, and has the mark ASM in Your stocks. **1 Jan 2027: A-One Steels says so, and all 3,641 stocks match NSE's list of 31 Dec.**
+- [ ] An NSE SME stock shows its company name, not only its symbol, and is marked SME in search and on its page. **1 Jan 2027: marked as SME, but without a name (AIMTRON). Try again after Refresh company info.**
+- [ ] A scan of BSE says how many stocks were left out as under surveillance or with unknown status. With **Include SME stocks** on, under More → **Scanners and market**, SME stocks can appear, marked. **1 Jan 2027: it says so. Not tried yet with SME stocks included.**
+- [ ] Markets → **ETFs**: note any fund in the wrong group, or under Others that you know: ______ An ETF's page shows no Breakout or Pullback, and a scan of NSE says how many funds it left out. **1 Jan 2027: 41 are under Others, such as GROWWSLVR (silver), HDFCNIFBAN and ABSLBANETF (bank), IT, TECH, HDFCNIFIT and SBIIT (IT), HDFCSML250 (smallcap), HDFCNIMEG (metal), GROWWDEFNC (defence) and SBIEQLWT50 (equal weight). NSE's ETF list says what each one follows. Fixed on the branch `fix-splits-and-refresh`, not live yet. Only NIFTYJBLK stays under Others.**
 
 ## 3. Older prices, back to 2005
 
@@ -141,6 +141,6 @@ None of this blocks a phase.
 Files go in `docs/samples/`. They are public exchange data, so they can be committed.
 
 - [ ] **BSE's splits and bonuses.** On BSE's site, open the corporate actions for equities, choose December 2026, and save the download as `bse-corporate-actions.csv`. Note if SBCL's bonus of 24 Dec is missing: ______ *(BSE refused the automatic download.)*
-- [ ] **Closing auction.** On NSE's page of market timings, check: 15:15 to 15:35 for stocks with futures and options, since 3 Aug 2026. Note any difference: ______
+- [ ] **Closing auction.** On NSE's page of market timings, check: 15:15 to 15:35 for stocks with futures and options, since 3 Aug 2026. Note any difference: ______ **1 Jan 2027: news and broker sites give the same times. NSE's own page was not seen.**
 
 FYERS has never been tried with a real account, as there is none.

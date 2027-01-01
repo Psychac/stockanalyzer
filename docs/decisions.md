@@ -126,6 +126,9 @@ Add new choices to their topic, with the date, the reason and the alternatives. 
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2027-01-01 | NSE's lists for SME companies and for funds are read too (`index=sme` and `index=mf`) | The list for shares has neither, so about 25 SME and ETF splits showed as falls of up to 99% | The list for shares only |
+| 2027-01-01 | A demerger without terms takes its factor from that day's opening price, when the previous close did not move and trading opened lower. It is reported | NSE gives no terms and leaves the previous close as it was: India Glycols showed a fall of 79%. What is left of the company is priced in an auction that morning. The day's own market move before the open ends up in the factor | Leave the fall; enter each factor by hand |
+| 2027-01-01 | A rights issue still gives no factor, and is reported | The opening price would count an ordinary fall as part of it | Work it out from the terms, which needs the price of the new shares |
 | 2026-12-31 | A split or bonus is offered on each holding and open trade, and applied only when you agree | Whether your numbers already count it cannot always be known, and a wrong change would double the shares | Apply it by itself |
 | 2026-12-31 | A split is an entry of its own (`side: split`, `quantity` for every `per`), a bonus is free shares dated the ex-date | Dates and cost stay as tax needs them, sales from before keep their numbers, and removing the entry undoes it | Rewrite the earlier entries |
 | 2026-12-31 | "Already held" entries and imports count as of the day they were made, whatever date is given for the purchase | They are the number the broker shows that day, so a split before it is already in them | Go by the purchase date |
@@ -186,7 +189,8 @@ Add new choices to their topic, with the date, the reason and the alternatives. 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
 | 2026-12-31 | An ETF has its own page and a section under Markets, and no swing plan | Asked for by the owner. A fund is a basket: what it follows, how easily it trades and its price against its real worth matter, not a company's setup | Show the same page with a warning |
-| 2026-12-31 | What a fund follows is worked out from its symbol or name with a list of words in the config | No free list says it, and a wrong one can be corrected without new code. Unknown ones are listed under Others, not guessed | Ask NSE for its ETF list, not tried at the time |
+| 2027-01-01 | What a fund follows is worked out from its symbol or name with a list of words in config. The words were checked against NSE's ETF list of that day. Unknown ones are listed under Others, not guessed | A wrong one can be corrected without new code, and it needs no extra source each night. 41 funds were under Others before, 1 after (NIFTYJBLK, where NSE only says INDEX) | Read NSE's ETF list every night |
+| 2027-01-01 | A saved copy of the earlier built-in word list is replaced by the new one. A list you changed is left alone | Saved settings hold a full copy, so the new words would never have reached them | Ask you to reset the setting |
 | 2026-12-31 | The page shows no iNAV, yearly cost or tracking, and says so | There is no source yet. Returns of funds that follow the same stand in for cost and tracking | Leave it out in silence |
 | 2026-12-31 | Funds stay in the NSE market data and are left out of every scan, with no setting for it | Holdings and the weekly metals buy need their prices; swing setups are meant for companies | Drop them from the data |
 

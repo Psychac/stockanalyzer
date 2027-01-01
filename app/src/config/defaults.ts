@@ -58,42 +58,53 @@ funds:
     - { name: "Cash", kind: cash, words: [ "liquid", "liq", "overnight", "cash", "1d rate", "money market" ] }
     - { name: "Government and other bonds", kind: bond, words: [ "gilt", "gsec", "g-sec", "sdl", "bond", "ebbetf", "bbetf" ] }
     - { name: "Gold and silver together", kind: metal, words: [ "gold silver", "gold and silver", "silver gold" ] }
-    - { name: "Silver", kind: metal, words: [ "silver", "silv", "sbisil" ] }
+    - { name: "Silver", kind: metal, words: [ "silver", "silv", "sbisil", "slvr" ] }
     - { name: "Gold", kind: metal, words: [ "gold" ] }
     - { name: "Nasdaq", kind: foreign, words: [ "nasdaq", "mon100", "monq50" ] }
     - { name: "S&P 500", kind: foreign, words: [ "s&p 500", "masptop50" ] }
     - { name: "US technology giants", kind: foreign, words: [ "fang" ] }
     - { name: "Hang Seng Tech", kind: foreign, words: [ "hang seng tech", "mahktech" ] }
     - { name: "Hang Seng", kind: foreign, words: [ "hang seng", "hngsng" ] }
-    - { name: "Equal weight", kind: strategy, words: [ "equal", "100ew" ] }
+    - { name: "Equal weight", kind: strategy, words: [ "equal", "100ew", "eqlwt", "top10add" ] }
     - { name: "Low volatility", kind: strategy, words: [ "low vol", "alpl30" ] }
     - { name: "Momentum", kind: strategy, words: [ "moment", "mom30", "mom50", "mommidcap", "mommidtm", "mommtm", "midmtm", "smidmom", "midmom" ] }
     - { name: "Quality", kind: strategy, words: [ "qual", "qlity" ] }
     - { name: "Alpha", kind: strategy, words: [ "alpha" ] }
     - { name: "Value", kind: strategy, words: [ "value", "val30", "valetf", "nv20" ] }
     - { name: "Dividend", kind: strategy, words: [ "dividend", "divopp" ] }
+    - { name: "Growth sectors", kind: strategy, words: [ "hdfcgrowth" ] }
+    - { name: "Shariah", kind: strategy, words: [ "shariah" ] }
     - { name: "PSU Bank", kind: sector, words: [ "psu bank", "psubnk", "psubk", "bank psu" ] }
     - { name: "Private Bank", kind: sector, words: [ "private bank", "pvt bank", "pvtban", "pvtbnk", "pvtbk" ] }
-    - { name: "Bank", kind: sector, words: [ "bank", "bnketf" ] }
+    - { name: "Bank", kind: sector, words: [ "bank", "bnketf", "nifban", "banetf" ] }
     - { name: "Insurance", kind: sector, words: [ "insur" ] }
     - { name: "Financial Services", kind: sector, words: [ "financial", "finietf", "bfsi" ] }
-    - { name: "IT", kind: sector, words: [ "nifty it", "itbees", "itetf", "itietf", "itadd", "itaxis", "itbeta", "information technology" ] }
-    - { name: "Health and pharma", kind: sector, words: [ "health", "pharma" ] }
-    - { name: "Auto and electric vehicles", kind: sector, words: [ "auto", "evietf", "electric vehicle" ] }
+    - { name: "IT", kind: sector, words: [ "nifty it", "itbees", "itetf", "itietf", "itadd", "itaxis", "itbeta", "information technology", "nifit", "sbiit", "kotakit", "birlaslamc - tech" ] }
+    - { name: "Health and pharma", kind: sector, words: [ "health", "pharma", "hospi" ] }
+    - { name: "Auto and electric vehicles", kind: sector, words: [ "auto", "evietf", "electric vehicle", "evindia", "growwev" ] }
     - { name: "Consumption", kind: sector, words: [ "fmcg", "consum" ] }
-    - { name: "Metal", kind: sector, words: [ "metal" ] }
+    - { name: "Metal", kind: sector, words: [ "metal", "nimeg" ] }
     - { name: "Infrastructure", kind: sector, words: [ "infra" ] }
     - { name: "Oil, gas and power", kind: sector, words: [ "oil", "energy", "power" ] }
-    - { name: "Realty", kind: sector, words: [ "realty" ] }
-    - { name: "Defence", kind: sector, words: [ "defence", "defenc", "sbidef" ] }
-    - { name: "Public sector companies", kind: sector, words: [ "cpse", "bharat 22" ] }
-    - { name: "Manufacturing", kind: sector, words: [ "manufac", "manufg" ] }
+    - { name: "Realty", kind: sector, words: [ "realty", "rlty" ] }
+    - { name: "Defence", kind: sector, words: [ "defence", "defenc", "sbidef", "defnc" ] }
+    - { name: "Public sector companies", kind: sector, words: [ "cpse", "bharat 22", "abslpse", "icicib22", "bharatiwin", "growwrail" ] }
+    - { name: "Manufacturing", kind: sector, words: [ "manufac", "manufg", "makeindia", "mamfg" ] }
     - { name: "Commodities", kind: sector, words: [ "commo" ] }
+    - { name: "Capital markets", kind: sector, words: [ "capital market", "capitalmkt", "mocapital", "growwcapm" ] }
+    - { name: "Chemicals", kind: sector, words: [ "chemical", "growwchem" ] }
+    - { name: "Cement", kind: sector, words: [ "cement", "cemnt" ] }
+    - { name: "Internet and digital", kind: sector, words: [ "internet", "digital", "growwnet", "tnidetf" ] }
+    - { name: "Tourism", kind: sector, words: [ "tourism", "motour" ] }
+    - { name: "Multinational companies", kind: sector, words: [ "kotakmnc" ] }
     - { name: "Sensex Next 30", kind: index, words: [ "snxt30", "sensex next 30" ] }
     - { name: "Next 50", kind: index, words: [ "next 50", "junior" ] }
-    - { name: "Smallcap", kind: index, words: [ "small", "sml100" ] }
+    - { name: "Large and midcap", kind: index, words: [ "largemidcap", "elm250" ] }
+    - { name: "Large, mid and small", kind: index, words: [ "multicap" ] }
+    - { name: "MSCI India", kind: index, words: [ "msci india" ] }
+    - { name: "Smallcap", kind: index, words: [ "small", "sml100", "sml250" ] }
     - { name: "Midcap", kind: index, words: [ "midcap", "mid150", "midselect", "midsel", "mid100" ] }
-    - { name: "Nifty 500 and wider", kind: index, words: [ "nifty 500", "bse 500", "nifty500", "bse500", "total market" ] }
+    - { name: "Nifty 500 and wider", kind: index, words: [ "nifty 500", "bse 500", "nifty500", "bse500", "total market", "aonetotal", "birlatotal" ] }
     - { name: "Nifty 100", kind: index, words: [ "nifty 100", "nif100", "top100" ] }
     - { name: "Sensex", kind: index, words: [ "sensex", "licnetfsen" ] }
     - { name: "Nifty 50", kind: index, words: [ "nifty 50", "niftybees", "niftyetf", "niftyietf", "niftycase", "niftyadd", "niftybeta", "niftybetf", "niftyaxis", "nifty1", "bslnifty", "enifty", "monifty", "hdfcnifty", "ivzinnifty", "growwnifty", "aonenifty", "qnifty", "licnetfn50", "idfnifty" ] }

@@ -77,12 +77,14 @@ Published by the backend ([doc 5](05-backend-api.md)), one history per exchange 
 
 Prices are stored as the exchange gave them, with each stock's splits and bonuses beside them as factors. The app and the backend work out adjusted prices in one step (`src/domain/adjust.ts`), so nothing drifts and both can be shown.
 
-- The factor comes from NSE's list of corporate actions. BSE listings of the same company are matched by the first nine characters of the ISIN, as the rest changes with a split.
+- The factor comes from NSE's lists of corporate actions, one each for shares, SME companies and funds. BSE listings of the same company are matched by the first nine characters of the ISIN, as the rest changes with a split.
 - Where the list has nothing, a previous close more than 0.05% off the last close gives the factor. It is the only way for companies on BSE alone.
 - When the two disagree, the one nearer to the day's opening price is used, and the job warns.
+- A demerger is listed without terms. When the previous close did not move and the day opened lower, the opening price gives the factor, and the job warns. A rights issue gives none, with a warning.
 - When the list cannot be read, the previous close is used, and the next run with a new day corrects it.
 - On the ex-date itself, a live price is still compared with the old close until that evening's run.
 - Ordinary dividends are not adjusted.
+- A rebuild publishes the same days under a higher revision. A device takes those at its next check, not only when there is a new day.
 
 ### Published beside the prices
 

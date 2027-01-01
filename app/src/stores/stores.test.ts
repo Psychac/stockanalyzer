@@ -352,20 +352,33 @@ describe('market-wide data', () => {
   const history = { dates: ['2026-12-22'], stocks: {} }
 
   it('downloads once when two callers want the same exchange', async () => {
-    const sync = vi.fn(async () => ({ history, date: '2026-12-22', kind: 'snapshot' }))
+    const sync = vi.fn(async () => ({ history, date: '2026-12-22', rev: 0, kind: 'snapshot' }))
     h.sync = sync
     expect(await Promise.all([loadMarketData(['NSE']), loadMarketData(['NSE'])])).toEqual([true, true])
     expect(sync).toHaveBeenCalledTimes(1)
   })
 
   const stock = (closes: number[]) => ({ version: 1, dates: ['2026-12-21', '2026-12-22', '2026-12-23'].slice(0, closes.length), stocks: { 'NSE:X': { id: 'NSE:X', ex: 'NSE', sym: 'X', ...Object.fromEntries(['o', 'h', 'l', 'c', 'v'].map(k => [k, closes.map(c => c * 100)])) } } })
+  it('loads the same days again once they were published again, as after a rebuild', async () => {
+    const sync = vi.fn(async (_ex: unknown, m: { snapshots: { NSE: { rev: number } } }) => ({ history: { version: 1, dates: [], stocks: {} }, date: '2026-12-22', rev: m.snapshots.NSE.rev, kind: 'snapshot' }))
+    h.sync = sync
+    const publish = (rev: number) => { h.manifest = { latestDate: '2026-12-22', snapshots: { NSE: { file: 'f', date: '2026-12-22', rev } }, deltas: [], urls: {} } }
+    publish(16)
+    await loadMarketData(['NSE'])
+    await loadMarketData(['NSE'])
+    expect(sync).toHaveBeenCalledTimes(1)
+    publish(17)
+    await loadMarketData(['NSE'])
+    await loadMarketData(['NSE'])
+    expect(sync).toHaveBeenCalledTimes(2)
+  })
   it('gives an opened stock the new day when it comes, and does not put an older day over live prices', async () => {
-    h.sync = async () => ({ history: stock([10, 11]), date: '2026-12-22', kind: 'snapshot' })
+    h.sync = async () => ({ history: stock([10, 11]), date: '2026-12-22', rev: 0, kind: 'snapshot' })
     await openMarketStock('NSE:X')
     expect(setFor('NSE:X')?.candles.at(-1)?.c).toBe(11)
     const update = async (closes: number[], latestDate: string) => {
       h.manifest = { latestDate, snapshots: {}, deltas: [], urls: {} }
-      h.sync = async () => ({ history: stock(closes), date: latestDate, kind: 'deltas' })
+      h.sync = async () => ({ history: stock(closes), date: latestDate, rev: 0, kind: 'deltas' })
       await loadMarketData(['NSE'])
     }
     const cs = setFor('NSE:X')!
@@ -390,7 +403,7 @@ describe('market-wide data', () => {
       watch()
       asked.mockClear()
       quoted.mockClear()
-      h.sync = async () => ({ history: stock([10, 11]), date: '2026-12-22', kind: 'snapshot' })
+      h.sync = async () => ({ history: stock([10, 11]), date: '2026-12-22', rev: 0, kind: 'snapshot' })
     })
     afterEach(() => useHoldings.setState({ positions: [] }))
 
@@ -405,7 +418,7 @@ describe('market-wide data', () => {
       expect(quoted.mock.calls.flat(2)).not.toContain('BSE:Y')
     })
     it('start from the source when the end-of-day prices are a day behind, or do not have the stock', async () => {
-      h.sync = async () => ({ history: stock([10]), date: '2026-12-21', kind: 'snapshot' })
+      h.sync = async () => ({ history: stock([10]), date: '2026-12-21', rev: 0, kind: 'snapshot' })
       hold('NSE:X', 'NSE:TINY')
       await connect()
       await pass()
@@ -442,7 +455,7 @@ describe('market-wide data', () => {
     })
   })
   it('says so when a stock is not in the data that is loaded', async () => {
-    h.sync = async () => ({ history: stock([10, 11]), date: '2026-12-22', kind: 'snapshot' })
+    h.sync = async () => ({ history: stock([10, 11]), date: '2026-12-22', rev: 0, kind: 'snapshot' })
     await loadMarketData(['NSE'])
     await openMarketStock('NSE:GONE')
     expect(useStocks.getState().extraStatus).toMatchObject({ id: 'NSE:GONE', state: 'error', message: expect.stringContaining('no recent') })
@@ -453,7 +466,7 @@ describe('market-wide data', () => {
     h.sync = () => slow.promise
     const load = loadMarketData(['NSE'])
     const clear = clearMarketData()
-    slow.resolve({ history, date: '2026-12-22', kind: 'snapshot' })
+    slow.resolve({ history, date: '2026-12-22', rev: 0, kind: 'snapshot' })
     await Promise.all([load, clear])
     expect(historyOf('NSE')).toBeUndefined()
     expect(useMarket.getState().market.status).toBe('idle')
@@ -463,7 +476,7 @@ describe('market-wide data', () => {
     h.sync = async () => { throw new Error('offline') }
     expect(await loadMarketData(['NSE'])).toBe(false)
     expect(useMarket.getState().market).toMatchObject({ status: 'error', message: 'offline' })
-    h.sync = async () => ({ history, date: '2026-12-22', kind: 'snapshot' })
+    h.sync = async () => ({ history, date: '2026-12-22', rev: 0, kind: 'snapshot' })
     expect(await loadMarketData(['NSE'])).toBe(true)
   })
 })
