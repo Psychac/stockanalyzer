@@ -14,11 +14,12 @@ export function actionsIn(subject: string, exDate: string): Action[] {
   const out: Action[] = []
   let rest = subject
   const take = (re: RegExp, make: (m: RegExpExecArray) => Action) => { const m = re.exec(rest); if (m) { out.push(make(m)); rest = rest.replace(m[0], ' ') } }
-  take(/(?:face value split|split|sub-?division|consolidation)[^/]*?from\s+r[se]\.?\s*(\d+(?:\.\d+)?).*?\bto\s+r[se]\.?\s*(\d+(?:\.\d+)?)/i, m => ({ kind: 'split', exDate, from: paise(m[1]), to: paise(m[2]) }))
-  take(/bonus(?:\s+issue)?\s*-?\s*(\d+)\s*:\s*(\d+)/i, m => ({ kind: 'bonus', exDate, free: Number(m[1]), held: Number(m[2]) }))
+  // Older lines have no "from", and some no spaces: "Fv Split Rs.10/- To Rs.2/", "Split-Rs.10tors.2/".
+  take(/(?:face value split|split|sub-?division|consolidation)[^/]*?\br[se]\.?\s*(\d+(?:\.\d+)?).*?(?:\b|(?<=\d))to\s*r[se]\.?\s*(\d+(?:\.\d+)?)/i, m => ({ kind: 'split', exDate, from: paise(m[1]), to: paise(m[2]) }))
+  take(/bonus(?:\s+issue)?(?:\s+shares in the ratio of)?\s*-?\s*(\d+)\s*:\s*(\d+)/i, m => ({ kind: 'bonus', exDate, free: Number(m[1]), held: Number(m[2]) }))
   const usable = out.filter(a => a.kind === 'split' ? a.from > 0 && a.to > 0 && a.from !== a.to : a.kind === 'bonus' && a.free > 0 && a.held > 0)
   // What is left of a line that was read is only the rest of its wording, unless it names another event.
-  const left = usable.length ? rest.replace(/face value|\(?sub-?division\)?|split/gi, ' ') : subject
+  const left = usable.length ? rest.replace(/face value|\bfv\b|\(?sub-?division\)?|split/gi, ' ') : subject
   return OTHER.test(left) ? [...usable, { kind: 'other', exDate, what: subject.trim().slice(0, 80) }] : usable
 }
 

@@ -126,6 +126,7 @@ Add new choices to their topic, with the date, the reason and the alternatives. 
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2027-01-01 | NSE's older wordings are read too, such as "Fv Split Rs.10/- To Rs.2/". Bonus debentures and preference shares are not taken for shares | 161 splits and bonuses since 2005 were not read, SBI's of 2014 among them | Leave them to the previous close, which did not move on those days for many |
 | 2027-01-01 | NSE's lists for SME companies and for funds are read too (`index=sme` and `index=mf`) | The list for shares has neither, so about 25 SME and ETF splits showed as falls of up to 99% | The list for shares only |
 | 2027-01-01 | A demerger without terms takes its factor from that day's opening price, when the previous close did not move and trading opened lower. It is reported | NSE gives no terms and leaves the previous close as it was: India Glycols showed a fall of 79%. What is left of the company is priced in an auction that morning. The day's own market move before the open ends up in the factor | Leave the fall; enter each factor by hand |
 | 2027-01-01 | A rights issue still gives no factor, and is reported | The opening price would count an ordinary fall as part of it | Work it out from the terms, which needs the price of the new shares |

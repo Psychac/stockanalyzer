@@ -16,7 +16,7 @@ import type { Meta } from './meta.js'
  */
 export const STATE = 'older/state.json.gz'
 /** Raise it when the rules that turn the year files into shards change: the shards are then built again. */
-const RULES = 2
+const RULES = 3
 /** A day whose file cannot be used is left out. This many in a row is not the file's fault, so nothing more is asked for. */
 const TROUBLE = 3
 /** Days without a file, one after another, after which something must be wrong. The longest real closures are about a week. */
