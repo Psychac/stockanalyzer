@@ -23,7 +23,7 @@ These need the exchange sites, a broker login, a real phone or your own judgemen
 
 - [X] Wait until Vercel shows the new version of `main` as ready. Then open the live app, not a preview: a preview shares the live app's data. **Ready on 1 Jan 2027.**
 - [X] More → **Data and jobs** → **Rebuild all**. Leave it open until it says Done, a few minutes; the app shows the old data meanwhile. *(Without this the nightly run does it, which may take two nights.)* **Done on 1 Jan 2027 at 15:08.**
-- [ ] Close the app fully on each device and open it again. It downloads the prices once more, about 6 MB per exchange. *(Until then, stocks with a split can show a jump.)* **1 Jan 2027: this is not enough. A device that already has prices of the same day keeps its copy from before the rebuild, as only the date is compared. It gets them with the next trading day, or after Remove from this device. Fixed on the branch `fix-splits-and-refresh`, not live yet.**
+- [ ] Close the app fully on each device and open it again. It downloads the prices once more, about 6 MB per exchange. *(Until then, stocks with a split can show a jump.)* **1 Jan 2027: this is not enough. A device that already has prices of the same day keeps its copy from before the rebuild, as only the date is compared. It gets them with the next trading day, or after Remove from this device. Fixed and live on 1 Jan 2027.**
 
 ## 2. After the rebuild
 
@@ -43,7 +43,7 @@ Several files were only ever downloaded from the home PC, not from Vercel. After
 - [ ] Search SBCL. The chart has a mark on 24 Dec 2026 and no fall of 67%; that day was about -0.8%. **Prices as traded** shows the jump. **1 Jan 2027: right on BSE, with the mark and with Prices as traded. The published NSE prices are right too, but a device can still show its old copy, see part 1.**
 - [X] The same for a BSE stock that had a split or bonus in the last year. **SBCL, 1 Jan 2027.**
 - [ ] If you own a stock that had one, Portfolio asks about it. Check the new number of shares with your broker before you say yes. An import made after the event should not be asked about.
-- [ ] If the job warns about a split, compare that one with NSE's site. **1 Jan 2027: 236 warnings. NSE keeps splits of SME stocks and of ETFs in lists of their own (index=sme and index=mf), which the app does not read, so about 30 of them are not adjusted. Demergers are listed without terms, and the previous close does not show them: INDIAGLYCO, VEDL, TRIVENI, BHAGYANGR, VERANDA and DCMSRIND show a fall that did not happen. Fixed on the branch `fix-splits-and-refresh`, not live yet.**
+- [ ] If the job warns about a split, compare that one with NSE's site. **1 Jan 2027: 236 warnings. NSE keeps splits of SME stocks and of ETFs in lists of their own (index=sme and index=mf), which the app does not read, so about 30 of them are not adjusted. Demergers are listed without terms, and the previous close does not show them: INDIAGLYCO, VEDL, TRIVENI, BHAGYANGR, VERANDA and DCMSRIND show a fall that did not happen. Fixed and live on 1 Jan 2027.**
 
 ### What stocks show
 
@@ -52,7 +52,7 @@ Several files were only ever downloaded from the home PC, not from Vercel. After
 - [X] A stock on NSE's ASM list says so on its page, with the stage and the day of the list, and has the mark ASM in Your stocks. **1 Jan 2027: A-One Steels says so, and all 3,641 stocks match NSE's list of 31 Dec.**
 - [ ] An NSE SME stock shows its company name, not only its symbol, and is marked SME in search and on its page. **1 Jan 2027: all 193 NSE SME stocks have a name in the published list. A device that already has the prices of that day shows it only after the fix of part 1.**
 - [ ] A scan of BSE says how many stocks were left out as under surveillance or with unknown status. With **Include SME stocks** on, under More → **Scanners and market**, SME stocks can appear, marked. **1 Jan 2027: it says so. Not tried yet with SME stocks included.**
-- [ ] Markets → **ETFs**: note any fund in the wrong group, or under Others that you know: ______ An ETF's page shows no Breakout or Pullback, and a scan of NSE says how many funds it left out. **1 Jan 2027: 41 are under Others, such as GROWWSLVR (silver), HDFCNIFBAN and ABSLBANETF (bank), IT, TECH, HDFCNIFIT and SBIIT (IT), HDFCSML250 (smallcap), HDFCNIMEG (metal), GROWWDEFNC (defence) and SBIEQLWT50 (equal weight). NSE's ETF list says what each one follows. Fixed on the branch `fix-splits-and-refresh`, not live yet. Only NIFTYJBLK stays under Others.**
+- [ ] Markets → **ETFs**: note any fund in the wrong group, or under Others that you know: ______ An ETF's page shows no Breakout or Pullback, and a scan of NSE says how many funds it left out. **1 Jan 2027: 41 are under Others, such as GROWWSLVR (silver), HDFCNIFBAN and ABSLBANETF (bank), IT, TECH, HDFCNIFIT and SBIIT (IT), HDFCSML250 (smallcap), HDFCNIMEG (metal), GROWWDEFNC (defence) and SBIEQLWT50 (equal weight). NSE's ETF list says what each one follows. Fixed and live on 1 Jan 2027. Under Others are only NIFTYJBLK, AXISTECETF and an Axis bond fund of 2026.**
 
 ## 3. Older prices, back to 2005
 
@@ -70,7 +70,7 @@ Then test the strategies on all those years:
 
 - [ ] Swing → **Test the strategies** → All years → **Test all years**. Keep the app open for a few minutes. Note how long it took, and the message if it stops: ______
 - [ ] Note what it says for Together: the heading, the yearly result beside the index, the worst fall and the finished trades: ______ **1 Jan 2027: on the home PC, with the built-in settings and that archive: 1,418 finished trades since October 2005, -8.5% a year beside +12.0% of the index, worst fall 86%. Breakout alone -4.4% and pullback alone -5.5% a year. Provisional, see the next line.**
-- [ ] Look up two of the **Best and worst trades** on the chart (**Max**, then **Prices as traded**). The dates and the direction should fit: ______ **1 Jan 2027: the three best fit the prices. AURUM (2020 to 2021, from 984 to 44) looks like a symbol used again by another company, and INDIABULLS (2006, from 590 to 198) like an event the list does not have. To be fixed.**
+- [ ] Look up two of the **Best and worst trades** on the chart (**Max**, then **Prices as traded**). The dates and the direction should fit: ______ **1 Jan 2027: the three best fit the prices. AURUM (2020 to 2021, from 984 to 44) was Majesco, which seems to have paid out a dividend of about 974 a share on 23 Dec 2020, and INDIABULLS (2006, from 590 to 198) a demerger the list does not have. The test counts both as losses that holders did not have. To be decided.**
 
 ## 4. Charts
 
