@@ -145,7 +145,8 @@ Add new choices to their topic, with the date, the reason and the alternatives. 
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
-| 2027-01-01 | Stored files are looked up by name, with 30 seconds and three tries for each. They are never listed | The first real run hung at part 3 of 4 until Vercel ended it, most likely on a read without a time limit. A list before each read also counted as an advanced operation: about 220 for building both exchanges | A list for each read |
+| 2027-01-01 | A part of the archive is only begun with 120 seconds left, or at the start of a call | A part takes about 90 seconds on Vercel, against 8 on the home PC. One begun late ran past the limit of 300 seconds (HTTP 504) and was lost | Smaller parts, which read all years more often and use more of the monthly data transfer |
+| 2027-01-01 | Stored files are looked up by name, with 30 seconds and three tries for each. They are never listed | A read without a time limit could hold a job until Vercel ends it, and a list before each read also counted as an advanced operation: about 220 for building both exchanges | A list for each read |
 | 2027-01-01 | An archive half built under other rules is begun again, and the list of splits is read again | Otherwise it would be a mix of both | Finish it, then build it again |
 | 2026-12-31 | The older-prices job also gets the index levels back to 2005, from Upstox in pieces of at most ten years | The market mood of each day needs them, and Upstox gives no more in one request | A file of index levels by hand |
 | 2026-12-31 | A chart gets a stock's older years only when it is pulled back to its first bars or a longer stretch is tapped. The last 40 stocks stay on the device | It is about 1.5 MB a stock, too much to load with every page | Load them with the page |

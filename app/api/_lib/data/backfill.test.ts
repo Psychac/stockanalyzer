@@ -184,6 +184,24 @@ describe('the older prices', () => {
     expect(asked.filter(a => a.startsWith('NSE')).some(a => a < `NSE ${LATEST}`)).toBe(false)
   })
 
+  it('begin no part that does not fit in the time left', async () => {
+    while ((await run({ budgetMs: 5_000_000 })).state === 'more') { /* until all is built once */ }
+    const st = await state()
+    for (const e of Object.values(st.ex)) { e!.open = true; e!.built = undefined; e!.matches = undefined }
+    await store.putJson(STATE, st)
+    // A year's file takes 15 seconds to read here, so NSE's three years make a part of 45 seconds.
+    const { getJson } = store
+    store.getJson = async <T>(file: string) => { if (/older\/(NSE|BSE)-\d{4}-/.test(file)) clock += 15_000; return getJson<T>(file) }
+    let calls = 0, longest = 0
+    for (let more = true; more;) {
+      const from = clock
+      more = (await run({ budgetMs: 240_000 })).state === 'more'
+      longest = Math.max(longest, clock - from)
+      if (++calls > 20) throw new Error('it does not get anywhere')
+    }
+    expect(calls).toBeGreaterThan(1)
+    expect(longest).toBeLessThanOrEqual(240_000)
+  })
   it('begin building again when the rules changed halfway, and read the list again', async () => {
     await run()
     const st = await state(), nse = st.ex.NSE!

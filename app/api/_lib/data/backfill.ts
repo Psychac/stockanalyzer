@@ -23,6 +23,8 @@ const TROUBLE = 3
 const SILENCE = 15
 /** The shards are built in this many rounds, as all stocks at once may not fit in memory. */
 const ROUNDS = 4
+/** A round takes about 90 seconds on Vercel, which ends a call a minute after its time is up. One is only begun with this much left, or at the start of a call. */
+const ROUND_MS = 120_000
 /** Splits that disagree with the list, named one by one. */
 const NAMED = 5
 /** Seconds the app may use an index that has been replaced. */
@@ -83,6 +85,8 @@ export async function backfill(deps: Deps, o: BackfillOptions, sources: readonly
   const { store } = deps
   const until = deps.now() + o.budgetMs
   const timeUp = () => deps.now() >= until
+  /** Whether a long step fits. With most of the time still there it is begun anyway, so that every call gets further. */
+  const fits = (ms: number) => until - deps.now() >= Math.min(ms, o.budgetMs * 0.75)
   const [found, manifest] = await Promise.all([store.getJson<ArchiveState>(STATE), store.getManifest()])
   const state: ArchiveState = found ?? { version: 1, ex: {} }
   const problems = new Map<Exchange, string>()
@@ -259,6 +263,7 @@ export async function backfill(deps: Deps, o: BackfillOptions, sources: readonly
     }
     let matches = s.matches ? await store.getJson<Matches>(s.matches) : null
     if (!matches) {
+      if (!fits(ROUND_MS)) return
       say(ex, 'matching companies')
       const seen: Sighting[] = []
       for (const y of years) seen.push(...sightingsIn(y, await load(y)))
@@ -272,7 +277,7 @@ export async function backfill(deps: Deps, o: BackfillOptions, sources: readonly
     }
     const m = matches
     const list = new ActionList(listed)
-    while (!timeUp()) {
+    while (fits(ROUND_MS)) {
       const b = s.building ?? { round: 0, shards: [], stocks: 0, unknown: m.unknown, gaps: [], doubts: 0, examples: [] }
       say(ex, `part ${b.round + 1} of ${ROUNDS}`)
       const count = o.archive.shards
