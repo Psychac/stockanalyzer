@@ -30,7 +30,7 @@ export interface IndexTick {
 }
 
 /**
- * Provider-independent market-data contract (spec §5.3): history plus quotes, which the app polls. The optional parts are for
+ * Provider-independent market-data contract (docs/spec/03-market-data.md): history plus quotes, which the app polls. The optional parts are for
  * providers that can do more; the app uses them when they are there.
  */
 export interface MarketDataProvider {

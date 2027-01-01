@@ -1,14 +1,14 @@
 # Advofin design
 
-The chosen look, and the files to carry on designing from any computer. Every price in here is a sample.
+How Advofin looks, and the files to carry on designing from any computer. Every price in here is a sample.
 
-- `canvas/`: every screen as one HTML file, plus `canvas.json`, which places them on the canvas. **`Final*` is the chosen style**; the rest are the options it came from.
-- `tools/draw.py`: draws all the screens except round 1. `tools/shot.mjs`: measures them and takes pictures.
+- `canvas/`: every screen as one HTML file, plus `canvas.json`, which places them on the canvas.
+- `tools/draw.py`: draws all the screens. `tools/shot.mjs`: measures them and takes pictures.
 
 ## See it
 
 - Open any file in `canvas/` in a browser. It works on its own (fonts need a connection).
-- Or open the canvas [Advofin design options](https://claude.ai/artifact/9SMiMK8RsdwVVkB9uxvUJv), page "Final", signed in to the owner's Claude account.
+- Or open the canvas [Advofin design options](https://claude.ai/artifact/9SMiMK8RsdwVVkB9uxvUJv), page "Final", signed in to the owner's Claude account. It also still has the styles that were not chosen.
 
 | Screen | Light | Dark |
 | --- | --- | --- |
@@ -70,7 +70,7 @@ node shot.mjs <folder> measure     # saves screen heights; run draw.py again aft
 node shot.mjs <folder>             # pictures of every screen, light and dark
 ```
 
-- Change the final style in `draw.py`: colours are in the `T('mix', …)` lines and `hint`.
+- Change the style in `draw.py`: the colours are in `FINAL`, with up and down in `U`.
 - `draw.py` rewrites every file ending in `2.dc.html`. To design by hand, use another file name and add it to `canvas.json`; it is then left alone.
 - To update the online canvas, ask Claude to put the files from `canvas/` into that artifact under `project/`. It must read the current version first, so changes made on the canvas are not lost.
 - This repository is public: sample data only, never real holdings.

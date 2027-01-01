@@ -52,7 +52,7 @@ Series are memoised per field and parameters within one evaluation. Indicators: 
 | Intraday VWAP momentum | **Blocked** (`15m`, needs intraday): close above VWAP; rel. volume at least 1.3; RSI at least 55 | |
 | Quality at a reasonable price | **Blocked** (needs fundamentals); empty rule tree | |
 
-Presets keep stable ids and are never edited. **Duplicate** deep-copies a preset or user scanner into `user:<uid>` with fresh node ids and version 1. A blank scanner starts with one default rule (`close above SMA50`) and equal ranking weights.
+Presets keep stable ids and are never edited. **Change a copy** deep-copies a preset or user scanner into `user:<uid>` with fresh node ids and version 1. A blank scanner starts with one default rule (`close above SMA50`) and equal ranking weights.
 
 ## 4.5 Universe filters and results
 

@@ -3,8 +3,9 @@
 Personal, mobile-first investing app for Indian markets (NSE and BSE). It grows out of this repo (formerly Stock Analyzer).
 It only suggests: no code path places a real order until the "Later" phase.
 
-**The plan is `docs/spec-v2.md`. Read it before starting any work.** It is the master copy: when the plan changes, edit that file.
-`docs/spec/` describes the app as built; update it when a phase lands.
+**The plan is `docs/plan.md`. Read it before starting any work.** It is the master copy: when the plan changes, edit that file.
+`docs/spec/` describes the app as built; update it when something is built, and shorten its entry in the plan.
+`docs/README.md` lists every document. Each fact has one home; the others link to it.
 `docs/design/README.md` is the chosen look: colours, type, rules and every screen. Follow it for any UI work.
 
 ## Guiding principles (decide every choice; higher wins when two conflict, but a speed target is never given up)
@@ -19,9 +20,9 @@ It only suggests: no code path places a real order until the "Later" phase.
 
 ## How to work
 
-- Work phase by phase, in order. A phase is done only when every "Done when" check in its section passes. Don't start the next phase before that. Standing exception: anything that can be built on the work PC may be built now (see "Phase details" in the plan).
+- Work phase by phase, in order. A phase is done only when every "Done when" check in its section passes. Don't start the next phase before that. Standing exception: anything that can be built on the work PC may be built now (see "How phases work" in the plan).
 - Read the phase's section first; if the code disagrees with the plan, stop and say so instead of guessing.
-- Record every choice made while building in `docs/decisions.md` (date, choice, why, alternatives).
+- Record every choice made while building in `docs/decisions.md`, under its topic (date, choice, why, alternatives). Remove the entry it replaces.
 - When a data source fails, or an undocumented endpoint (Upstox) closes, stop and report back with options. Never scrape around a block.
 
 ## Conventions
