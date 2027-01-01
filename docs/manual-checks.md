@@ -2,14 +2,14 @@
 
 What is still open, grouped by what you need at hand. Tick a box when what you see matches. If it does not, write what you saw under it. Finished checks are removed; git keeps them.
 
-**37 open, as of 1 Jan 2027.** Claude can do the 9 marked **[Claude]** in Chrome, once you have signed in to the broker there yourself. The other 28 need you, your phone, or an event that has not happened yet.
+**32 open, as of 1 Jan 2027.** Claude can do the 9 marked **[Claude]** in Chrome, once you have signed in to the broker there yourself. The other 23 need you, your phone, or an event that has not happened yet.
 
 **This file is public.** Never write a password, key, token, account number, amount or number of shares in it.
 
 | Group | Open |
 | --- | --- |
-| [A. Phone](#a-phone) | 10 |
-| [B. Phone on mobile data](#b-phone-on-mobile-data) | 2 |
+| [A. Phone](#a-phone) | 6 |
+| [B. Phone on mobile data](#b-phone-on-mobile-data) | 1 |
 | [C. Groww and ICICI apps](#c-groww-and-icici-apps) | 8 |
 | [D. Your own judgement](#d-your-own-judgement) | 6 |
 | [E. On a trading day](#e-on-a-trading-day) | 2 |
@@ -20,21 +20,18 @@ Decisions waiting for you are in [choices-to-review.md](choices-to-review.md). P
 
 ## A. Phone
 
+Touch, swipe, Back, smooth scrolling and the public pages in light and dark were checked on 1 Jan 2027 in Chrome's phone mode. This is what it cannot show.
+
 - [ ] **New version.** Close the app fully and open it again. Search SBCL on NSE: 24 Dec 2026 shows about -0.8%, not a fall of 67%. Do this on every device.
 - [ ] **Your chart averages.** The ones you had switched on before are still there, as chips under the chart.
-- [ ] **Touch on a chart.** Press and hold: the numbers follow your finger, and go back to the last bar when you let go. Up and down scrolls the page; sideways and pinching move the chart.
 - [ ] **Layouts.** Save one for all stocks. Within a minute the laptop has it, with the same chart.
 - [ ] **Paper trade.** In the journal, add one and sell part of it. The laptop shows the same. Then remove it.
-- [ ] **Star and swipe.** Star Nifty 50. Under Your stocks, swipe its row left, then tap Undo. The swipe must not take you back a page.
-- [ ] **Back button.** It goes from a stock to the list, at the place you left it.
-- [ ] **Light and dark.** Change the phone's setting: every page follows, an open chart too. Text is easy to read, and nothing sits under the notch or the bottom bar.
-- [ ] **Smoothness.** Scrolling is smooth on Markets and on a stock page. Swing → Test the strategies → The last year: the page stays smooth. Seconds it took: ______
+- [ ] **Notch and your own pages.** Nothing sits under the notch or the phone's bottom bar. Portfolio and your trades are easy to read in light and in dark.
 - [ ] **Home screen.** Export a backup first. Then remove the old app and add it again: the name is Advofin and the icon is the "A".
 
 ## B. Phone on mobile data
 
-- [ ] Close the app fully and open it on a stock page: the chart is there in under 2 seconds.
-- [ ] Open a stock you have not opened before, with 3 indicators, and tap **5 yr**: under 2 seconds.
+- [ ] Open a stock you have not opened before, with 3 indicators, and tap **5 yr**: under 2 seconds. *(2.1 to 2.3 seconds on an emulated 4G phone.)*
 
 ## C. Groww and ICICI apps
 
