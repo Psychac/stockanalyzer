@@ -2,7 +2,7 @@
 
 What is still open, grouped by what you need at hand. Tick a box when what you see matches. If it does not, write what you saw under it. Finished checks are removed; git keeps them.
 
-**32 open, as of 1 Jan 2027.** Claude can do the 9 marked **[Claude]** in Chrome, once you have signed in to the broker there yourself. The other 23 need you, your phone, or an event that has not happened yet.
+**32 open, as of 1 Jan 2027.** Claude can do the 12 marked **[Claude]** in Chrome, once you have signed in yourself: to the broker, or to Advofin in a second, phone-sized window. The other 20 need you, your phone, or an event that has not happened yet.
 
 **This file is public.** Never write a password, key, token, account number, amount or number of shares in it.
 
@@ -24,9 +24,9 @@ Touch, swipe, Back, smooth scrolling and the public pages in light and dark were
 
 - [ ] **New version.** Close the app fully and open it again. Search SBCL on NSE: 24 Dec 2026 shows about -0.8%, not a fall of 67%. Do this on every device.
 - [ ] **Your chart averages.** The ones you had switched on before are still there, as chips under the chart.
-- [ ] **Layouts.** Save one for all stocks. Within a minute the laptop has it, with the same chart.
-- [ ] **Paper trade.** In the journal, add one and sell part of it. The laptop shows the same. Then remove it.
-- [ ] **Notch and your own pages.** Nothing sits under the notch or the phone's bottom bar. Portfolio and your trades are easy to read in light and in dark.
+- [ ] **[Claude]** **Layouts.** Save one for all stocks. Within a minute the laptop has it, with the same chart.
+- [ ] **[Claude]** **Paper trade.** In the journal, add one and sell part of it. The laptop shows the same. Then remove it.
+- [ ] **Notch and your own pages.** The top row is below the notch. *(The bottom menu was right.)* Portfolio and your trades are easy to read in light and in dark.
 - [ ] **Home screen.** Export a backup first. Then remove the old app and add it again: the name is Advofin and the icon is the "A".
 
 ## B. Phone on mobile data
@@ -39,7 +39,7 @@ Touch, swipe, Back, smooth scrolling and the public pages in light and dark were
 - [ ] **[Claude]** **Import again.** Give an imported stock its purchase date, then import once more: nothing changes, and the date stays.
 - [ ] **[Claude]** **Add one Groww stock** by hand. Value and gain match the Groww app.
 - [ ] **[Claude]** **Paste a list** of your Groww holdings. Compare the preview with the Groww app before you save.
-- [ ] **Sync.** A new holding appears on the other device. Sign out there and Portfolio hides it; sign in and it is back.
+- [ ] **[Claude]** **Sync.** A new holding appears on the other device. Sign out there and Portfolio hides it; sign in and it is back.
 - [ ] **[Claude]** **Total in the evening.** After the update, total value and the day's change match Groww and ICICI together. *(Small differences are normal if you traded that day.)*
 - [ ] **[Claude]** **What if I sell?** Value and gain match your broker's app. *(The charges are Upstox's rates.)*
 - [ ] **Order note.** Copy it from an open entry and paste it somewhere. Your broker accepts the limit and stop prices.

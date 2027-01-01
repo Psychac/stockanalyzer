@@ -6,14 +6,14 @@ const MIN = 60_000
 const DAY = 24 * 60 * MIN
 
 /**
- * A regular day on NSE and BSE, in minutes after IST midnight. Since 3 Aug 2026 the stocks that have futures and options stop at
- * 15:15 and get their close from an auction that ends at 15:35; the others trade until 15:30.
+ * A regular day on NSE and BSE, in minutes after IST midnight. All stocks trade until 15:30. Since 3 Aug 2026 those that have
+ * futures and options then get their close from an auction, which ends at a random moment from 15:38 to 15:40.
  */
 const PRE_OPEN_MIN = 9 * 60
 const OPEN_MIN = 9 * 60 + 15
-const AUCTION_MIN = 15 * 60 + 15
+const AUCTION_MIN = 15 * 60 + 30
 /** The auction's end and five minutes for its prices to arrive. From here on the daily bar is final. */
-const FINAL_MIN = 15 * 60 + 40
+const FINAL_MIN = 15 * 60 + 45
 
 /** Each day's date once worked out: a backtest asks for the same few hundred a million times. */
 const dates = new Map<number, string>()

@@ -52,8 +52,8 @@ describe('what follows from it', () => {
     expect(isMarketOpen(ist('2026-11-08T11:00'))).toBe(false)
   })
   it('looks past a holiday for the latest finished session', () => {
-    expect(lastSessionClose(ist('2026-12-25T18:00'))).toBe(ist('2026-12-24T15:40'))
-    expect(lastSessionClose(ist('2026-02-01T18:00'))).toBe(ist('2026-02-01T15:40'))
+    expect(lastSessionClose(ist('2026-12-25T18:00'))).toBe(ist('2026-12-24T15:45'))
+    expect(lastSessionClose(ist('2026-02-01T18:00'))).toBe(ist('2026-02-01T15:45'))
   })
   it('ends a week with its last session, whichever day that is', () => {
     const closed = (dates: string[], now: string) => aggregate(dates.map(d => bar(d, 10)), '1W', ist(now)).at(-1)!.closed
@@ -66,7 +66,7 @@ describe('what follows from it', () => {
 describe('what the market is doing', () => {
   it('goes through the phases of a day, the closing auction included', () => {
     const at = (time: string) => marketPhase(ist(`2026-12-29T${time}`))
-    expect(['08:59', '09:00', '09:14', '09:15', '15:14', '15:15', '15:39', '15:40'].map(at)).toEqual(['closed', 'pre-open', 'pre-open', 'open', 'open', 'closing', 'closing', 'closed'])
+    expect(['08:59', '09:00', '09:14', '09:15', '15:29', '15:30', '15:44', '15:45'].map(at)).toEqual(['closed', 'pre-open', 'pre-open', 'open', 'open', 'closing', 'closing', 'closed'])
   })
   it('knows holidays, weekends and short sessions', () => {
     expect(marketPhase(ist('2026-12-25T11:00'))).toBe('holiday')
