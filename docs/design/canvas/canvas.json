@@ -7,12 +7,32 @@
  "title": "Advofin design",
  "launch": {
   "view": "canvas",
-  "page": "final"
+  "page": "yard"
  },
  "pages": [
   {
    "id": "final",
    "name": "Final"
+  },
+  {
+   "id": "next",
+   "name": "Proposed"
+  },
+  {
+   "id": "scratch",
+   "name": "From scratch"
+  },
+  {
+   "id": "signal",
+   "name": "Signal"
+  },
+  {
+   "id": "yard",
+   "name": "Yardstick"
+  },
+  {
+   "id": "yarddark",
+   "name": "Yardstick, dark"
   }
  ],
  "boards": {
@@ -107,6 +127,817 @@
    "page": "final",
    "is_interactive": true,
    "expand": "fill"
+  },
+  "NextToday.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1319,
+   "title": "Proposed light: Today, something to do",
+   "page": "next",
+   "is_interactive": true
+  },
+  "NextQuiet.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 901,
+   "title": "Proposed light: Today, nothing to do",
+   "page": "next",
+   "is_interactive": true
+  },
+  "NextPortfolio.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1161,
+   "title": "Proposed light: Portfolio",
+   "page": "next",
+   "is_interactive": true
+  },
+  "NextSwing.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1450,
+   "title": "Proposed light: Swing",
+   "page": "next",
+   "is_interactive": true
+  },
+  "NextStock.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 1751,
+   "title": "Proposed light: A stock you are in",
+   "page": "next",
+   "is_interactive": true
+  },
+  "NextMarkets.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 1098,
+   "title": "Proposed light: Markets",
+   "page": "next",
+   "is_interactive": true
+  },
+  "NextDarkToday.dc.html": {
+   "x": 0,
+   "y": 2191,
+   "w": 390,
+   "h": 1319,
+   "title": "Proposed dark: Today, something to do",
+   "page": "next",
+   "is_interactive": true
+  },
+  "NextDarkQuiet.dc.html": {
+   "x": 470,
+   "y": 2191,
+   "w": 390,
+   "h": 901,
+   "title": "Proposed dark: Today, nothing to do",
+   "page": "next",
+   "is_interactive": true
+  },
+  "NextDarkPortfolio.dc.html": {
+   "x": 940,
+   "y": 2191,
+   "w": 390,
+   "h": 1161,
+   "title": "Proposed dark: Portfolio",
+   "page": "next",
+   "is_interactive": true
+  },
+  "NextDarkSwing.dc.html": {
+   "x": 1410,
+   "y": 2191,
+   "w": 390,
+   "h": 1450,
+   "title": "Proposed dark: Swing",
+   "page": "next",
+   "is_interactive": true
+  },
+  "NextDarkStock.dc.html": {
+   "x": 1880,
+   "y": 2191,
+   "w": 390,
+   "h": 1751,
+   "title": "Proposed dark: A stock you are in",
+   "page": "next",
+   "is_interactive": true
+  },
+  "NextDarkMarkets.dc.html": {
+   "x": 2350,
+   "y": 2191,
+   "w": 390,
+   "h": 1098,
+   "title": "Proposed dark: Markets",
+   "page": "next",
+   "is_interactive": true
+  },
+  "SignalNow.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1420,
+   "title": "Now",
+   "page": "signal",
+   "is_interactive": true
+  },
+  "SignalStock.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1120,
+   "title": "A stock you own",
+   "page": "signal",
+   "is_interactive": true
+  },
+  "AgendaDay.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1230,
+   "title": "Agenda: Opening screen",
+   "page": "scratch",
+   "is_interactive": true
+  },
+  "AgendaStock.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1120,
+   "title": "Agenda: A stock you own",
+   "page": "scratch",
+   "is_interactive": true
+  },
+  "MapHome.dc.html": {
+   "x": 1100,
+   "y": 0,
+   "w": 390,
+   "h": 1010,
+   "title": "Map: Opening screen",
+   "page": "scratch",
+   "is_interactive": true
+  },
+  "MapStock.dc.html": {
+   "x": 1570,
+   "y": 0,
+   "w": 390,
+   "h": 1060,
+   "title": "Map: A stock you own",
+   "page": "scratch",
+   "is_interactive": true
+  },
+  "SignalMarkets.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1525,
+   "title": "Markets",
+   "page": "signal",
+   "is_interactive": true
+  },
+  "SignalMixed.dc.html": {
+   "x": 1570,
+   "y": 0,
+   "w": 390,
+   "h": 1420,
+   "title": "Now, with automatic and paper trades",
+   "page": "signal",
+   "is_interactive": true
+  },
+  "SignalOwn.dc.html": {
+   "x": 2040,
+   "y": 0,
+   "w": 390,
+   "h": 1660,
+   "title": "Own: stocks, funds, gold and silver",
+   "page": "signal",
+   "is_interactive": true
+  },
+  "SignalStrategy.dc.html": {
+   "x": 2510,
+   "y": 0,
+   "w": 390,
+   "h": 1560,
+   "title": "A strategy: test, paper, real money",
+   "page": "signal",
+   "is_interactive": true
+  },
+  "SignalFund.dc.html": {
+   "x": 2980,
+   "y": 0,
+   "w": 390,
+   "h": 1340,
+   "title": "A mutual fund with a SIP",
+   "page": "signal",
+   "is_interactive": true
+  },
+  "SignalEtf.dc.html": {
+   "x": 3450,
+   "y": 0,
+   "w": 390,
+   "h": 1280,
+   "title": "An ETF, evaluated",
+   "page": "signal",
+   "is_interactive": true
+  },
+  "YardMineWhy.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1020,
+   "h": 1835,
+   "title": "Mine, explained",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardStockWhy.dc.html": {
+   "x": 1100,
+   "y": 0,
+   "w": 1020,
+   "h": 1380,
+   "title": "A stock you trade, explained",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardParts.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 1280,
+   "h": 1250,
+   "title": "The parts",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardDesktop.dc.html": {
+   "x": 3560,
+   "y": 0,
+   "w": 1280,
+   "h": 1040,
+   "title": "Desktop",
+   "page": "yard",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "YardMine.dc.html": {
+   "x": 0,
+   "y": 2355,
+   "w": 390,
+   "h": 1760,
+   "title": "Mine",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardQuiet.dc.html": {
+   "x": 470,
+   "y": 2355,
+   "w": 390,
+   "h": 930,
+   "title": "Mine, on a quiet day",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardWatching.dc.html": {
+   "x": 940,
+   "y": 2355,
+   "w": 390,
+   "h": 950,
+   "title": "Watching",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardMarket.dc.html": {
+   "x": 1410,
+   "y": 2355,
+   "w": 390,
+   "h": 1565,
+   "title": "Market",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardStrategies.dc.html": {
+   "x": 1880,
+   "y": 2355,
+   "w": 390,
+   "h": 780,
+   "title": "Strategies",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardSearch.dc.html": {
+   "x": 2350,
+   "y": 2355,
+   "w": 390,
+   "h": 760,
+   "title": "Search",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardTodo.dc.html": {
+   "x": 0,
+   "y": 4635,
+   "w": 390,
+   "h": 820,
+   "title": "To do, with automatic trading on",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardStop.dc.html": {
+   "x": 470,
+   "y": 4635,
+   "w": 390,
+   "h": 1080,
+   "title": "At a stop",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardBuy.dc.html": {
+   "x": 940,
+   "y": 4635,
+   "w": 390,
+   "h": 950,
+   "title": "Before buying",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardAdd.dc.html": {
+   "x": 1410,
+   "y": 4635,
+   "w": 390,
+   "h": 750,
+   "title": "Recording a purchase",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardSell.dc.html": {
+   "x": 1880,
+   "y": 4635,
+   "w": 390,
+   "h": 918,
+   "title": "What if I sell?",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardMetals.dc.html": {
+   "x": 2350,
+   "y": 4635,
+   "w": 390,
+   "h": 780,
+   "title": "Gold and silver, this week",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardSplit.dc.html": {
+   "x": 2820,
+   "y": 4635,
+   "w": 390,
+   "h": 780,
+   "title": "A bonus to confirm",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardYou.dc.html": {
+   "x": 3290,
+   "y": 4635,
+   "w": 390,
+   "h": 1400,
+   "title": "Your decisions",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardStock.dc.html": {
+   "x": 0,
+   "y": 6555,
+   "w": 390,
+   "h": 1380,
+   "title": "A stock you trade",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardLong.dc.html": {
+   "x": 470,
+   "y": 6555,
+   "w": 390,
+   "h": 1382,
+   "title": "A long-term stock",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardFund.dc.html": {
+   "x": 940,
+   "y": 6555,
+   "w": 390,
+   "h": 1215,
+   "title": "A mutual fund with a SIP",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardEtf.dc.html": {
+   "x": 1410,
+   "y": 6555,
+   "w": 390,
+   "h": 1135,
+   "title": "An ETF",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardStrategy.dc.html": {
+   "x": 1880,
+   "y": 6555,
+   "w": 390,
+   "h": 1160,
+   "title": "A strategy",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardChart.dc.html": {
+   "x": 2350,
+   "y": 6555,
+   "w": 390,
+   "h": 806,
+   "title": "The full chart",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardScan.dc.html": {
+   "x": 0,
+   "y": 8457,
+   "w": 390,
+   "h": 880,
+   "title": "A scan",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardScanEdit.dc.html": {
+   "x": 470,
+   "y": 8457,
+   "w": 390,
+   "h": 792,
+   "title": "Your own scan",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardTest.dc.html": {
+   "x": 940,
+   "y": 8457,
+   "w": 390,
+   "h": 1128,
+   "title": "A test on past prices",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardCode.dc.html": {
+   "x": 0,
+   "y": 10105,
+   "w": 390,
+   "h": 780,
+   "title": "Signing in",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardFirst.dc.html": {
+   "x": 470,
+   "y": 10105,
+   "w": 390,
+   "h": 848,
+   "title": "The first opening",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardImport.dc.html": {
+   "x": 940,
+   "y": 10105,
+   "w": 390,
+   "h": 831,
+   "title": "Importing",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardAccounts.dc.html": {
+   "x": 1410,
+   "y": 10105,
+   "w": 390,
+   "h": 780,
+   "title": "Accounts",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardSettings.dc.html": {
+   "x": 1880,
+   "y": 10105,
+   "w": 390,
+   "h": 872,
+   "title": "Settings",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardLimits.dc.html": {
+   "x": 2350,
+   "y": 10105,
+   "w": 390,
+   "h": 995,
+   "title": "Risk and limits",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardData.dc.html": {
+   "x": 2820,
+   "y": 10105,
+   "w": 390,
+   "h": 852,
+   "title": "Prices and data",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardTax.dc.html": {
+   "x": 3290,
+   "y": 10105,
+   "w": 390,
+   "h": 947,
+   "title": "Tax",
+   "page": "yard",
+   "is_interactive": true
+  },
+  "YardMineDark.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1760,
+   "title": "Mine, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardQuietDark.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 930,
+   "title": "Mine, on a quiet day, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardWatchingDark.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 950,
+   "title": "Watching, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardMarketDark.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1565,
+   "title": "Market, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardStrategiesDark.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 780,
+   "title": "Strategies, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardSearchDark.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 760,
+   "title": "Search, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardTodoDark.dc.html": {
+   "x": 0,
+   "y": 2280,
+   "w": 390,
+   "h": 820,
+   "title": "To do, with automatic trading on, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardStopDark.dc.html": {
+   "x": 470,
+   "y": 2280,
+   "w": 390,
+   "h": 1080,
+   "title": "At a stop, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardBuyDark.dc.html": {
+   "x": 940,
+   "y": 2280,
+   "w": 390,
+   "h": 950,
+   "title": "Before buying, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardAddDark.dc.html": {
+   "x": 1410,
+   "y": 2280,
+   "w": 390,
+   "h": 750,
+   "title": "Recording a purchase, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardSellDark.dc.html": {
+   "x": 1880,
+   "y": 2280,
+   "w": 390,
+   "h": 918,
+   "title": "What if I sell?, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardMetalsDark.dc.html": {
+   "x": 2350,
+   "y": 2280,
+   "w": 390,
+   "h": 780,
+   "title": "Gold and silver, this week, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardSplitDark.dc.html": {
+   "x": 2820,
+   "y": 2280,
+   "w": 390,
+   "h": 780,
+   "title": "A bonus to confirm, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardYouDark.dc.html": {
+   "x": 3290,
+   "y": 2280,
+   "w": 390,
+   "h": 1400,
+   "title": "Your decisions, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardStockDark.dc.html": {
+   "x": 0,
+   "y": 4200,
+   "w": 390,
+   "h": 1380,
+   "title": "A stock you trade, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardLongDark.dc.html": {
+   "x": 470,
+   "y": 4200,
+   "w": 390,
+   "h": 1382,
+   "title": "A long-term stock, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardFundDark.dc.html": {
+   "x": 940,
+   "y": 4200,
+   "w": 390,
+   "h": 1215,
+   "title": "A mutual fund with a SIP, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardEtfDark.dc.html": {
+   "x": 1410,
+   "y": 4200,
+   "w": 390,
+   "h": 1135,
+   "title": "An ETF, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardStrategyDark.dc.html": {
+   "x": 1880,
+   "y": 4200,
+   "w": 390,
+   "h": 1160,
+   "title": "A strategy, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardChartDark.dc.html": {
+   "x": 2350,
+   "y": 4200,
+   "w": 390,
+   "h": 806,
+   "title": "The full chart, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardScanDark.dc.html": {
+   "x": 0,
+   "y": 6102,
+   "w": 390,
+   "h": 880,
+   "title": "A scan, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardScanEditDark.dc.html": {
+   "x": 470,
+   "y": 6102,
+   "w": 390,
+   "h": 792,
+   "title": "Your own scan, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardTestDark.dc.html": {
+   "x": 940,
+   "y": 6102,
+   "w": 390,
+   "h": 1128,
+   "title": "A test on past prices, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardCodeDark.dc.html": {
+   "x": 0,
+   "y": 7750,
+   "w": 390,
+   "h": 780,
+   "title": "Signing in, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardFirstDark.dc.html": {
+   "x": 470,
+   "y": 7750,
+   "w": 390,
+   "h": 848,
+   "title": "The first opening, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardImportDark.dc.html": {
+   "x": 940,
+   "y": 7750,
+   "w": 390,
+   "h": 831,
+   "title": "Importing, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardAccountsDark.dc.html": {
+   "x": 1410,
+   "y": 7750,
+   "w": 390,
+   "h": 780,
+   "title": "Accounts, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardSettingsDark.dc.html": {
+   "x": 1880,
+   "y": 7750,
+   "w": 390,
+   "h": 872,
+   "title": "Settings, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardLimitsDark.dc.html": {
+   "x": 2350,
+   "y": 7750,
+   "w": 390,
+   "h": 995,
+   "title": "Risk and limits, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardDataDark.dc.html": {
+   "x": 2820,
+   "y": 7750,
+   "w": 390,
+   "h": 852,
+   "title": "Prices and data, dark",
+   "page": "yarddark",
+   "is_interactive": true
+  },
+  "YardTaxDark.dc.html": {
+   "x": 3290,
+   "y": 7750,
+   "w": 390,
+   "h": 947,
+   "title": "Tax, dark",
+   "page": "yarddark",
+   "is_interactive": true
   }
  },
  "order": [
@@ -119,7 +950,97 @@
   "FinalDarkStock2.dc.html",
   "FinalDarkSwing2.dc.html",
   "FinalDarkMore2.dc.html",
-  "FinalDarkDesktop2.dc.html"
+  "FinalDarkDesktop2.dc.html",
+  "NextToday.dc.html",
+  "NextQuiet.dc.html",
+  "NextPortfolio.dc.html",
+  "NextSwing.dc.html",
+  "NextStock.dc.html",
+  "NextMarkets.dc.html",
+  "NextDarkToday.dc.html",
+  "NextDarkQuiet.dc.html",
+  "NextDarkPortfolio.dc.html",
+  "NextDarkSwing.dc.html",
+  "NextDarkStock.dc.html",
+  "NextDarkMarkets.dc.html",
+  "SignalNow.dc.html",
+  "SignalStock.dc.html",
+  "AgendaDay.dc.html",
+  "AgendaStock.dc.html",
+  "MapHome.dc.html",
+  "MapStock.dc.html",
+  "SignalMarkets.dc.html",
+  "SignalMixed.dc.html",
+  "SignalOwn.dc.html",
+  "SignalStrategy.dc.html",
+  "SignalFund.dc.html",
+  "SignalEtf.dc.html",
+  "YardMine.dc.html",
+  "YardTodo.dc.html",
+  "YardMarket.dc.html",
+  "YardStock.dc.html",
+  "YardStrategy.dc.html",
+  "YardFund.dc.html",
+  "YardEtf.dc.html",
+  "YardDesktop.dc.html",
+  "YardQuiet.dc.html",
+  "YardStop.dc.html",
+  "YardBuy.dc.html",
+  "YardYou.dc.html",
+  "YardMineWhy.dc.html",
+  "YardStockWhy.dc.html",
+  "YardParts.dc.html",
+  "YardWatching.dc.html",
+  "YardStrategies.dc.html",
+  "YardSearch.dc.html",
+  "YardAdd.dc.html",
+  "YardMineDark.dc.html",
+  "YardStockDark.dc.html",
+  "YardSell.dc.html",
+  "YardMetals.dc.html",
+  "YardSplit.dc.html",
+  "YardLong.dc.html",
+  "YardChart.dc.html",
+  "YardScan.dc.html",
+  "YardScanEdit.dc.html",
+  "YardTest.dc.html",
+  "YardCode.dc.html",
+  "YardFirst.dc.html",
+  "YardImport.dc.html",
+  "YardAccounts.dc.html",
+  "YardSettings.dc.html",
+  "YardLimits.dc.html",
+  "YardData.dc.html",
+  "YardTax.dc.html",
+  "YardQuietDark.dc.html",
+  "YardWatchingDark.dc.html",
+  "YardMarketDark.dc.html",
+  "YardStrategiesDark.dc.html",
+  "YardSearchDark.dc.html",
+  "YardTodoDark.dc.html",
+  "YardStopDark.dc.html",
+  "YardBuyDark.dc.html",
+  "YardAddDark.dc.html",
+  "YardSellDark.dc.html",
+  "YardMetalsDark.dc.html",
+  "YardSplitDark.dc.html",
+  "YardYouDark.dc.html",
+  "YardLongDark.dc.html",
+  "YardFundDark.dc.html",
+  "YardEtfDark.dc.html",
+  "YardStrategyDark.dc.html",
+  "YardChartDark.dc.html",
+  "YardScanDark.dc.html",
+  "YardScanEditDark.dc.html",
+  "YardTestDark.dc.html",
+  "YardCodeDark.dc.html",
+  "YardFirstDark.dc.html",
+  "YardImportDark.dc.html",
+  "YardAccountsDark.dc.html",
+  "YardSettingsDark.dc.html",
+  "YardLimitsDark.dc.html",
+  "YardDataDark.dc.html",
+  "YardTaxDark.dc.html"
  ],
  "notes": {
   "final-light": {
@@ -137,6 +1058,142 @@
    "kind": "title1",
    "maxW": 1800,
    "page": "final"
+  },
+  "next-light": {
+   "x": 0,
+   "y": -300,
+   "text": "Proposed, light",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "next"
+  },
+  "next-dark": {
+   "x": 0,
+   "y": 1891,
+   "text": "Proposed, dark",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "next"
+  },
+  "signal-today": {
+   "x": 0,
+   "y": -300,
+   "text": "Works with the app as it is",
+   "kind": "title1",
+   "maxW": 1330,
+   "page": "signal"
+  },
+  "signal-later": {
+   "x": 1570,
+   "y": -300,
+   "text": "Needs parts that are not built yet, made-up results",
+   "kind": "title1",
+   "maxW": 2270,
+   "page": "signal"
+  },
+  "scratch-agenda": {
+   "x": 0,
+   "y": -300,
+   "text": "Agenda: a to-do list with dates",
+   "kind": "title1",
+   "maxW": 860,
+   "page": "scratch"
+  },
+  "scratch-map": {
+   "x": 1100,
+   "y": -300,
+   "text": "Map: all you own in one picture",
+   "kind": "title1",
+   "maxW": 860,
+   "page": "scratch"
+  },
+  "yard-why": {
+   "x": 0,
+   "y": -300,
+   "text": "Why everything is where it is",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "yard"
+  },
+  "yard-lists": {
+   "x": 0,
+   "y": 2055,
+   "text": "The four lists, and search",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "yard"
+  },
+  "yard-think": {
+   "x": 0,
+   "y": 4335,
+   "text": "Deciding",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "yard"
+  },
+  "yard-thing": {
+   "x": 0,
+   "y": 6255,
+   "text": "One kind of page for everything",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "yard"
+  },
+  "yard-find": {
+   "x": 0,
+   "y": 8157,
+   "text": "Finding and testing",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "yard"
+  },
+  "yard-set": {
+   "x": 0,
+   "y": 9805,
+   "text": "Starting, settings and tax",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "yard"
+  },
+  "yarddark-lists": {
+   "x": 0,
+   "y": -300,
+   "text": "The four lists, and search",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "yarddark"
+  },
+  "yarddark-think": {
+   "x": 0,
+   "y": 1980,
+   "text": "Deciding",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "yarddark"
+  },
+  "yarddark-thing": {
+   "x": 0,
+   "y": 3900,
+   "text": "One kind of page for everything",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "yarddark"
+  },
+  "yarddark-find": {
+   "x": 0,
+   "y": 5802,
+   "text": "Finding and testing",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "yarddark"
+  },
+  "yarddark-set": {
+   "x": 0,
+   "y": 7450,
+   "text": "Starting, settings and tax",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "yarddark"
   }
  },
  "designSystems": []
