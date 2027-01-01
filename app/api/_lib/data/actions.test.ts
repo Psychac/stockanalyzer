@@ -36,13 +36,23 @@ describe("NSE's list", () => {
     expect(kinds('Face Value Split')).toEqual(['other'])
     expect(kinds('Annual General Meeting/Dividend - Rs 12 Per Share')).toEqual([])
   })
+  it('reads the lists of SME companies and of funds, each event once', () => {
+    const r = (symbol: string, series: string, exDate: string, subject: string, isin: string) => ({ symbol, series, exDate, subject, isin })
+    const sme = [r('CKKRETAIL', 'SM', '08-Dec-2026', 'BONUS 5:1', '488453'), r('PSRAJ', 'SM', '24-Jul-2026', 'FACE VALUE SPLIT (SUB-DIVISION) - FROM RS10/- PER SHARE TO RS 2/- PER SHARE', '477059')]
+    const mf = ['EQ', 'BL'].map(s => r('GOLDADD', s, '28-Aug-2026', 'Face Value Split (Sub-Division) - From Rs 10/- Per Unit To Re 1/- Per Unit', 'INF740KA1SW3'))
+    const twice = [{ ...sme[0], subject: 'Bonus 5:1' }]
+    const got = source.parse([sme, mf, twice].map(json => ({ status: 200, json })))
+    expect(got.map(l => [l.symbol, l.actions.map(actionWords).join()])).toEqual([['CKKRETAIL', 'Bonus 5:1'], ['PSRAJ', 'Split, ₹10 to ₹2'], ['GOLDADD', 'Split, ₹10 to ₹1']])
+  })
   it('refuses an answer that is not a list, and part of a list', () => {
     expect(() => parseActions({ message: 'no' })).toThrow(/not a list/)
     expect(() => parseActions([{ symbol: 'A' }])).toThrow(/unexpected fields/)
     expect(() => source.parse([{ status: 200, json: [] }, { status: 403, json: null }])).toThrow('HTTP 403')
   })
   it('asks for a long time in parts that leave no day out', () => {
-    const urls = actionUrls('2026-01-01', '2026-12-31').map(u => /from_date=(\S+)&to_date=(\S+)/.exec(u)!.slice(1))
+    const all = actionUrls('2026-01-01', '2026-12-31')
+    const urls = all.filter(u => u.includes('index=equities')).map(u => /from_date=(\S+)&to_date=(\S+)/.exec(u)!.slice(1))
+    expect(all.filter(u => !u.includes('index=equities')).map(u => u.split('?')[1])).toEqual(['index=sme&from_date=01-01-2026&to_date=31-12-2026', 'index=mf&from_date=01-01-2026&to_date=31-12-2026'])
     expect(urls).toHaveLength(5)
     expect([urls[0], urls[1][0], urls.at(-1)![1]]).toEqual([['01-01-2026', '31-03-2026'], '01-04-2026', '31-12-2026'])
   })
@@ -155,7 +165,7 @@ describe('the nightly job', () => {
     expect(describeRun(r).warnings).toContainEqual(expect.stringMatching(/^NSE SBCL, 2026-12-24: "Bonus 2:1" is listed/))
     const delta = store.manifest()!.deltas.find(x => x.date === '2026-12-24')!
     expect((await store.getJson<DayRow[]>(delta.file))![0].f).toEqual([1, 3, 'Bonus 2:1'])
-    expect(d.asked).toHaveLength(1)
+    expect(d.asked.map(u => /index=(\w+)/.exec(u)![1])).toEqual(['equities', 'sme', 'mf'])
     const again = on('24', listed)
     await run(again)
     expect(again.asked).toEqual([])

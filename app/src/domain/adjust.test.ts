@@ -54,13 +54,21 @@ describe('when the list and the previous close disagree', () => {
     expect(r.factors).toMatchObject([{ num: 1, den: 2, actions: [] }])
     expect(r.doubts).toMatchObject([{ why: 'unlisted', listed: null, reported: 0.5, used: 0.5 }])
   })
-  it('takes a demerger from the previous close, and says when that did not move', () => {
+  it('takes a demerger from the previous close, or from the opening price when that did not move', () => {
     const demerger: Action = { kind: 'other', exDate: date(1), what: 'Demerger' }
     const moved = factorsOf(daysOf([[10000, 10000, 10000], [8000, 8000, 8000]]), [demerger])
     expect(moved.factors).toMatchObject([{ num: 4, den: 5 }])
     expect(moved.doubts).toEqual([])
     const still = factorsOf(daysOf([[10000, 10000, 10000], [8000, 8000, 10000]]), [demerger])
-    expect(still).toMatchObject({ factors: [], doubts: [{ why: 'no-factor' }] })
+    expect(still.factors).toMatchObject([{ num: 4, den: 5 }])
+    expect(still.doubts).toMatchObject([{ why: 'opened', listed: null, reported: 1, used: 0.8 }])
+    // INDIAGLYCO on 2 Sep 2026: 1111.70, then opened at 225 and closed at 236.20. The day itself was up 5%.
+    expect(factorsOf(daysOf([[111170, 111170, 111170], [22500, 23620, 111170]]), [demerger]).factors).toMatchObject([{ num: 2250, den: 11117 }])
+  })
+  it('does not take an opening price for a demerger that shows no fall, or for a rights issue', () => {
+    const other = (what: string): Action => ({ kind: 'other', exDate: date(1), what })
+    expect(factorsOf(daysOf([[10000, 10000, 10000], [10100, 10000, 10000]]), [other('Demerger')])).toMatchObject({ factors: [], doubts: [{ why: 'no-factor' }] })
+    expect(factorsOf(daysOf([[10000, 10000, 10000], [8000, 8000, 10000]]), [other('Rights 3:5 @ Premium Rs 45/-')])).toMatchObject({ factors: [], doubts: [{ why: 'no-factor' }] })
   })
   it('ignores a previous close that is missing or absurd', () => {
     expect(factorsOf(daysOf([[10000, 10000, 10000], [10100, 10100, 0], [10100, 10100, 1]]), [])).toEqual({ factors: [], doubts: [] })

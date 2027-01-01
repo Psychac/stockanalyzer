@@ -7,7 +7,6 @@ import { afterClose, latestOf } from './refresh.js'
 import { buildSearchIndex, enrichHistory, enrichRow, type Meta } from './meta.js'
 import { buildSurveillance } from './surveillance.js'
 import { emptyManifest, type FileRef, type Manifest, type Store } from './store.js'
-import { isSme } from '../../../src/domain/board.js'
 import { holidayOn, isTradingDay, isWeekend } from '../../../src/domain/calendar.js'
 import { DEFAULT_CONFIG, type MarketConfig } from '../../../src/config/schema.js'
 import { registry } from '../registry.js'
@@ -418,7 +417,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
     opts.onDay?.(d)
     const files = await Promise.all(pending.map(async source => ({ id: source.id, ex: source.exchange, day: await fetchDay(deps, source, d, config) })))
     if (!actions && files.some(f => f.day.kind === 'rows')) await readActions(d)
-    // NSE first, so that BSE rows find their company there. NSE's list has main-board companies only.
+    // NSE first, so that BSE rows find their company there.
     const onNse = new Set(files.flatMap(f => (f.ex === 'NSE' && f.day.kind === 'rows' ? f.day.rows.flatMap(r => enrichRow(r, meta).isin?.slice(0, 9) ?? []) : [])))
     for (const { id, ex, day } of files) {
       if (day.kind === 'error') {
@@ -429,7 +428,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
       report({ id, day: d })
       let kept = admissible(h[ex], day.rows.map(r => enrichRow(r, meta)), config.admitTurnover)
       if (actions?.list) {
-        const marked = markRows(h[ex], d, kept, actions.list, r => !(r.b && isSme(r.b)) && (ex === 'NSE' || (!!r.isin && onNse.has(r.isin.slice(0, 9)))))
+        const marked = markRows(h[ex], d, kept, actions.list, r => ex === 'NSE' || (!!r.isin && onNse.has(r.isin.slice(0, 9))))
         kept = marked.rows
         doubts.push(...marked.doubts)
       }

@@ -88,7 +88,7 @@ export type SyncKind = 'snapshot' | 'deltas' | 'none'
  */
 export async function syncExchange(
   ex: Exchange, m: Manifest, cache: MarketCache, net: Net, onBytes?: (loaded: number, total: number) => void,
-): Promise<{ history: History; date: string; kind: SyncKind } | null> {
+): Promise<{ history: History; date: string; rev: number; kind: SyncKind } | null> {
   const snap = m.snapshots[ex]
   const target = latestOf(m, ex)
   if (!snap || !target) return null
@@ -109,20 +109,20 @@ export async function syncExchange(
 
   // A snapshot rewritten with the same date (new metadata) has a higher rev: a cache built from an older rev must not be reused.
   const current = !!cached && (cached.rev ?? 0) >= (snap.rev ?? 0)
-  if (cached && current && cached.date === target) return { history: cached.history, date: cached.date, kind: 'none' }
+  if (cached && current && cached.date === target) return { history: cached.history, date: cached.date, rev: cached.rev ?? 0, kind: 'none' }
   // Deltas continue from the snapshot, so a cache at or after the snapshot date can be brought forward with them alone.
   if (cached && current && cached.date >= snap.date) {
     const h = cached.history
     await applyDeltas(h, cached.date)
     const date = h.dates[h.dates.length - 1] ?? cached.date
     await cache.put(ex, h, date, snap.rev ?? 0)
-    return { history: h, date, kind: 'deltas' }
+    return { history: h, date, rev: snap.rev ?? 0, kind: 'deltas' }
   }
   const h = await net.gz<History>(url(snap.file), onBytes)
   await applyDeltas(h, snap.date)
   const date = h.dates[h.dates.length - 1] ?? snap.date
   await cache.put(ex, h, date, snap.rev ?? 0)
-  return { history: h, date, kind: 'snapshot' }
+  return { history: h, date, rev: snap.rev ?? 0, kind: 'snapshot' }
 }
 
 /** Says so when one exchange's prices are older than the other's. Null when they are of the same day. */

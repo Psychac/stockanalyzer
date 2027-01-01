@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { PRESETS, presetsWith } from '../domain/presets'
 import { sortLevels } from '../indices'
@@ -31,6 +33,15 @@ describe('config document', () => {
     expect(others('gold, silver, nasdaq, s&p 500, hang seng, fang, msci')).toEqual(DEFAULT_CONFIG.tax.words.other)
     expect(DEFAULT_CONFIG.tax.words.other).not.toContain('msci')
     expect(others('gold, msci')).toEqual(['gold', 'msci'])
+  })
+  it('gives a saved copy of the old list of what funds follow the new one, and keeps a list of your own', () => {
+    // As it was built in on 31 Dec 2026, cut from that version of the file.
+    const old = readFileSync(fileURLToPath(new URL('./follows-2026.yaml', import.meta.url)), 'utf8')
+    const follows = (yaml: string) => { const r = parseConfig(yaml); return r.ok && r.config.funds.follows }
+    expect(follows(old)).toEqual(DEFAULT_CONFIG.funds.follows)
+    const own = follows(old.replace('"cpse"', '"cpse", "mine"'))
+    expect(own).not.toEqual(DEFAULT_CONFIG.funds.follows)
+    expect(own).toHaveLength(42)
   })
   it('refuses a broker without rates', () => {
     expect(error('charges:\n  broker: nobody\n')).toBe('Line 2: charges.broker: there are no rates for "nobody" under brokers')

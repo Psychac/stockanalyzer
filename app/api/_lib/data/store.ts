@@ -1,5 +1,5 @@
 import { gunzipSync, gzipSync } from 'node:zlib'
-import { del, list, put } from '@vercel/blob'
+import { BlobNotFoundError, del, head, put } from '@vercel/blob'
 import type { Exchange, Part } from './history.js'
 
 /** `rev` counts rewrites of the published files; a client whose cache has a lower rev downloads again even for the same date. */
@@ -57,37 +57,50 @@ export interface Store {
 
 const gz = (v: unknown) => gzipSync(Buffer.from(JSON.stringify(v)), { level: 9 })
 
+/** A read or write that hangs would otherwise hold the whole job until the host ends it. */
+const PATIENCE = 30_000, TRIES = 3
+
+/**
+ * Files are looked up by name, never listed: a list counts as one of the 2,000 advanced operations a month, like an upload, and a
+ * lookup does not. Deleting is free.
+ */
 export function blobStore(token?: string): Store {
   const opts = token ? { token } : {}
-  const find = async (pathname: string) => (await list({ prefix: pathname, limit: 5, ...opts })).blobs.find(b => b.pathname === pathname)
+  /** Null only when there is no such file. Anything else throws, so that a fault is never taken for a missing file. */
+  const read = async (pathname: string): Promise<Buffer | null> => {
+    for (let attempt = 1; ; attempt++) {
+      const abortSignal = AbortSignal.timeout(PATIENCE)
+      try {
+        const { url } = await head(pathname, { ...opts, abortSignal })
+        const res = await fetch(`${url}?t=${Date.now()}`, { signal: abortSignal })
+        if (!res.ok) throw new Error(`${pathname} could not be read: HTTP ${res.status}`)
+        return Buffer.from(await res.arrayBuffer())
+      } catch (e) {
+        if (e instanceof BlobNotFoundError) return null
+        if (attempt === TRIES) throw e
+      }
+    }
+  }
   return {
     async getManifest() {
-      const b = await find('data/manifest.json')
-      if (!b) return null
-      const res = await fetch(`${b.url}?t=${Date.now()}`)
-      return res.ok ? ((await res.json()) as Manifest) : null
+      const b = await read('data/manifest.json')
+      return b && (JSON.parse(b.toString('utf8')) as Manifest)
     },
     async putManifest(m) {
       // Short CDN lifetime: clients should see a new day within minutes, but a burst of clients should not all reach the origin.
-      await put('data/manifest.json', JSON.stringify(m), { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 300, ...opts })
+      await put('data/manifest.json', JSON.stringify(m), { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 300, abortSignal: AbortSignal.timeout(PATIENCE), ...opts })
     },
     async getJson<T>(file: string) {
-      const b = await find(`data/${file}`)
-      if (!b) return null
-      const res = await fetch(`${b.url}?t=${Date.now()}`)
-      return res.ok ? (JSON.parse(gunzipSync(Buffer.from(await res.arrayBuffer())).toString('utf8')) as T) : null
+      const b = await read(`data/${file}`)
+      return b && (JSON.parse(gunzipSync(b).toString('utf8')) as T)
     },
     async putJson(file, value, maxAge = 31_536_000) {
       // Files are immutable per name (dated), so they can be cached for a long time.
-      const r = await put(`data/${file}`, gz(value), { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/octet-stream', cacheControlMaxAge: maxAge, ...opts })
+      const r = await put(`data/${file}`, gz(value), { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/octet-stream', cacheControlMaxAge: maxAge, abortSignal: AbortSignal.timeout(2 * PATIENCE), ...opts })
       return r.url
     },
     async remove(files) {
-      if (!files.length) return
-      const names = new Set(files.map(f => `data/${f}`))
-      const all = (await list({ prefix: 'data/', limit: 1000, ...opts })).blobs
-      const urls = all.filter(b => names.has(b.pathname)).map(b => b.url)
-      if (urls.length) await del(urls, opts)
+      if (files.length) await del(files.map(f => `data/${f}`), opts)
     },
   }
 }

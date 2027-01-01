@@ -30,6 +30,8 @@ export interface Doubt {
     | 'differs'
     /** A rights issue or demerger is listed, but the previous close did not move. */
     | 'no-factor'
+    /** A demerger is listed, but the previous close did not move. The opening price was used. */
+    | 'opened'
   listed: number | null
   reported: number
   used: number
@@ -65,6 +67,8 @@ function fractionOf(a: Action): Fraction | null {
 const SAME = 0.0005
 /** Beyond these a reported previous close is a mistake, not an event. */
 const LEAST = 0.01, MOST = 100
+/** What is left of a company after a demerger trades from a price found in an auction that morning, so the opening tells its size. */
+const DEMERGER = /de-?merger|spin.?off/i
 /** Prices moved in steps of 5 paise before April 2025, whatever the price. */
 const OLD_STEP = 5
 
@@ -94,7 +98,11 @@ export function factorOn(last: number, day: RawDay, actions: Action[]): { factor
       why = 'differs'
     }
   } else if (moved && !unpriced) why = 'unlisted'
-  else if (unpriced && !moved) why = 'no-factor'
+  else if (unpriced && !moved) {
+    const parted = actions.every(a => a.kind === 'other' && DEMERGER.test(a.what)) && day.o > 0 && day.o < last && day.o / last > LEAST
+    if (parted) used = times(ONE, [day.o, last])
+    why = parted ? 'opened' : 'no-factor'
+  }
 
   const value = ([n, d]: Fraction) => n / d
   return {

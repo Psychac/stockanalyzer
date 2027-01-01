@@ -33,7 +33,7 @@ export function parseActions(json: unknown): Listed[] {
   for (const r of json as { symbol?: unknown; series?: unknown; exDate?: unknown; subject?: unknown; isin?: unknown }[]) {
     if (typeof r?.symbol !== 'string' || typeof r.subject !== 'string' || typeof r.exDate !== 'string') throw new Error('the list has unexpected fields')
     const date = nseDate(r.exDate)
-    const key = `${r.symbol}|${r.exDate}|${r.subject}`
+    const key = `${r.symbol}|${r.exDate}|${r.subject}`.toLowerCase()
     if (!date || !SHARES.includes(String(r.series)) || seen.has(key)) continue
     seen.add(key)
     const actions = actionsIn(r.subject, date)
@@ -127,5 +127,6 @@ export function doubtWords(d: StockDoubt): string {
   const times = (x: number) => `${Math.round(x * 1000) / 1000}`
   if (d.why === 'unlisted') return `${at}: the previous close was changed (times ${times(d.reported)}), but NSE's list has nothing for it. The change was used.`
   if (d.why === 'no-factor') return `${at}: "${d.what}" is listed, but the previous close did not change, so older prices are as they were.`
+  if (d.why === 'opened') return `${at}: "${d.what}" is listed without terms, and the previous close did not change. The opening price was used (times ${times(d.used)}).`
   return `${at}: "${d.what}" is listed (times ${times(d.listed!)}), but the previous close says times ${times(d.reported)}. ${d.used === d.listed ? 'The list was used' : 'The previous close was used'}, as trading opened nearer to it.`
 }

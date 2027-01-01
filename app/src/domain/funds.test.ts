@@ -20,6 +20,11 @@ describe('what a fund follows', () => {
     expect(of('X', 'Some Nifty PSU Bank ETF')).toBe('PSU Bank')
     expect(of('X', 'Some Gold and Silver ETF')).toBe('Gold and silver together')
   })
+  it('is known for funds whose symbol is short for it, from NSE\'s list of 1 Jan 2027', () => {
+    const all = { GROWWSLVR: 'Silver', HDFCNIFBAN: 'Bank', ABSLBANETF: 'Bank', HDFCNIFIT: 'IT', SBIIT: 'IT', HDFCSML250: 'Smallcap', HDFCNIMEG: 'Metal', GROWWDEFNC: 'Defence', GROWWRLTY: 'Realty', SBIEQLWT50: 'Equal weight', ICICIB22: 'Public sector companies', MOCAPITAL: 'Capital markets', GROWWCHEM: 'Chemicals', ELM250: 'Large and midcap', BIRLATOTAL: 'Nifty 500 and wider' }
+    expect(Object.fromEntries(Object.keys(all).map(s => [s, of(s)]))).toEqual(all)
+    expect([of('TECH', 'BIRLASLAMC - TECH'), of('IT', 'KOTAKMAMC - KOTAKIT'), of('MAHKTECH'), of('BFSI')]).toEqual(['IT', 'IT', 'Hang Seng Tech', 'Financial Services'])
+  })
   it('is not guessed otherwise', () => {
     expect(of('MOMSBELIEF')).toBeNull()
     expect(of('NEWETF', 'A New ETF')).toBeNull()
