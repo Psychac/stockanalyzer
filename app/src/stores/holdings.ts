@@ -4,6 +4,7 @@ import type { AccountCheck, Entry, Pool, PoolRecord } from '../../api/_lib/priva
 import { istDate } from '../domain/time'
 import { dateProblem, entryProblem, positionsOf, type Position } from '../domain/holdings'
 import type { BrokerRow, ImportChange, Stock } from '../domain/importing'
+import { eventEntries, type Due } from '../domain/ownSplits'
 import { keepListing, matchPasted, type PastedRow } from '../domain/pasting'
 import { resultOf } from '../domain/journal'
 import { uid } from '../domain/scanner'
@@ -55,6 +56,12 @@ export async function dateEntry(id: string, date: string): Promise<string | null
   const problem = dateProblem(get().entries, id, date, istDate(Date.now()))
   if (problem) return problem
   await record({ table: 'entries', op: 'put', value: { ...e, date } })
+  await loadHoldings()
+  return null
+}
+/** Let a holding follow a split or bonus, or say that its numbers were right already. */
+export async function answerSplit(p: Position, due: Due, follow: boolean): Promise<null> {
+  await record(...eventEntries(p, due, follow, Date.now()).map(value => ({ table: 'entries' as const, op: 'put' as const, value })))
   await loadHoldings()
   return null
 }

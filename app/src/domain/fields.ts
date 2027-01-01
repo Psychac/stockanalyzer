@@ -1,6 +1,6 @@
-import { registry } from '../../api/_lib/registry'
-import type { Indicator } from './indicator'
-import entries from './indicators/index'
+import { registry } from '../../api/_lib/registry.js'
+import type { Indicator } from './indicator.js'
+import entries from './indicators/index.js'
 
 export const INDICATORS = registry<Indicator>('indicator', entries)
 /** Everything a scanner rule can use. */

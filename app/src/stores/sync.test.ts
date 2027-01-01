@@ -23,8 +23,9 @@ import { loadConfig, setSettings, useConfig } from './config'
 import { deleteLayout, layoutsFor, loadLayouts, ownLayout, sameSetup, saveLayout, useLayouts } from './layouts'
 import { defaultItems } from '../domain/chartItems'
 import { planImport } from '../domain/importing'
-import { addEntry, applyImport, confirmAccount, forgetHoldings, loadHoldings, PASTED, removeEntry, setPool, useHoldings } from './holdings'
-import { addExit, addReview, addTrade, loadJournal, noteTrade, removeTrade, undoExit, useJournal } from './journal'
+import { holdingDue, tradeDue } from '../domain/ownSplits'
+import { addEntry, answerSplit, applyImport, confirmAccount, forgetHoldings, loadHoldings, PASTED, removeEntry, setPool, useHoldings } from './holdings'
+import { addExit, addReview, addTrade, answerTradeSplit, loadJournal, noteTrade, removeTrade, undoExit, useJournal } from './journal'
 import { signOutHere } from './app'
 import { syncNow, useSync } from './sync'
 import { addItem, loadWatchlist, removeItem, updateItem, useWatchlist } from './watchlist'
@@ -245,6 +246,27 @@ describe('holdings', () => {
     await sent()
     expect(await kept()).toHaveLength(1)
     expect(useHoldings.getState().positions).toMatchObject([{ quantity: 10 }])
+  })
+  it('follow a split once, though two devices answer, and go back when it is removed', async () => {
+    open()
+    const e = { date: '2026-06-10', factor: 0.2, what: 'Split, ₹10 to ₹2' }
+    await addEntry(buy)
+    const [p] = useHoldings.getState().positions
+    const due = holdingDue(p, [e], 25)!
+    await answerSplit(p, due, true)
+    await answerSplit(p, due, true)
+    await sent()
+    expect(await kept()).toHaveLength(2)
+    expect(useHoldings.getState().positions).toMatchObject([{ quantity: 50, costPaise: 3_000_000 }])
+    await removeEntry(useHoldings.getState().entries.find(x => x.side === 'split')!.id)
+    expect(useHoldings.getState().positions).toMatchObject([{ quantity: 10 }])
+    expect(await addTrade({ account: 'paper', instrumentId: 'NSE:TCS', name: 'TCS', strategy: null, opened: '2026-06-01', quantity: 10, amountPaise: 100_000, chargesPaise: 0, stopPaise: 9500, targetsPaise: [11_000], riskPaise: 5000, note: '' })).toBeNull()
+    const t = useJournal.getState().trades[0]
+    expect(await answerTradeSplit(t.id, tradeDue(t, [e], 25)!, true)).toBeNull()
+    await sent()
+    expect((await sync(server, [], true)).trades).toMatchObject([{ quantity: 50, stopPaise: 1900, splits: [{ date: '2026-06-10', get: 5, per: 1 }] }])
+    await removeTrade(t.id)
+    await sent()
   })
   it('refuse a sale of more than there is, and save nothing', async () => {
     expect(await addEntry({ ...buy, side: 'sell' })).toMatch(/10 more than you held in Groww/)

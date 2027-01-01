@@ -1,6 +1,7 @@
-import type { TaxConfig } from '../config/schema'
-import type { Position, Sale } from './holdings'
-import { longTermFrom } from './portfolio'
+import type { TaxConfig } from '../config/schema.js'
+import type { Position, Sale } from './holdings.js'
+import { isFund } from './isFund.js'
+import { longTermFrom } from './portfolio.js'
 
 /**
  * Gains of a financial year (April to March) and an estimate of the tax, for a person resident in India. Rates are in the config.
@@ -12,8 +13,6 @@ export type Kind = TaxConfig['kinds'][string]
 export type Group = 'equityLong' | 'equityShort' | 'otherLong' | 'slab' | 'intraday' | 'undated' | 'unmatched'
 export const GROUPS: Group[] = ['equityLong', 'equityShort', 'otherLong', 'slab', 'intraday', 'undated', 'unmatched']
 
-/** Funds have an ISIN that starts with INF, companies INE. Without one, only the name can tell. */
-export const isFund = (s: Pick<Sale, 'isin' | 'name'>) => (s.isin ? s.isin.startsWith('INF') : /\b(etf|bees)\b/i.test(s.name))
 export function kindOf(s: Pick<Sale, 'instrumentId' | 'isin' | 'name'>, cfg: Pick<TaxConfig, 'words' | 'kinds'>): Kind {
   if (cfg.kinds[s.instrumentId]) return cfg.kinds[s.instrumentId]
   if (!isFund(s)) return 'equity'

@@ -1,11 +1,11 @@
 import { z } from 'zod'
-import { isSme, isT2t } from './board'
-import { circuitLock, type Lock } from './circuit'
-import { watchNames } from './surveillance'
-import { UNCLASSIFIED, type Candle, type CandleSet, type Instrument, type Series, type Timeframe } from './types'
-import { FIELDS } from './fields'
-import type { EvalContext } from './indicator'
-import { istDate } from './time'
+import { isSme, isT2t } from './board.js'
+import { circuitLock, type Lock } from './circuit.js'
+import { watchNames } from './surveillance.js'
+import { UNCLASSIFIED, type Candle, type CandleSet, type Instrument, type Series, type Timeframe } from './types.js'
+import { FIELDS } from './fields.js'
+import type { EvalContext } from './indicator.js'
+import { istDate } from './time.js'
 
 /* ───────────────────────── Rule model ───────────────────────── */
 
@@ -147,11 +147,14 @@ export function makeContext(set: CandleSet, benchmark: CandleSet | null): EvalCo
 export function series(ctx: EvalContext, field: string, params: Record<string, number> = {}): Series {
   const def = FIELDS.get(field)
   if (!def) throw new Error(`Unknown field "${field}"`)
-  const full: Record<string, number> = {}
-  for (const p of def.params) full[p.name] = params[p.name] ?? p.default
-  const key = field + JSON.stringify(full)
+  // A backtest asks for each bar, so finding what is there already must be quick.
+  let key = field
+  for (const p of def.params) key += `|${params[p.name] ?? p.default}`
   let s = ctx.cache.get(key)
-  if (!s) { s = def.compute(ctx, full); ctx.cache.set(key, s) }
+  if (!s) {
+    s = def.compute(ctx, Object.fromEntries(def.params.map(p => [p.name, params[p.name] ?? p.default])))
+    ctx.cache.set(key, s)
+  }
   return s
 }
 
@@ -282,7 +285,7 @@ export function combineScore(factors: Factor[]): number | null {
 /* ───────────────────────── Running a scan ───────────────────────── */
 
 /** Left out for what kind of stock it is, or because that is not known: worth a mention, unlike a price outside the range. */
-export type LeftOut = 'sector' | 'sme' | 't2t' | 'locked' | 'watched' | 'unchecked'
+export type LeftOut = 'fund' | 'sector' | 'sme' | 't2t' | 'locked' | 'watched' | 'unchecked'
 
 export interface ScanResult {
   instrumentId: string
@@ -344,7 +347,8 @@ export function scanStock(config: ScannerConfig, set: CandleSet, benchmark: Cand
   else if (u.maxPrice !== null && close > u.maxPrice) excludedBy = `Price above ₹${u.maxPrice}`
   else if (u.minAvgTradedValueCr !== null && (avgTv === null || avgTv / 1e7 < u.minAvgTradedValueCr)) {
     excludedBy = avgTv === null ? 'Liquidity unknown' : `Avg traded value ₹${(avgTv / 1e7).toFixed(1)} Cr below minimum`
-  } else if (u.sectors.length && !u.sectors.includes(inst.sector)) {
+  } else if (inst.fund) { excludedBy = 'A fund, not a company'; leftOut = 'fund' }
+  else if (u.sectors.length && !u.sectors.includes(inst.sector)) {
     excludedBy = inst.sector === UNCLASSIFIED ? 'Sector not known' : `Sector ${inst.sector} not selected`
     if (inst.sector === UNCLASSIFIED) leftOut = 'sector'
   } else if (isSme(inst.board) && !u.includeSme) { excludedBy = 'SME stock'; leftOut = 'sme' }
@@ -372,7 +376,7 @@ const count = (n: NonNullable<ScanRun['leftOut']>, r: ScanResult | null) => { if
 
 /** "Left out: 12 whose sector is not known, 34 SME." Null when there is nothing to say. */
 export function leftOutWords(n: ScanRun['leftOut']): string | null {
-  const parts = ([['sector', 'whose sector is not known'], ['sme', 'SME'], ['t2t', 'trade-for-trade'], ['locked', 'at a price limit'], ['watched', 'under surveillance'], ['unchecked', 'whose surveillance status is not known']] as const).flatMap(([k, words]) => (n?.[k] ? [`${n[k].toLocaleString('en-IN')} ${words}`] : []))
+  const parts = ([['fund', 'that are funds'], ['sector', 'whose sector is not known'], ['sme', 'SME'], ['t2t', 'trade-for-trade'], ['locked', 'at a price limit'], ['watched', 'under surveillance'], ['unchecked', 'whose surveillance status is not known']] as const).flatMap(([k, words]) => (n?.[k] ? [`${n[k].toLocaleString('en-IN')} ${words}`] : []))
   return parts.length ? `Left out: ${parts.join(', ')}.` : null
 }
 

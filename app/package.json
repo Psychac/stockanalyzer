@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
-    "code-secret": "node scripts/make-code-secret.mjs"
+    "code-secret": "node scripts/make-code-secret.mjs",
+    "backfill": "node scripts/backfill.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

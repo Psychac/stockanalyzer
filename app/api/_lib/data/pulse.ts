@@ -1,15 +1,16 @@
 import type { Board } from '../../../src/domain/board.js'
-import { avgTurnover, boardNow, type Exchange, type History } from './history.js'
+import { isListedFund } from '../../../src/domain/isFund.js'
+import { adjustedOf, avgTurnover, boardNow, type Exchange, type History } from './history.js'
 
 /**
  * A tiny market summary computed once per day from the full history, so the dashboard can show whole-market breadth and the
- * biggest movers without downloading any price data. Prices are integer paise, changes are percent.
+ * biggest movers without downloading any price data. It is about companies, so funds are left out. Prices are integer paise, changes are percent.
  */
 export interface PulseMover { id: string; sym: string; name: string; c: number; chg: number; b?: Board }
 export interface ExchangePulse {
   /** The session it is about. One exchange can be behind the other. */
   date?: string
-  /** Stocks that traded on the latest session. */
+  /** Companies that traded on the latest session. */
   total: number
   adv: number
   dec: number
@@ -42,16 +43,18 @@ export function buildPulse(h: History, opts: PulseOptions = {}): Pulse {
   }
   for (const s of Object.values(h.stocks)) {
     if (s.inactive || !(s.c[n - 1] > 0)) continue // not published, or did not trade on the latest session
+    if (isListedFund(s)) continue
+    const { c } = adjustedOf(h.dates, s)
     let prev = 0
-    for (let i = n - 2; i >= 0; i--) if (s.c[i] > 0) { prev = s.c[i]; break }
+    for (let i = n - 2; i >= 0; i--) if (c[i] > 0) { prev = c[i]; break }
     if (!prev) continue
     const a = acc[s.ex]
-    const last = s.c[n - 1]
+    const last = c[n - 1]
     a.p.total++
     if (last > prev) a.p.adv++
     else if (last < prev) a.p.dec++
     else a.p.unch++
-    const closes = s.c.filter(x => x > 0)
+    const closes = c.filter(x => x > 0)
     if (closes.length >= 120) {
       if (last >= Math.max(...closes)) a.p.highs++
       if (last <= Math.min(...closes)) a.p.lows++

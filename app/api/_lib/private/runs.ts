@@ -72,3 +72,17 @@ export function finishRun(db: Client, id: number, r: JobResult, now = Date.now()
     args: [status, ...(r.state === 'failed' ? [] : [r.summary]), problems || null, iso(now), status === 'paused' ? null : iso(now), id],
   })
 }
+
+/** Results kept for each job. */
+const KEEP_OUTPUTS = 10
+
+export const saveOutput = (db: Client, run: number, job: string, done: boolean, output: unknown) => db.batch([
+  { sql: 'INSERT INTO job_outputs (run_id, job, done, output) VALUES (?, ?, ?, ?) ON CONFLICT (run_id) DO UPDATE SET done = excluded.done, output = excluded.output', args: [run, job, done ? 1 : 0, JSON.stringify(output)] },
+  { sql: 'DELETE FROM job_outputs WHERE job = ? AND run_id NOT IN (SELECT run_id FROM job_outputs WHERE job = ? ORDER BY run_id DESC LIMIT ?)', args: [job, job, KEEP_OUTPUTS] },
+], 'write')
+
+const outputOf = (rows: Row[]): unknown => (rows.length ? JSON.parse(String(rows[0].output)) : null)
+/** What a run has made so far. */
+export const runOutput = async (db: Client, run: number) => outputOf((await db.execute({ sql: 'SELECT output FROM job_outputs WHERE run_id = ?', args: [run] })).rows)
+/** What the last finished run of a job made, or null. */
+export const latestOutput = async (db: Client, job: string) => outputOf((await db.execute({ sql: 'SELECT output FROM job_outputs WHERE job = ? AND done = 1 ORDER BY run_id DESC LIMIT 1', args: [job] })).rows)

@@ -1,4 +1,4 @@
-import type { Candle, CandleSet, Series, Timeframe } from './types'
+import type { Candle, CandleSet, Series, Timeframe } from './types.js'
 
 /** Only fields with the same unit can be compared in a rule. */
 export type Unit = 'price' | 'volume' | 'percent' | 'oscillator' | 'ratio' | 'money' | 'macd'

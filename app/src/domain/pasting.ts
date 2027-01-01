@@ -1,5 +1,5 @@
-import type { BrokerRow, Stock } from './importing'
-import { company } from './words'
+import type { BrokerRow, Stock } from './importing.js'
+import { company } from './words.js'
 
 /**
  * Reads a list of holdings copied from a spreadsheet, or typed: one stock on each line, with its shares and average price. A line

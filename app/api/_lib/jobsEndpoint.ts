@@ -5,7 +5,7 @@ import { SOURCES } from './data/ingest.js'
 import { readJson, sameOrigin, send } from './http.js'
 import { JOBS, type Job } from './job.js'
 import { privateDb, within } from './private/db.js'
-import { listRuns, type JobRun } from './private/runs.js'
+import { latestOutput, listRuns, type JobRun } from './private/runs.js'
 import { listSources, type SourceStatus } from './private/sources.js'
 import { runJob, runNightly, type RunDeps, type RunReply } from './run.js'
 
@@ -22,7 +22,7 @@ const codeOf = (r: RunReply) => (r.ok ? (r.state === 'failed' ? 502 : 200) : { u
 
 /**
  * GET: the jobs, their latest runs and how each source is doing. POST `{job, params, resume}`: run one now; call again with `resume` while it answers
- * `more`. Both need the sign-in. GET `?nightly=1` is the cron, and needs its secret.
+ * `more`. GET `?output=<job>`: what its last finished run made. All need the sign-in. GET `?nightly=1` is the cron, and needs its secret.
  */
 export function jobsEndpoint(deps: RunDeps & { allowed?: (req: IncomingMessage) => boolean } = {}) {
   const { allowed = hasSession, open = privateDb, jobs = JOBS } = deps
@@ -36,6 +36,15 @@ export function jobsEndpoint(deps: RunDeps & { allowed?: (req: IncomingMessage) 
       }
       if (!allowed(req)) return send(res, 401, { error: 'Sign in first.' })
       if (!sameOrigin(req)) return send(res, 403, { error: 'Cross-origin requests are not allowed.' })
+      const wanted = req.method === 'GET' && new URL(req.url ?? '', 'http://x').searchParams.get('output')
+      if (wanted) {
+        if (!jobs.get(wanted)) return send(res, 404, { error: 'There is no such job.' })
+        try {
+          const opening = open()
+          if (!opening) return send(res, 503, { error: 'Results need the private database, which is not set up.' })
+          return send(res, 200, { output: await within(opening.then(db => latestOutput(db, wanted)), 8000) })
+        } catch { return send(res, 502, { error: 'The result could not be read. Try again.' }) }
+      }
       if (req.method === 'GET') {
         const reply: JobsReply = { jobs: jobs.list.map(({ id, label, about, actions }) => ({ id, label, about, actions })), runs: [], sources: [] }
         try {

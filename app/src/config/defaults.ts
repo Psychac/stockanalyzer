@@ -49,6 +49,55 @@ metals:
   belowTimes: 1.5 # times the usual amount, when below the range
   sellBands: 2 # selling some is suggested this many times the band above the target
 
+# Funds that trade like shares (ETFs)
+funds:
+  thinTurnover: 10000000 # rupees a day; below this a fund is marked as thinly traded
+  # What a fund follows, from its symbol or name. The first line with a word in either counts; spaces, dots and capitals do not.
+  # kind: index, sector, strategy, metal, foreign, bond or cash
+  follows:
+    - { name: "Cash", kind: cash, words: [ "liquid", "liq", "overnight", "cash", "1d rate", "money market" ] }
+    - { name: "Government and other bonds", kind: bond, words: [ "gilt", "gsec", "g-sec", "sdl", "bond", "ebbetf", "bbetf" ] }
+    - { name: "Gold and silver together", kind: metal, words: [ "gold silver", "gold and silver", "silver gold" ] }
+    - { name: "Silver", kind: metal, words: [ "silver", "silv", "sbisil" ] }
+    - { name: "Gold", kind: metal, words: [ "gold" ] }
+    - { name: "Nasdaq", kind: foreign, words: [ "nasdaq", "mon100", "monq50" ] }
+    - { name: "S&P 500", kind: foreign, words: [ "s&p 500", "masptop50" ] }
+    - { name: "US technology giants", kind: foreign, words: [ "fang" ] }
+    - { name: "Hang Seng Tech", kind: foreign, words: [ "hang seng tech", "mahktech" ] }
+    - { name: "Hang Seng", kind: foreign, words: [ "hang seng", "hngsng" ] }
+    - { name: "Equal weight", kind: strategy, words: [ "equal", "100ew" ] }
+    - { name: "Low volatility", kind: strategy, words: [ "low vol", "alpl30" ] }
+    - { name: "Momentum", kind: strategy, words: [ "moment", "mom30", "mom50", "mommidcap", "mommidtm", "mommtm", "midmtm", "smidmom", "midmom" ] }
+    - { name: "Quality", kind: strategy, words: [ "qual", "qlity" ] }
+    - { name: "Alpha", kind: strategy, words: [ "alpha" ] }
+    - { name: "Value", kind: strategy, words: [ "value", "val30", "valetf", "nv20" ] }
+    - { name: "Dividend", kind: strategy, words: [ "dividend", "divopp" ] }
+    - { name: "PSU Bank", kind: sector, words: [ "psu bank", "psubnk", "psubk", "bank psu" ] }
+    - { name: "Private Bank", kind: sector, words: [ "private bank", "pvt bank", "pvtban", "pvtbnk", "pvtbk" ] }
+    - { name: "Bank", kind: sector, words: [ "bank", "bnketf" ] }
+    - { name: "Insurance", kind: sector, words: [ "insur" ] }
+    - { name: "Financial Services", kind: sector, words: [ "financial", "finietf", "bfsi" ] }
+    - { name: "IT", kind: sector, words: [ "nifty it", "itbees", "itetf", "itietf", "itadd", "itaxis", "itbeta", "information technology" ] }
+    - { name: "Health and pharma", kind: sector, words: [ "health", "pharma" ] }
+    - { name: "Auto and electric vehicles", kind: sector, words: [ "auto", "evietf", "electric vehicle" ] }
+    - { name: "Consumption", kind: sector, words: [ "fmcg", "consum" ] }
+    - { name: "Metal", kind: sector, words: [ "metal" ] }
+    - { name: "Infrastructure", kind: sector, words: [ "infra" ] }
+    - { name: "Oil, gas and power", kind: sector, words: [ "oil", "energy", "power" ] }
+    - { name: "Realty", kind: sector, words: [ "realty" ] }
+    - { name: "Defence", kind: sector, words: [ "defence", "defenc", "sbidef" ] }
+    - { name: "Public sector companies", kind: sector, words: [ "cpse", "bharat 22" ] }
+    - { name: "Manufacturing", kind: sector, words: [ "manufac", "manufg" ] }
+    - { name: "Commodities", kind: sector, words: [ "commo" ] }
+    - { name: "Sensex Next 30", kind: index, words: [ "snxt30", "sensex next 30" ] }
+    - { name: "Next 50", kind: index, words: [ "next 50", "junior" ] }
+    - { name: "Smallcap", kind: index, words: [ "small", "sml100" ] }
+    - { name: "Midcap", kind: index, words: [ "midcap", "mid150", "midselect", "midsel", "mid100" ] }
+    - { name: "Nifty 500 and wider", kind: index, words: [ "nifty 500", "bse 500", "nifty500", "bse500", "total market" ] }
+    - { name: "Nifty 100", kind: index, words: [ "nifty 100", "nif100", "top100" ] }
+    - { name: "Sensex", kind: index, words: [ "sensex", "licnetfsen" ] }
+    - { name: "Nifty 50", kind: index, words: [ "nifty 50", "niftybees", "niftyetf", "niftyietf", "niftycase", "niftyadd", "niftybeta", "niftybetf", "niftyaxis", "nifty1", "bslnifty", "enifty", "monifty", "hdfcnifty", "ivzinnifty", "growwnifty", "aonenifty", "qnifty", "licnetfn50", "idfnifty" ] }
+
 # How strategies are tested on past prices
 backtest:
   slippagePct: 0.1 # percent, how much worse than the price every order is filled
@@ -72,6 +121,14 @@ regime:
 # Work that runs by itself. The time (20:00 IST) is set in vercel.json.
 jobs:
   nightly: [ ingest, calendar ] # in this order
+
+# The older prices, collected by a job of their own
+archive:
+  fromYear: 2005 # as far back as to ask; an exchange can have less
+  shards: 64 # files per exchange. More of them are smaller, so a chart loads faster, but uploads are limited to 2,000 a month
+  atOnce: 3 # days asked for at the same time, per exchange
+  matchDays: 400 # a symbol that comes back after more days than this, at another price, is another company
+  renewDays: 300 # days after which the job adds the time since. The app itself holds about 380 days
 
 # The nightly market data
 market:
@@ -121,7 +178,7 @@ tax:
     - { from: 2025, equityShortPct: 20, equityLongPct: 12.5, equityLongFree: 125000, otherLongPct: 12.5, cessPct: 4 }
   # Funds with these words in the name are not taxed like shares: "other" as gold is, "debt" always as income
   words:
-    other: [ gold, silver, nasdaq, s&p 500, hang seng, fang, msci ]
+    other: [ gold, silver, nasdaq, s&p 500, hang seng, fang ]
     debt: [ liquid, overnight, gilt, g-sec, gsec, sdl, bond, debt, 1d rate ]
   kinds: {} # your own choice for a stock: equity, other or debt
 

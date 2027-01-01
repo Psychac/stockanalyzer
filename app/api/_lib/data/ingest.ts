@@ -1,16 +1,18 @@
 import { createHash } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
 import { EXCHANGES, admissible, applyDay, cutFrom, emptyHistory, lastDate, mergeHistories, partOf, partsOf, sliceOf, updateActive, type DayRow, type Exchange, type History } from './history.js'
+import { ActionList, markRows, revise, type StockDoubt } from './actions.js'
 import { buildPulse, type Pulse } from './pulse.js'
 import { afterClose, latestOf } from './refresh.js'
 import { buildSearchIndex, enrichHistory, enrichRow, type Meta } from './meta.js'
 import { buildSurveillance } from './surveillance.js'
 import { emptyManifest, type FileRef, type Manifest, type Store } from './store.js'
+import { isSme } from '../../../src/domain/board.js'
 import { holidayOn, isTradingDay, isWeekend } from '../../../src/domain/calendar.js'
 import { DEFAULT_CONFIG, type MarketConfig } from '../../../src/config/schema.js'
 import { registry } from '../registry.js'
 import type { SourceReport } from '../job.js'
-import type { Bar, CompanySource, Fetched, IndexBars, IndexDaySource, IndexSource, Net, PriceSource, Source, SurveillanceSource } from '../source.js'
+import type { ActionSource, Bar, CompanySource, Fetched, IndexBars, IndexDaySource, IndexSource, Net, OldFile, OldPriceSource, PriceSource, Source, SurveillanceSource } from '../source.js'
 import entries from '../sources/index.js'
 
 /**
@@ -27,13 +29,14 @@ import entries from '../sources/index.js'
  * adjusted, which fields exist). The next ingest then rebuilds the history from scratch by itself, so a deploy that changes the
  * data fixes the data without anyone running a special command. Never bump it for changes that only affect new days.
  */
-export const DATA_VERSION = 3
+export const DATA_VERSION = 4
 
 export const SOURCES = registry<Source>('source', entries)
 const PRICES = SOURCES.list.filter((s): s is PriceSource => s.kind === 'prices')
 const INDEX_BARS = SOURCES.list.filter((s): s is IndexSource => s.kind === 'indices')
 const INDEX_DAY = SOURCES.list.filter((s): s is Extract<Source, { kind: 'index-day' }> => s.kind === 'index-day') as IndexDaySource[]
 const COMPANIES = SOURCES.list.filter((s): s is CompanySource => s.kind === 'companies')
+const ACTIONS = SOURCES.list.filter((s): s is ActionSource => s.kind === 'actions')
 const SURVEILLANCE = SOURCES.list.filter((s): s is SurveillanceSource => s.kind === 'surveillance')
 
 export interface Deps extends Net {
@@ -90,6 +93,12 @@ export interface Result {
   industryIssues?: string[]
   /** Indices that failed to load or end before the stocks do. They keep their last known bars, under their own date. */
   indexIssues?: string[]
+  /** Why the splits of these days could not be compared with NSE's list. The next run does it. */
+  actionsIssue?: string
+  /** Splits and the like that someone should look at. */
+  doubts?: StockDoubt[]
+  /** Stocks whose earlier splits were put right. */
+  revised?: string[]
   /** Why the surveillance list is older than it should be. The last one stays, under its own date. */
   surveillanceIssue?: string
   latestDate: string | null
@@ -112,12 +121,14 @@ export interface IndexFile { date: string; items: IndexBars[] }
 
 type Outcome = { kind: 'rows'; rows: DayRow[] } | { kind: 'missing' } | { kind: 'error'; why: string }
 
-async function fetchDay(deps: Deps, source: PriceSource, date: string, config: MarketConfig): Promise<Outcome> {
-  let r: Awaited<ReturnType<PriceSource['fetch']>>
+/** One exchange's day, from its present or its older files. */
+export async function fetchDay(deps: Net, source: PriceSource | OldPriceSource, date: string, config: MarketConfig): Promise<Outcome> {
+  let r: Fetched | OldFile
   try { r = await source.fetch(deps, date, config) } catch (e) { return { kind: 'error', why: e instanceof Error ? e.message : String(e) } }
   if (r.status === 404) return { kind: 'missing' }
   if (r.status !== 200) return { kind: 'error', why: `${source.label}: HTTP ${r.status}` }
-  const p = source.parse(r)
+  // Each source gets back what it fetched.
+  const p = source.parse(r as OldFile)
   // BSE answers a date with no file (a holiday or weekend) with a 200 and an HTML page rather than a 404.
   if (!p) return /^\s*</.test(r.text) ? { kind: 'missing' } : { kind: 'error', why: `${source.label}: unexpected columns` }
   // A file for another date (a redirect, or an exchange serving a stale file) must never be filed under this date.
@@ -167,6 +178,21 @@ async function fetchMeta(deps: Deps, date: string, config: MarketConfig, old: Me
   }
   if (problems.length) meta.sector = { ...old?.sector, ...meta.sector }
   return { meta, problems }
+}
+
+/** An event can count long after its day: from the next one on which the stock trades. */
+const ACTION_DAYS = 30
+/** NSE's list of splits and bonuses, or null when it could not be read. */
+async function fetchActions(deps: Deps, from: string, to: string, config: MarketConfig, report: (r: SourceReport) => void): Promise<{ list: ActionList | null; issue?: string }> {
+  const all = []
+  for (const source of ACTIONS) {
+    try { all.push(...source.parse(await source.fetch(deps, to, config, from))); report({ id: source.id, day: to }) } catch (e) {
+      const issue = e instanceof Error ? e.message : String(e)
+      report({ id: source.id, error: issue })
+      return { list: null, issue }
+    }
+  }
+  return { list: new ActionList(all) }
 }
 
 const lastDay = (i: IndexFile['items'][number] | undefined) => i?.bars[i.bars.length - 1]?.[0] ?? ''
@@ -362,6 +388,23 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   /** Exchanges that go no further in this run, and why. `notOut`: nobody has published today yet. */
   const held: Partial<Record<Exchange, { date: string; why: string; kind: 'error' | 'waiting' | 'notOut' }>> = {}
 
+  // Asked for once there is a day to add, so that a run with nothing to do asks for nothing.
+  let actions: Awaited<ReturnType<typeof fetchActions>> | undefined
+  let unchecked = m.unchecked
+  let revised = false
+  const doubts: StockDoubt[] = []
+  const readActions = async (d: string) => {
+    const start = [unchecked ?? d, d].sort()[0]
+    const since = addDays(start, -ACTION_DAYS)
+    actions = await fetchActions(deps, since, today, config, report)
+    if (!actions.list) { unchecked = start; res.actionsIssue = actions.issue; return }
+    unchecked = undefined
+    const seen = EXCHANGES.map(ex => revise(h[ex], actions!.list!, since))
+    doubts.push(...seen.flatMap(x => x.doubts))
+    const changed = seen.flatMap(x => x.changed)
+    if (changed.length) { revised = true; res.revised = changed }
+  }
+
   for (let d = EXCHANGES.map(ex => from[ex]).sort()[0]; d <= today; d = addDays(d, 1)) {
     if (PRICES.every(s => held[s.exchange])) break
     // Special sessions can fall on a weekend. A past holiday is still asked for: the exchanges sometimes move one, and a day
@@ -374,6 +417,9 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
     if (deps.now() - t0 > budget || daysIn(newDays) >= (opts.maxDays ?? 400)) { res.stopped = 'time budget reached; run again to continue'; break }
     opts.onDay?.(d)
     const files = await Promise.all(pending.map(async source => ({ id: source.id, ex: source.exchange, day: await fetchDay(deps, source, d, config) })))
+    if (!actions && files.some(f => f.day.kind === 'rows')) await readActions(d)
+    // NSE first, so that BSE rows find their company there. NSE's list has main-board companies only.
+    const onNse = new Set(files.flatMap(f => (f.ex === 'NSE' && f.day.kind === 'rows' ? f.day.rows.flatMap(r => enrichRow(r, meta).isin?.slice(0, 9) ?? []) : [])))
     for (const { id, ex, day } of files) {
       if (day.kind === 'error') {
         held[ex] = { date: d, why: day.why, kind: 'error' }
@@ -381,7 +427,12 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
       }
       if (day.kind !== 'rows') continue
       report({ id, day: d })
-      const kept = admissible(h[ex], day.rows.map(r => enrichRow(r, meta)), config.admitTurnover)
+      let kept = admissible(h[ex], day.rows.map(r => enrichRow(r, meta)), config.admitTurnover)
+      if (actions?.list) {
+        const marked = markRows(h[ex], d, kept, actions.list, r => !(r.b && isSme(r.b)) && (ex === 'NSE' || (!!r.isin && onNse.has(r.isin.slice(0, 9)))))
+        kept = marked.rows
+        doubts.push(...marked.doubts)
+      }
       applyDay(h[ex], d, kept)
       newDays.push({ date: d, ex, rows: kept })
       if (!res.applied.includes(d)) res.applied.push(d)
@@ -401,6 +452,7 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
       else if (!res.skipped.includes(d)) res.skipped.push(d)
     }
   }
+  if (doubts.length) res.doubts = doubts
   const traded = EXCHANGES.flatMap(ex => h[ex].dates)
   const latest: Partial<Record<Exchange, string>> = {}
   for (const ex of EXCHANGES) if (lastDate(h[ex])) latest[ex] = lastDate(h[ex])
@@ -464,9 +516,10 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
   const urls = { ...m.urls }
   // Manifests written before revisions existed have no `rev`; treat that as 0 rather than producing NaN.
   const rev = (m.rev ?? 0) + 1
-  const next: Manifest = { ...m, dataVersion: DATA_VERSION, latestDate: res.latestDate, latest, updatedAt: new Date(deps.now()).toISOString(), urls, refetch: publishing ? undefined : refetch }
+  const next: Manifest = { ...m, dataVersion: DATA_VERSION, latestDate: res.latestDate, latest, updatedAt: new Date(deps.now()).toISOString(), urls, unchecked, refetch: publishing ? undefined : refetch }
   const stale: string[] = []
-  const foldIntoSnapshot = rebuild || metaFresh || EXCHANGES.some(ex => latest[ex] && !m.snapshots[ex]) || daysIn(newDays) > 3 || daysIn(m.deltas) + daysIn(newDays) > 7
+  // Earlier days are in files that cannot be changed, so a split put right there needs new snapshots.
+  const foldIntoSnapshot = rebuild || metaFresh || revised || EXCHANGES.some(ex => latest[ex] && !m.snapshots[ex]) || daysIn(newDays) > 3 || daysIn(m.deltas) + daysIn(newDays) > 7
   if (foldIntoSnapshot) {
     next.snapshots = {}
     for (const ex of EXCHANGES) {
@@ -563,21 +616,30 @@ export async function advance(deps: Deps, opts: Options = {}): Promise<Result> {
 
 export const realDeps = (store: Store): Deps => ({ ...realNet, store, now: () => Date.now() })
 
+/** The exchange archives are slow or flaky at times; a couple of quick retries on timeouts and 5xx saves a whole restart. */
+async function patiently<T>(url: string, read: (r: Response) => Promise<T>, none: T): Promise<{ status: number; body: T }> {
+  let last: unknown
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; stock-analyzer-ingest)', accept: '*/*' }, signal: AbortSignal.timeout(15_000) })
+      if (r.status >= 500) { await r.body?.cancel(); last = new Error(`HTTP ${r.status}`); await new Promise(res => setTimeout(res, 800 * (attempt + 1))); continue }
+      return { status: r.status, body: r.status === 200 ? await read(r) : (await r.body?.cancel(), none) }
+    } catch (e) {
+      last = e
+      await new Promise(res => setTimeout(res, 800 * (attempt + 1)))
+    }
+  }
+  throw last instanceof Error ? last : new Error(String(last))
+}
+
 export const realNet: Net = {
   fetchText: async url => {
-    // The exchange archives are slow or flaky at times; a couple of quick retries on timeouts and 5xx saves a whole restart.
-    let last: unknown
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; stock-analyzer-ingest)', accept: '*/*' }, signal: AbortSignal.timeout(15_000) })
-        if (r.status >= 500) { await r.body?.cancel(); last = new Error(`HTTP ${r.status}`); await new Promise(res => setTimeout(res, 800 * (attempt + 1))); continue }
-        return { status: r.status, text: r.status === 200 ? await r.text() : (await r.body?.cancel(), '') }
-      } catch (e) {
-        last = e
-        await new Promise(res => setTimeout(res, 800 * (attempt + 1)))
-      }
-    }
-    throw last instanceof Error ? last : new Error(String(last))
+    const { status, body } = await patiently(url, r => r.text(), '')
+    return { status, text: body }
+  },
+  fetchBytes: async url => {
+    const { status, body } = await patiently(url, async r => new Uint8Array(await r.arrayBuffer()), new Uint8Array())
+    return { status, bytes: body }
   },
   fetchGzJson: async url => {
     const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; stock-analyzer-ingest)' }, signal: AbortSignal.timeout(60_000) })

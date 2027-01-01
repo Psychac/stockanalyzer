@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyDay, emptyHistory, type DayRow, type Exchange, type History } from '../../api/_lib/data/history'
-import { runScannerLazy, newGroup, newRule, fieldOperand as f, valueOperand as val, type ScannerConfig } from '../domain/scanner'
-import { behindNote, fetchIndexBars, syncExchange, toCandleSet, type Manifest, type MarketCache, type Net } from './client'
+import { runScannerLazy, newGroup, newRule, fieldOperand as f, leftOutWords, valueOperand as val, type ScannerConfig } from '../domain/scanner'
+import { asTraded, behindNote, fetchIndexBars, syncExchange, toCandleSet, type Manifest, type MarketCache, type Net } from './client'
 
 const row = (ex: Exchange, sym: string, c: number, pc = c, v = 1_000_000): DayRow => ({ id: `${ex}:${sym}`, ex, sym, o: c, h: c, l: c, c, pc, v })
 const days = ['2026-10-23', '2026-10-26', '2026-10-27', '2026-10-28']
@@ -111,7 +111,13 @@ describe('market sync', () => {
     const { manifest, net } = publish('NSE', '2026-10-23', '2026-10-28', d => (d === '2026-10-28' ? 5000 : 10000), d => (d === '2026-10-28' ? 5000 : undefined))
     const r = (await syncExchange('NSE', manifest, memCache(), net))!
     expect(r.history.dates).toHaveLength(4)
-    expect(r.history.stocks['NSE:AAA'].c).toEqual([5000, 5000, 5000, 5000]) // earlier bars were back-adjusted, as on the server
+    expect(r.history.stocks['NSE:AAA'].c).toEqual([10000, 10000, 10000, 5000]) // kept as they were, with the split beside them
+    const set = toCandleSet(r.history, 'NSE:AAA')!
+    expect(set.candles.map(c => c.c)).toEqual([50, 50, 50, 50])
+    // As traded, with a live price of today on top.
+    const today = { ...set.candles[3], t: set.candles[3].t + 86_400_000, c: 51, closed: false }
+    expect(asTraded({ ...set, candles: [...set.candles, today] }, r.history).candles.map(c => c.c)).toEqual([100, 100, 100, 50, 51])
+    expect(asTraded(set, undefined)).toBe(set)
   })
 })
 
@@ -128,6 +134,19 @@ describe('turning history into scannable stocks', () => {
     expect(nse.candles.map(c => c.c)).toEqual([3000, 3010])
     expect(nse.candles.every(c => c.closed)).toBe(true)
     expect(toCandleSet(h, 'NSE:NOPE')).toBeNull()
+  })
+
+  it('knows a fund by its ISIN, else by its name or symbol, and keeps its prices but not in a scan', async () => {
+    const h = emptyHistory()
+    const funds = [{ ...row('NSE', 'CPSE', 10000), isin: 'INF457M01133' }, { ...row('NSE', 'NAMED', 10000), name: 'Some Gold ETF' }, row('NSE', 'NIFTYBEES', 10000)]
+    const shares = [{ ...row('NSE', 'REAL', 10000), isin: 'INE144J01027' }, row('NSE', 'NOISIN', 10000), { ...row('NSE', 'ODDBEES', 10000), isin: 'INE144J01035' }]
+    for (const d of ['2026-10-26', '2026-10-27']) applyDay(h, d, [...funds, ...shares].map(r => ({ ...r, pc: r.c })))
+    const ids = Object.keys(h.stocks)
+    expect(ids.filter(id => toCandleSet(h, id)!.instrument.fund)).toEqual(['NSE:CPSE', 'NSE:NAMED', 'NSE:NIFTYBEES'])
+    const cfg: ScannerConfig = { id: 'user:x', name: 'x', description: '', version: 1, timeframe: '1D', requires: null, root: newGroup(), universe: { minPrice: null, maxPrice: null, minAvgTradedValueCr: null, sectors: [] }, ranking: { trend: 1, relStrength: 1, volume: 1, momentum: 1 } }
+    const run = (await runScannerLazy(cfg, { ids, make: id => toCandleSet(h, id), benchmarkFor: () => null, label: 'x', source: 'market' }))!
+    expect(run.results.map(r => r.symbol).sort()).toEqual(['NOISIN', 'ODDBEES', 'REAL'])
+    expect(leftOutWords(run.leftOut)).toBe('Left out: 3 that are funds.')
   })
 
   it('turns published index files into candles', async () => {

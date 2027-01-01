@@ -36,4 +36,6 @@ export const postConfig = (change: ConfigChange, note: string, base: number) => 
 /** The result of a call, or `ok: false` with why it did not run. */
 export type JobReply = Partial<JobResult> & { ok?: boolean; why?: string; error?: string }
 export const fetchJobs = () => call<JobsReply>('/api/jobs')
+/** What a job's last finished run made, or null. */
+export const fetchOutput = <T>(job: string) => call<{ output: T | null }>(`/api/jobs?output=${job}`)
 export const postJob = (job: string, params: Record<string, unknown>, resume: boolean) => call<JobReply>('/api/jobs', { job, params, resume }, [400, 404, 409, 429, 502])

@@ -6,7 +6,9 @@ Everything that waits for you is in this file: decisions to make, and checks tha
 
 Each has a recommendation, which is what gets built if you do not say otherwise. Write your answer next to it, or say it in the chat. Once settled, a decision moves to [decisions.md](decisions.md).
 
-Nothing open. Settled on 25 Dec 2026 and recorded in [decisions.md](decisions.md): the look (D1), light and dark (D2), the Shortlist's groups and notes (D3). The final style is in [design/README.md](design/README.md).
+**Open: read [choices-to-review.md](choices-to-review.md).** It lists the choices built into the app that affect what it shows or does, the ones to look at first on top.
+
+Settled on 25 Dec 2026 and recorded in [decisions.md](decisions.md): the look (D1), light and dark (D2), the Shortlist's groups and notes (D3). The final style is in [design/README.md](design/README.md).
 
 # To do at home
 
@@ -21,25 +23,52 @@ These need the exchange sites or a broker login, which the work network blocks. 
 - [ ] **Phase 2: splits and bonuses.** On NSE's site, open the list of corporate actions for equities, choose dates that include 24 Dec 2026 (a month is enough), and save the download as `docs/samples/nse-corporate-actions.csv`. Do the same on BSE's site as `docs/samples/bse-corporate-actions.csv`. Note here if SBCL's bonus is missing from either: ______ *(For adjusting prices exactly.)* **NSE done on 30 Dec 2026: December saved as `nse-corporate-actions.json`, and SBCL's 2:1 bonus is in it. BSE refused the automatic download, so save that one from the browser.**
 - [X] **Phase 2: old NSE daily files.** Save `https://nsearchives.nseindia.com/content/historical/EQUITIES/2015/JAN/cm15JAN2015bhav.csv.zip` and `https://nsearchives.nseindia.com/content/historical/EQUITIES/2005/JAN/cm13JAN2005bhav.csv.zip` in `docs/samples/`, under their own names. *(For 10+ years of history. The addresses could not be tried from here.)* **Saved on 30 Dec 2026. The 2005 file has no ISIN column; the 2015 one has.**
 - [X] **Phase 2: old BSE daily files.** The same for `https://www.bseindia.com/download/BhavCopy/Equity/EQ150115_CSV.ZIP` and `https://www.bseindia.com/download/BhavCopy/Equity/EQ130105_CSV.ZIP`. The second may not exist: note what you saw here: ______ *(It is not known how far back BSE's files go.)* **The 2015 file was saved on 30 Dec 2026. The 2005 address gives a web page, not a file.**
+- [ ] **ETFs: worth, cost and index.** On NSE's site, open the ETF list under Market data, and save its download as `docs/samples/nse-etf.csv`, or the address its data comes from. On [amfiindia.com](https://www.amfiindia.com), save the daily NAV text file as `docs/samples/amfi-nav.txt`. Note here whether NSE's list has a column for the NAV or iNAV, and for the index: ______ *(To show when an ETF costs more than it is worth.)*
 - [X] **Breeze with the browser console open.** See "Security policy" under part 2.
 
-# Going live: one merge
+# Going live
 
-Merge only `advofin-phase-2-indicators`. It has everything built so far, all of `advofin-phase-1` included, so that branch needs no merge of its own.
-
-- **Until it is merged, do not run jobs and do not save settings on a preview of either branch.** A preview shares the live app's data. Its jobs would make the two rebuild each other's market files, and the live app cannot read a config that has the new settings.
-- [X] Merge it into `main`, on GitHub or with the commands below. On 30 Dec 2026 it merged without conflicts.
+- [X] Merge `advofin-phase-2-indicators` into `main`. **Done; it has everything up to the calendar check.**
+- [X] Merge `advofin-splits`, which adjusts prices for splits and bonuses. **Done on 1 Jan 2027. The rebuild done before it does not count: do it again, below.**
 
   ```
   git switch main
   git pull
   git fetch
-  git merge origin/advofin-phase-2-indicators
+  git merge origin/advofin-splits
   git push
   ```
 
-- [X] Wait until Vercel shows the new version of `main` as ready, then open the live app, not a preview.
-- [X] There: More → **Data and jobs** → **Rebuild all**, and leave it open until it says Done (a few minutes; the app shows the old data meanwhile). Without this, the nightly run does it, which may take two nights.
+- **Until it is merged, do not run jobs, save settings or answer a split question on its preview.** A preview shares the live app's data, and the live app would show the new files with a jump on every split.
+- [ ] Wait until Vercel shows the new version of `main` as ready, then open the live app, not a preview.
+- [ ] There: More → **Data and jobs** → **Rebuild all**, and leave it open until it says Done (a few minutes; the app shows the old data meanwhile). Without this, the nightly run does it, which may take two nights.
+
+After `advofin-splits` is merged and rebuilt:
+
+- [ ] Close the app fully on each device and open it again. Until a device has the new version, stocks with a split can show a jump. It downloads the prices once more, about 6 MB per exchange.
+- [ ] More → Data and jobs: **NSE splits and bonuses** says Working. *(The job's own download was never tried, neither at home nor on Vercel. If it says otherwise, copy the message here: ______ . Prices still come in then, adjusted by the exchange's previous close as before.)*
+- [ ] Search SBCL. The chart has a mark on 24 Dec 2026 and no fall of 67%; that day was about -0.8%. **Prices as traded** under the chart shows the real prices, with the jump.
+- [ ] The same for a stock on BSE that had a split or bonus in the last year.
+- [ ] If you own a stock that had a split or bonus in the last year: Portfolio asks about it. Check the new number of shares with your broker before you say yes. An import from ICICI Direct should not be asked about, unless it was made before the event.
+- [ ] Warnings of the job that name a stock with a split: compare one with NSE's site.
+- [ ] Markets → **ETFs**: look through the kinds. Note any fund in the wrong place, or under Others that you know: ______ An ETF's page shows no Breakout or Pullback, and a scan of NSE says how many funds it left out.
+
+# Older prices, back to 2005
+
+After `advofin-splits` is merged and Rebuild all is done. The download was never tried by code: this is its first real run.
+
+- [ ] More → Data and jobs → Older prices → **Get older prices**. Leave the page open; it takes about an hour or two. You can stop and press it again later: it goes on where it was. The app works as usual meanwhile.
+- [ ] If it stops with a message, copy it here: ______ . Pressing again once is fine. If it says the same again, do not keep trying: the exchange may not want to be asked from Vercel, and we choose another way.
+- [ ] If the exchanges refuse Vercel, it can run on the home PC instead: put `BLOB_READ_WRITE_TOKEN` (Vercel → Storage → the Blob store) in `app/.env`, then `npm run backfill` in `app`. The token is a secret and may stand in no other file. Never run both at the same time.
+- [ ] Copy the last message here, with the first day of each exchange and any missing days: ______
+- [ ] Vercel → Storage → the Blob store → Usage: note the size and the number of advanced operations: ______ *(Expected: under 500 MB, and about 500 operations.)*
+- [ ] Open a company you know, such as Reliance, and tap **5 yr**, then **Max**. Compare a few old closes with another site, and look for jumps on days without a split: ______
+- [ ] Then Swing → **Test the strategies** → All years → **Test all years**. Keep the app open; it should take a few minutes. Note how long it took, and the message if it stops: ______
+- [ ] Note what it says for Together: the heading, what it made a year beside the index, the worst fall and the finished trades: ______
+- [ ] Open **Best and worst trades** and look up two of them on the chart (tap **Max**, then **Prices as traded**). The dates and the direction should fit: ______
+- [ ] On the phone, on mobile data: open a stock you have not opened before, with 3 indicators, and tap **5 yr**. It should show in under 2 seconds: ______
+- [ ] The same for an ETF, a BSE stock, and one that changed its symbol: ______
+
 # Phase 1: after the rebuild
 
 - [ ] If one exchange's file is late one evening, Markets shows the other's new prices and says which one is behind. The next update fills it in. *(This may take a while to happen by itself.)*

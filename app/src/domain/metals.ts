@@ -1,7 +1,7 @@
-import type { MetalsConfig } from '../config/schema'
-import type { Position } from './holdings'
-import { valueOf, type Held } from './portfolio'
-import { isFund } from './tax'
+import type { MetalsConfig } from '../config/schema.js'
+import type { Position } from './holdings.js'
+import { valueOf, type Held } from './portfolio.js'
+import { isFund } from './isFund.js'
 
 /** How much gold and silver to buy this week, from how large a part of everything they are. */
 

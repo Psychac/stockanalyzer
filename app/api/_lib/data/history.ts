@@ -3,9 +3,10 @@
  * Pure TypeScript: no Node or browser APIs.
  *
  * Prices are integer paise, volume is a raw integer, and every stock's arrays line up with `dates` (0 = no trade that day).
- * Exchange files carry unadjusted prices, so each day's previous close is used to detect splits, bonuses and similar actions
- * and back-adjust older bars; otherwise an event looks like a crash.
+ * Prices are kept as the exchange gave them. Splits, bonuses and similar actions are factors beside them, from NSE's list or from
+ * a previous close that differs from the last one stored; `adjustedOf` works out the prices in which they are no crash.
  */
+import { adjusted, type Columns } from '../../../src/domain/adjust.js'
 import type { Board } from '../../../src/domain/board.js'
 
 export type Exchange = 'NSE' | 'BSE'
@@ -28,6 +29,8 @@ export interface DayRow {
   b?: Board
   /** Shares in one lot, for an SME stock whose exchange gives it. */
   lot?: number
+  /** What older prices are multiplied by from this day on, and why, as the list says: [1, 1] is no change. Without it, the previous close decides. */
+  f?: [num: number, den: number, what?: string]
 }
 
 export interface Stock {
@@ -45,6 +48,8 @@ export interface Stock {
   /** From which day it was SME or trade-for-trade, and '' from when it was neither. Only on stocks that have been one. */
   board?: [date: string, board: Board | ''][]
   lot?: number
+  /** Splits and the like, oldest first: prices before the date times num / den, volumes times den / num. `what` when it is on the list. */
+  f?: [date: string, num: number, den: number, what?: string][]
 }
 
 /** How the stock trades now. */
@@ -119,14 +124,15 @@ export const emptyHistory = (): History => ({ version: 1, dates: [], stocks: {} 
 
 const lastNonZero = (a: number[]) => { for (let i = a.length - 1; i >= 0; i--) if (a[i] > 0) return a[i]; return 0 }
 
-function adjustPast(s: Stock, ratio: number) {
-  for (let i = 0; i < s.c.length; i++) {
-    if (s.c[i] <= 0) continue
-    s.o[i] = Math.round(s.o[i] * ratio); s.h[i] = Math.round(s.h[i] * ratio)
-    s.l[i] = Math.round(s.l[i] * ratio); s.c[i] = Math.round(s.c[i] * ratio)
-    s.v[i] = Math.round(s.v[i] / ratio)
-  }
+/** The last day a stock traded, with its close as the exchange gave it. */
+export function lastTrade(h: History, s: Stock): { date: string; c: number } | null {
+  for (let i = s.c.length - 1; i >= 0; i--) if (s.c[i] > 0) return { date: h.dates[i], c: s.c[i] }
+  return null
 }
+
+/** Prices and volumes in today's shares: what charts, averages and scans need. */
+export const adjustedOf = (dates: string[], s: Stock): Pick<Columns, 'o' | 'h' | 'l' | 'c' | 'v'> =>
+  s.f?.length ? adjusted({ dates, o: s.o, h: s.h, l: s.l, c: s.c, v: s.v }, s.f.map(([date, num, den]) => ({ date, num, den }))) : s
 
 /** Append one trading day. Days must arrive in order; a repeat or older date is ignored and reported as false. */
 export function applyDay(h: History, date: string, rows: DayRow[]): boolean {
@@ -146,9 +152,10 @@ export function applyDay(h: History, date: string, rows: DayRow[]): boolean {
       if (r.name) s.name = r.name
       if (r.sector) s.sector = r.sector
       const last = lastNonZero(s.c)
-      if (last > 0 && r.pc > 0) {
+      if (last > 0 && (r.pc > 0 || r.f)) {
         const ratio = r.pc / last
-        if (Math.abs(ratio - 1) > ADJUST_EPS && ratio > 0.01 && ratio < 100) adjustPast(s, ratio)
+        const f = r.f ?? (Math.abs(ratio - 1) > ADJUST_EPS && ratio > 0.01 && ratio < 100 ? [r.pc, last] as const : null)
+        if (f && f[0] !== f[1]) (s.f ??= []).push([date, ...f])
       }
     }
     s.o.push(r.o); s.h.push(r.h); s.l.push(r.l); s.c.push(r.c); s.v.push(r.v)
@@ -174,6 +181,8 @@ export function cutFrom(h: History, date: string): boolean {
     if (s.d) s.d.length = n
     if (s.board) s.board = s.board.filter(([from]) => from < date)
     if (!s.board?.length) delete s.board
+    if (s.f) s.f = s.f.filter(([from]) => from < date)
+    if (!s.f?.length) delete s.f
     if (!s.c.some(x => x > 0)) delete h.stocks[id]
   }
   return true
@@ -183,6 +192,9 @@ function trim(h: History, drop: number) {
   h.dates.splice(0, drop)
   for (const [id, s] of Object.entries(h.stocks)) {
     s.o.splice(0, drop); s.h.splice(0, drop); s.l.splice(0, drop); s.c.splice(0, drop); s.v.splice(0, drop); s.d?.splice(0, drop)
+    // One that is older than every price left changes nothing.
+    if (s.f) s.f = s.f.filter(([from]) => from > h.dates[0])
+    if (!s.f?.length) delete s.f
     if (!s.c.some(x => x > 0)) delete h.stocks[id]
   }
 }
@@ -191,7 +203,8 @@ function trim(h: History, drop: number) {
 export function candlesOf(h: History, id: string, openMs: (date: string) => number): { t: number; o: number; h: number; l: number; c: number; v: number }[] {
   const s = h.stocks[id]
   if (!s) return []
+  const p = adjustedOf(h.dates, s)
   const out = []
-  for (let i = 0; i < h.dates.length; i++) if (s.c[i] > 0) out.push({ t: openMs(h.dates[i]), o: s.o[i] / 100, h: s.h[i] / 100, l: s.l[i] / 100, c: s.c[i] / 100, v: s.v[i] })
+  for (let i = 0; i < h.dates.length; i++) if (p.c[i] > 0) out.push({ t: openMs(h.dates[i]), o: p.o[i] / 100, h: p.h[i] / 100, l: p.l[i] / 100, c: p.c[i] / 100, v: p.v[i] })
   return out
 }

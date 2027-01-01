@@ -10,6 +10,9 @@ const inrShort = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFr
 /** 13.1L */
 export const compact = (n: number) => inrShort.format(n)
 
+/** What trades in a day: "₹62 lakh", "₹30.3 crore". */
+export const perDay = (n: number) => (n < 1e7 ? `₹${Math.max(1, Math.round(n / 1e5))} lakh` : `₹${(n / 1e7).toFixed(n >= 1e9 ? 0 : 1)} crore`)
+
 export function crore(n: number) {
   return `₹${(n / 1e7).toFixed(n >= 1e10 ? 0 : 1)} Cr`
 }

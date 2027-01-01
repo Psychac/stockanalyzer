@@ -1,7 +1,7 @@
-import type { Indicator } from '../indicator'
-import { istDate } from '../time'
-import { isIntraday } from '../timeframes'
-import type { Candle, Series } from '../types'
+import type { Indicator } from '../indicator.js'
+import { istDate } from '../time.js'
+import { isIntraday } from '../timeframes.js'
+import type { Candle, Series } from '../types.js'
 
 const nulls = (n: number): Series => new Array(n).fill(null)
 

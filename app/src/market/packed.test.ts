@@ -12,7 +12,7 @@ const sample = () => {
   return h
 }
 /** As plain objects, to compare. What is not there and what is undefined are the same. */
-const plain = (h: History) => ({ dates: h.dates, stocks: Object.values(h.stocks).map(s => JSON.parse(JSON.stringify({ id: s.id, ex: s.ex, sym: s.sym, isin: s.isin, name: s.name, sector: s.sector, board: s.board, lot: s.lot, o: s.o, h: s.h, l: s.l, c: s.c, v: s.v, d: s.d }))) })
+const plain = (h: History) => ({ dates: h.dates, stocks: Object.values(h.stocks).map(s => JSON.parse(JSON.stringify({ id: s.id, ex: s.ex, sym: s.sym, isin: s.isin, name: s.name, sector: s.sector, board: s.board, lot: s.lot, o: s.o, h: s.h, l: s.l, c: s.c, v: s.v, d: s.d, f: s.f }))) })
 /** What the browser's own store does to it. */
 const stored = (h: History) => unpack(structuredClone(pack(h)))
 
@@ -31,7 +31,10 @@ describe('the copy kept on the device', () => {
       expect(applyDay(h, '2026-12-24', day)).toBe(true)
       expect(applyDay(h, '2026-12-28', [row('NSE:B', 515, { d: 30 })])).toBe(true)
     }
-    expect(b.stocks['NSE:A'].c[0]).toBe(5_000)
+    expect(b.stocks['NSE:A'].c[0]).toBe(10_000)
+    expect(b.stocks['NSE:A'].f).toEqual([['2026-12-24', 5_100, 10_200]])
+    expect(toCandleSet(b, 'NSE:A')!.candles[0].c).toBe(50)
+    expect(toCandleSet(b, 'NSE:A', undefined, true)!.candles[0].c).toBe(100)
     expect(plain(b)).toEqual(plain(a))
     expect(plain(stored(b))).toEqual(plain(a))
   })

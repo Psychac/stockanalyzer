@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_YAML } from '../../../src/config/defaults'
 import { DEFAULT_CONFIG } from '../../../src/config/schema'
 import { activeConfig, configForJob, getVersion, listVersions, saveConfig } from './config'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createClient } from '@libsql/client'
 import { openDb } from './db'
 import { configEndpoint, syncEndpoint, type PrivateOptions } from './endpoints'
 import { sync } from './sync'
@@ -105,6 +109,8 @@ describe('sync', () => {
     expect((await sync(db, [buy, { table: 'entries', op: 'add', value: older }], true)).entries).toEqual([value, older])
     expect((await sync(db, [{ table: 'entries', op: 'put', value: { ...value, quantity: 11 } }, { table: 'entries', op: 'delete', id: 'f' }], true)).entries).toEqual([{ ...value, quantity: 11 }])
     expect((await sync(db, [{ ...buy, value: { ...value, amountPaise: 1.5 } }, { ...buy, value: { ...value, date: '2026-02-30' } }], true)).rejected).toHaveLength(2)
+    const split = { ...value, id: 'g', side: 'split' as const, quantity: 5, per: 1 }
+    expect((await sync(db, [{ table: 'entries', op: 'put', value: split }], true)).entries).toContainEqual(split)
     expect((await sync(db, [])).entries).toBeNull()
   })
   it('keeps trades only where holdings may be kept, and gives them back unchanged', async () => {
@@ -171,4 +177,18 @@ describe('endpoints', () => {
     expect((await call(configEndpoint, { open, allowed }, { method: 'GET', url: '/api/config?id=1' })).body).toMatchObject({ id: 1, note: 'n', yaml: DEFAULT_YAML })
     expect((await call(configEndpoint, { open, allowed }, { method: 'GET', url: '/api/config?id=2' })).status).toBe(404)
   })
+})
+
+it('a database from before splits gets the new column, and keeps what it holds', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'advofin-')), url = `file:${join(dir, 'old.db').replaceAll('\\', '/')}`
+  const old = createClient({ url })
+  await old.batch(['CREATE TABLE entries (id TEXT PRIMARY KEY, account TEXT NOT NULL, instrument_id TEXT NOT NULL, isin TEXT, name TEXT NOT NULL, side TEXT NOT NULL, date TEXT, quantity INTEGER NOT NULL, amount_paise INTEGER NOT NULL, charges_paise INTEGER NOT NULL, added_at INTEGER NOT NULL, source TEXT NOT NULL)', "INSERT INTO entries VALUES ('a', 'Groww', 'NSE:TCS', NULL, 'TCS', 'buy', '2026-01-05', 10, 100, 0, 1, 'manual')"], 'write')
+  old.close()
+  // Twice: the second time there is nothing left to do.
+  for (let i = 0; i < 2; i++) {
+    const now = await openDb(url)
+    expect((await sync(now, [], true)).entries).toEqual([{ id: 'a', account: 'Groww', instrumentId: 'NSE:TCS', name: 'TCS', side: 'buy', date: '2026-01-05', quantity: 10, amountPaise: 100, chargesPaise: 0, addedAt: 1, source: 'manual' }])
+    now.close()
+  }
+  try { rmSync(dir, { recursive: true, force: true }) } catch { /* Windows can hold the file a little longer; it is only a leftover. */ }
 })

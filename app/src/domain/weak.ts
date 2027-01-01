@@ -1,7 +1,7 @@
-import type { PortfolioConfig } from '../config/schema'
-import { sma } from './indicators/sma'
-import { istDate } from './time'
-import type { Candle } from './types'
+import type { PortfolioConfig } from '../config/schema.js'
+import { sma } from './indicators/sma.js'
+import { istDate } from './time.js'
+import type { Candle } from './types.js'
 
 /**
  * Whether the price of a long-term holding has been weak for long: below its slow average for many sessions in a row, and far under
@@ -20,18 +20,18 @@ export interface Trend {
   /** The day of the latest close (YYYY-MM-DD). */
   asOf: string
 }
-/** `short`: too few prices. `jump`: a move so large in one day that it may be a split, which would make the fall a false one. */
+/** `short`: too few prices. `jump`: only with prices that may not follow splits, a move so large in one day that it may be a split, which would make the fall a false one. */
 export type NotJudged = { state: 'short'; needs: number } | { state: 'jump'; day: string; pct: number }
 
 export type WeakRules = Pick<PortfolioConfig, 'weakAverage' | 'weakSessions' | 'weakFallPct' | 'weakHighSessions'> & { splitPct: number }
 
-/** Only finished days count, so the answer does not flicker while the market is open. */
-export function longTrend(candles: Candle[], cfg: WeakRules): Trend | NotJudged {
+/** Only finished days count, so the answer does not flicker while the market is open. `adjusted`: the prices follow splits, so a large move is a real one. */
+export function longTrend(candles: Candle[], cfg: WeakRules, adjusted: boolean): Trend | NotJudged {
   const bars = candles.filter(c => c.closed)
   const needs = cfg.weakAverage + cfg.weakSessions - 1
   if (bars.length < needs) return { state: 'short', needs }
   const used = bars.slice(-Math.max(needs, cfg.weakHighSessions))
-  for (let i = used.length - 1; i > 0; i--) {
+  if (!adjusted) for (let i = used.length - 1; i > 0; i--) {
     const pct = (used[i].c / used[i - 1].c - 1) * 100
     if (Math.abs(pct) >= cfg.splitPct) return { state: 'jump', day: istDate(used[i].t), pct }
   }

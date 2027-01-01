@@ -3,8 +3,10 @@ import type { ScannerConfig, ScanRun } from '../domain/scanner'
 import type { Candle, DataSource } from '../domain/types'
 import type { Login, Session } from '../providers/entry'
 import type { CandleCache } from '../providers/loader'
-import type { Exchange, History } from '../../api/_lib/data/history'
+import type { Exchange } from '../../api/_lib/data/history'
 import type { MarketCache } from '../market/client'
+import type { OlderCache, OlderStock } from '../market/older'
+import type { OlderIndex } from '../../api/_lib/data/archive'
 import { pack, unpack, type Packed } from '../market/packed'
 import { DEFAULT_CONFIG, configSchema, type Config, type Sizing } from '../config/schema'
 import type { AccountCheck, Change, Entry, LayoutRecord, PoolRecord, Review, SyncResponse, Trade, WatchItem } from '../../api/_lib/private/records'
@@ -23,11 +25,15 @@ export type ShortlistItem = WatchItem
 export type Settings = Sizing
 export const DEFAULT_SETTINGS: Settings = DEFAULT_CONFIG.sizing
 
+interface OlderRow { id: string; file: string; at: number; data: OlderStock | null }
+
 class AppDB extends Dexie {
   candles!: Table<{ id: string; candles: Candle[]; fetchedAt: number }, string>
   /** One row per provider. Secrets live here, in their own table, and are never read by export. */
   credentials!: Table<{ key: string } & Record<string, unknown>, string>
-  market!: Table<{ ex: string; /** Only in a copy from before it was packed. */ history?: History; packed?: Packed; date: string; rev?: number; format?: number }, string>
+  market!: Table<{ ex: string; packed?: Packed; date: string; rev?: number; format?: number }, string>
+  /** The years before `market`, for stocks whose chart was scrolled back that far. `file` is the one it came from. */
+  older!: Table<OlderRow, string>
   scanners!: Table<ScannerConfig, string>
   shortlist!: Table<ShortlistItem, string>
   layouts!: Table<LayoutRecord, string>
@@ -78,6 +84,8 @@ class AppDB extends Dexie {
     this.version(9).stores({ pools: 'id' })
     // v10: when each account was last checked (additive).
     this.version(10).stores({ checks: 'id' })
+    // v11: older prices, one row per stock (additive).
+    this.version(11).stores({ older: 'id, at' })
   }
 }
 
@@ -168,26 +176,32 @@ export const cacheFor = (source: DataSource): CandleCache => ({
  * Raise when `applyDay` starts keeping something new. A copy an older app kept up to date would lack it from some day on, without
  * any sign of it, so it is downloaded again.
  */
-const MARKET_FORMAT = 3
-/** The same as 3, as plain lists: turned into 3 once, without a download. */
-const PLAIN_FORMAT = 2
+const MARKET_FORMAT = 4
 
 /** Not part of export/import: it is public market data that can be re-downloaded. */
 export const marketCache: MarketCache = {
   get: async (ex: Exchange) => {
     const r = await db.market.get(ex)
     if (r?.format === MARKET_FORMAT && r.packed) return { history: unpack(r.packed), date: r.date, rev: r.rev }
-    if (r?.format !== PLAIN_FORMAT || !r.history) return undefined
-    const packed = pack(r.history)
-    // Unless another tab has saved something newer meanwhile. If it fails, the plain copy still serves.
-    await db.market.where({ ex }).and(x => x.format === PLAIN_FORMAT && x.date === r.date && x.rev === r.rev).modify(x => { delete x.history; x.packed = packed; x.format = MARKET_FORMAT })
-      .catch((e: unknown) => console.warn('The saved market data could not be packed.', e))
-    return { history: r.history, date: r.date, rev: r.rev }
+    return undefined
   },
   put: async (ex, history, date, rev) => {
     await db.market.put({ ex, packed: pack(history), date, rev, format: MARKET_FORMAT })
     // A small summary for Settings, so it does not have to read megabytes to say what is on the device.
     await db.settings.put({ key: `marketMeta:${ex}`, value: { date, rev: rev ?? 0, stocks: Object.keys(history.stocks).length, at: Date.now() } })
+  },
+}
+
+/** Stocks whose older prices are kept, about a quarter of a MB each. */
+const OLDER_KEPT = 40
+export const olderCache: OlderCache = {
+  index: async () => (await db.settings.get('olderIndex'))?.value as OlderIndex | undefined,
+  putIndex: async value => { await db.settings.put({ key: 'olderIndex', value }) },
+  get: async (id, file) => { const r = await db.older.get(id); return r?.file === file ? { data: r.data } : undefined },
+  put: async (id, file, data) => {
+    await db.older.put({ id, file, at: Date.now(), data })
+    const extra = (await db.older.count()) - OLDER_KEPT
+    if (extra > 0) await db.older.bulkDelete(await db.older.orderBy('at').limit(extra).primaryKeys())
   },
 }
 
@@ -202,7 +216,8 @@ export async function loadMarketMeta(): Promise<Partial<Record<Exchange, MarketM
 }
 export async function clearMarketCache() {
   await db.market.clear()
-  await db.settings.bulkDelete(['marketMeta:NSE', 'marketMeta:BSE'])
+  await db.older.clear()
+  await db.settings.bulkDelete(['marketMeta:NSE', 'marketMeta:BSE', 'olderIndex'])
 }
 
 /** What a provider's last login left on this device, or null. */

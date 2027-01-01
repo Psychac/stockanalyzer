@@ -1,6 +1,6 @@
-import type { BetsConfig } from '../config/schema'
-import { istDate } from './time'
-import type { Candle } from './types'
+import type { BetsConfig } from '../config/schema.js'
+import { istDate } from './time.js'
+import type { Candle } from './types.js'
 
 /**
  * Whether several swing trades are really one bet: stocks of one industry, or stocks whose prices move together, tend to reach

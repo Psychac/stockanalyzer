@@ -10,17 +10,22 @@ import { marketRegime, type Regime } from '../domain/regime'
 import { worstOpening } from '../domain/buying'
 import type { Bet } from '../domain/bets'
 import { bookOf, type Book } from '../domain/journal'
+import { holdingDue, tradeDue, type Due } from '../domain/ownSplits'
+import type { Position } from '../domain/holdings'
+import type { Trade } from '../../api/_lib/private/records'
 import { metalPlans, type MetalPlan } from '../domain/metals'
 import { poolOf, swingMoney, swingParts, type Held, type SwingMoney } from '../domain/portfolio'
 import { longTrend, type NotJudged, type Trend, type WeakRules } from '../domain/weak'
-import { isFund } from '../domain/tax'
+import { followsOf, tradedADay, type Fund } from '../domain/funds'
+import { isFund, isListedFund } from '../domain/isFund'
 import { applyRules, type RuleInput, type Ruled } from '../domain/rules'
-import { bestPlan, entryOpen, stockNote } from '../domain/words'
+import { circuitLock } from '../domain/circuit'
+import { bestPlan, entryOpen, holdOff, stockNote } from '../domain/words'
 import { useConfig } from '../stores/config'
 import { followedExchanges, useHoldings } from '../stores/holdings'
 import { useJournal } from '../stores/journal'
 import { indexName, useLive } from '../stores/live'
-import { listingFor, loadMarketData, marketSet, useMarket } from '../stores/market'
+import { historyOf, isFundAt, listingFor, loadMarketData, marketSet, useMarket, watchFor } from '../stores/market'
 import { isSynthetic } from '../providers/registry'
 import { setFor } from '../stores/stocks'
 import { isIndex, useWatchlist } from '../stores/watchlist'
@@ -101,11 +106,49 @@ export function useTrends(): Trending[] {
   return useMemo(() => {
     const own = held.filter(h => h.pool === 'long' && h.position.quantity > 0 && !isFund({ name: h.position.name, isin: h.position.entries.find(e => e.isin)?.isin }))
     return [...new Map(own.map(h => [h.position.instrumentId, h.position.name]))].flatMap(([id, name]) => {
-      // The market data has the longest history.
-      const candles = (marketSet(id) ?? heldSet(id))?.candles
-      return candles?.length ? [{ id, name, trend: longTrend(candles, rules) }] : []
+      // The market data has the longest history, and follows splits. A broker's prices may not.
+      const market = marketSet(id)
+      const candles = (market ?? heldSet(id))?.candles
+      return candles?.length ? [{ id, name, trend: longTrend(candles, rules, !!market) }] : []
     })
   }, [held, rules])
+}
+
+/** A split or bonus this holding, or open trade, does not follow yet. The published prices know of them; those of a broker do not. */
+export const splitOf = (p: Position): Due | null => holdingDue(p, marketSet(p.instrumentId)?.events, useConfig.getState().values.bets.splitPct)
+export const tradeSplitOf = (t: Trade): Due | null => tradeDue(t, marketSet(t.instrumentId)?.events, useConfig.getState().values.bets.splitPct)
+/** The holdings and open trades that wait for an answer about one. */
+export function useSplitsDue(): { id: string; name: string; due: Due }[] {
+  const positions = useHoldings(s => s.positions)
+  const trades = useJournal(s => s.trades)
+  const counts = useMarket(s => s.market.counts) // what marketSet changes with
+  return useMemo(() => {
+    const found = [...positions.map(p => ({ id: p.instrumentId, name: p.name, due: splitOf(p) })), ...trades.map(t => ({ id: t.instrumentId, name: t.name, due: tradeSplitOf(t) }))]
+    return [...new Map(found.flatMap(f => (f.due ? [[f.id, { ...f, due: f.due }] as const] : []))).values()]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [positions, trades, counts])
+}
+
+/** Every fund with prices on this device. `load`: get the prices when they are not here. */
+export function useFunds(load = false): { funds: Fund[]; asOf: number | null } {
+  const cfg = useConfig(s => s.values.funds)
+  const n = useMarket(s => s.market.counts.NSE)
+  const counts = useMarket(s => s.market.counts)
+  useEffect(() => { if (load && n === undefined) void loadMarketData(['NSE']) }, [load, n])
+  return useMemo(() => {
+    const funds: Fund[] = []
+    let asOf: number | null = null
+    for (const s of Object.values(historyOf('NSE')?.stocks ?? {})) {
+      const set = !s.inactive && isListedFund(s) ? marketSet(s.id) : undefined
+      const stats = set && indexStats(set.candles), traded = set && tradedADay(set.candles)
+      if (!set || !stats || !traded) continue
+      asOf = Math.max(asOf ?? 0, set.asOf)
+      funds.push({ id: s.id, name: set.instrument.name, follows: followsOf(s, cfg), price: stats.last, changePct: stats.changePct, yearPct: stats.returns.at(-1)!.pct, traded })
+    }
+    return { funds, asOf }
+    // counts is what the histories change with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cfg, counts])
 }
 
 /** Gold and silver this week. Null when nothing is held. */
@@ -193,7 +236,7 @@ export interface WatchRow {
   spark: number[]
   plan: Judged | undefined
   note: string
-  /** An entry is open now that your rules allow, on a stock you have not rejected. */
+  /** An entry is open now that your rules allow, on a stock you have not rejected, that is not under surveillance or stuck at its upper limit. */
   needsYou: boolean
 }
 
@@ -208,6 +251,9 @@ export function useWatchRows(): WatchRow[] {
   const demoOn = useConnection(s => isSynthetic(s.source))
   const real = useRules(false)
   const demo = useRules(true)
+  const fundRules = useConfig(s => s.values.funds)
+  const listed = useMarket(s => s.searchIndex) // what isFundAt reads
+  const watched = useMarket(s => s.surveillance) // what watchFor reads
   return useMemo(() => {
     const now = Date.now()
     const rows = items.map((item): WatchRow => {
@@ -224,16 +270,24 @@ export function useWatchRows(): WatchRow[] {
       const set = setFor(item.instrumentId)
       const c = set?.candles
       if (!set || !c || c.length < 2) return { item, set: undefined, last: 0, changePct: 0, spark: [], plan: undefined, note: '', needsYou: false }
+      // The setups are for companies, so a fund has no plan and never needs you.
+      if (!isSynthetic(set.source) && isFundAt(item.instrumentId, set.instrument.name)) {
+        const { last, changePct, fromHighPct } = indexStats(c)!
+        const follows = followsOf({ sym: set.instrument.symbol, name: set.instrument.name }, fundRules)
+        return { item, set, last, changePct: changePct ?? 0, spark: c.slice(-30).map(x => x.c), plan: undefined, needsYou: false, note: `${follows ? `Follows ${follows.name}` : 'Fund'}, ${fromHighPct > -0.05 ? 'at its high' : `${Math.abs(fromHighPct).toFixed(1)}% under its high`}` }
+      }
       const plan = bestPlan(judge(set, isSynthetic(set.source) ? demo : real))
       const last = c[c.length - 1].c
+      const open = !!plan && !plan.refusal && entryOpen(plan, now)
+      const wait = open ? holdOff(!isSynthetic(set.source) && !!watchFor(item.instrumentId), circuitLock(c)) : null
       return {
         item, set, last, plan, changePct: (last / c[c.length - 2].c - 1) * 100, spark: c.slice(-30).map(x => x.c),
-        note: stockNote(plan, plan?.kind ?? '', c, now), needsYou: !!plan && item.status !== 'rejected' && !plan.refusal && entryOpen(plan, now),
+        note: `${stockNote(plan, plan?.kind ?? '', c, now)}${wait ? `, but ${wait}` : ''}`, needsYou: open && !wait && item.status !== 'rejected',
       }
     })
     const rank = (r: WatchRow) => (r.item.status === 'rejected' ? 3 : r.needsYou ? 0 : r.plan?.state === 'setup_forming' ? 1 : 2)
     return rows.sort((a, b) => rank(a) - rank(b))
     // sets, extras and counts are what setFor reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, sets, extras, counts, real, demo, levels, histories, demoOn])
+  }, [items, sets, extras, counts, real, demo, levels, histories, demoOn, fundRules, listed, watched])
 }

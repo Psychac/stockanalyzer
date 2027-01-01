@@ -7,7 +7,7 @@ import { JOBS, type Job, type JobContext, type JobResult } from './job'
 import { jobsEndpoint } from './jobsEndpoint'
 import { openDb } from './private/db'
 import { saveConfig } from './private/config'
-import { LOST_MS, listRuns, startRun } from './private/runs'
+import { LOST_MS, latestOutput, listRuns, startRun } from './private/runs'
 import { listSources } from './private/sources'
 import { registry } from './registry'
 import { runJob, runNightly } from './run'
@@ -64,6 +64,28 @@ describe('running a job', () => {
     await go({ trigger: 'schedule' }) // the nightly run finishes what was left
     expect(seen[1]).toMatchObject({ params: { all: true }, ctx: { resumed: true } })
     expect(await listRuns(db)).toMatchObject([{ status: 'done', progress: 'Whole way.', trigger: 'manual' }])
+  })
+  it('keeps what a run made, hands it back when the run goes on, and leaves it out of the answer', async () => {
+    answer = async () => ({ state: 'more', summary: 'Half way.', output: { parts: 1 } })
+    expect(await go()).not.toHaveProperty('output')
+    expect(await latestOutput(db, 'dummy')).toBeNull() // not finished
+    answer = async () => ({ state: 'done', summary: 'ok', output: { parts: 2 } })
+    await go()
+    expect(seen.map(s => s.ctx.before)).toEqual([undefined, { parts: 1 }])
+    expect(await latestOutput(db, 'dummy')).toEqual({ parts: 2 })
+    // A failed run and another run's half do not replace it, and a new run starts without it.
+    answer = async () => ({ state: 'failed', summary: 'no', output: { parts: 3 } })
+    await go()
+    answer = async () => ({ state: 'more', summary: 'Half way.', output: { parts: 4 } })
+    await go()
+    expect(seen.slice(2).map(s => s.ctx.before)).toEqual([undefined, undefined])
+    expect(await latestOutput(db, 'dummy')).toEqual({ parts: 2 })
+  })
+  it('keeps the last ten results, and says when one could not be kept', async () => {
+    for (let i = 1; i <= 12; i++) { answer = async () => ({ state: 'done', summary: 'ok', output: i }); await go() }
+    expect((await db.execute('SELECT output FROM job_outputs ORDER BY run_id')).rows.map(r => Number(r.output))).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    await db.execute('DROP TABLE job_outputs')
+    expect(await go()).toMatchObject({ state: 'done', warnings: [expect.stringContaining('could not be kept')] })
   })
   it('starts afresh when something else is asked for', async () => {
     answer = async () => ({ state: 'more', summary: 'Half way.' })
@@ -140,6 +162,17 @@ describe('jobs endpoint', () => {
     await go()
     expect((await call('GET')).body).toMatchObject({ jobs: [{ id: 'dummy', actions: [{ label: 'Go' }] }], runs: [{ id: 1 }] })
     expect((await call('GET', { over: { open: () => null } })).body).toMatchObject({ jobs: [{ id: 'dummy' }], runs: [], problem: expect.stringContaining('not set up') })
+  })
+  it('gives the last result of a job, only when signed in', async () => {
+    const url = '/api/jobs?output=dummy'
+    expect(await call('GET', { url })).toEqual({ status: 200, body: { output: null } })
+    answer = async () => ({ state: 'done', summary: 'ok', output: { parts: 2 } })
+    await go()
+    expect(await call('GET', { url })).toEqual({ status: 200, body: { output: { parts: 2 } } })
+    expect((await call('GET', { url, over: { allowed: () => false } })).status).toBe(401)
+    expect((await call('GET', { url: '/api/jobs?output=nope' })).status).toBe(404)
+    expect((await call('GET', { url, over: { open: () => null } })).status).toBe(503)
+    expect((await call('GET', { url, over: { open: () => Promise.reject(new Error('secret detail')) } }))).toEqual({ status: 502, body: { error: 'The result could not be read. Try again.' } })
   })
   it('lists every source, also one that has not been used', async () => {
     answer = async () => ({ state: 'done', summary: 'ok', sources: [{ id: 'nse', day: '2026-10-27' }] })

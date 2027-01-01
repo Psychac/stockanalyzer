@@ -13,8 +13,8 @@ interface JobsState extends JobsReply {
 export const useJobs = create<JobsState>(() => ({ jobs: [], runs: [], sources: [], loaded: false, running: null, message: null }))
 const set = useJobs.setState
 
-/** One call covers about four minutes of work, so even a full rebuild finishes well inside this. */
-const MAX_CALLS = 8
+/** One call covers about four minutes of work. A full rebuild takes two or three, the first run of the older prices about 20. */
+const MAX_CALLS = 30
 
 export async function loadJobs() {
   try { set({ problem: undefined, ...(await fetchJobs()), loaded: true }) } catch (e) { set({ problem: errText(e), loaded: true }) }

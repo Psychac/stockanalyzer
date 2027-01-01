@@ -1,4 +1,4 @@
-import { f, r, root, v, type Preset } from '../preset'
+import { f, r, root, v, type Preset } from '../preset.js'
 
 const preset: Preset = {
   id: 'preset:vwap', order: 60, name: 'Intraday VWAP momentum', version: 1, timeframe: '15m', requires: 'intraday',

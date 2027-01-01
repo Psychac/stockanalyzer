@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Candle } from './types'
 import type { TradePlan } from './trade'
 import { sizePosition } from './trade'
-import { bestPlan, breadthWords, company, entryOpen, marketWords, planHeadline, planWords, say, stockNote } from './words'
+import { bestPlan, breadthWords, company, entryOpen, holdOff, marketWords, planHeadline, planWords, say, stockNote } from './words'
 
 const DAY = 86_400_000
 const NOW = Date.parse('2026-12-24T18:00:00+05:30')
@@ -11,6 +11,15 @@ const plan = (over: Partial<TradePlan> = {}): TradePlan => ({
   strategyId: 's', strategyVersion: 1, state: 'entry_eligible', entry: 392, entryZone: [380, 395], stop: 374, brokenBelow: 374, targets: [{ rr: 2, price: 428 }, { rr: 3, price: 446 }],
   riskPerShare: 18, rewardRisk: 2, score: 80, checks: [{ label: 'a', pass: true, detail: '', weight: 1 }, { label: 'b', pass: false, detail: '', weight: 1 }],
   summary: '', level: null, provisional: false, asOf: NOW, timeframe: '1D', holding: '', validBars: 2, validUntil: NOW + 2 * DAY, ...over,
+})
+
+describe('a reason to wait with an open entry', () => {
+  it('is surveillance, or a price stuck at the upper limit, but not at the lower one', () => {
+    expect(holdOff(true, { side: 'up', pct: 5 })).toBe('the exchange has it under surveillance')
+    expect(holdOff(false, { side: 'up', pct: 5 })).toBe('it looks stuck at its upper limit')
+    expect(holdOff(false, { side: 'down', pct: 5 })).toBeNull()
+    expect(holdOff(false, null)).toBeNull()
+  })
 })
 
 describe('market sentence', () => {

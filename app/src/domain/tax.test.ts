@@ -27,6 +27,8 @@ describe('how a holding is taxed', () => {
     expect(kind('Nippon India Etf Liquid Bees', 'INF732E01037')).toBe('debt')
     expect(kind('Nippon India Etf Nifty Bees', 'INF204KB14I2')).toBe('equity')
     expect(kind('Goldiam International Limited', 'INE025B01025')).toBe('equity')
+    // It holds Indian shares.
+    expect(kind('SBI MSCI INDIA ETF', 'INF200K01AB1', 'SBIMSCIETF')).toBe('equity')
     expect(kindOf({ instrumentId: 'NSE:X', name: 'X' }, { ...cfg, kinds: { 'NSE:X': 'debt' } })).toBe('debt')
   })
 })

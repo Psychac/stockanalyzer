@@ -11,6 +11,10 @@ export interface JobContext {
   trigger: Trigger
   /** This call goes on with a run that ran out of time, so do not start over. */
   resumed: boolean
+  /** The config version in use, or null for the built-in one. */
+  version: number | null
+  /** What this run gave as `output` in its last call, when it goes on. */
+  before?: unknown
   /** Stop starting new work after this long and return `more`. */
   budgetMs: number
   /** Say how far it is. Cheap to call often: only some of it is saved. */
@@ -34,6 +38,8 @@ export interface JobResult {
   /** Things that went wrong without stopping it. */
   warnings?: string[]
   sources?: SourceReport[]
+  /** Something to keep, as JSON: it is private, and the app reads the latest finished one with `?output=<job>`. With `more`, what there is so far. */
+  output?: unknown
 }
 
 /** Work that runs without anyone waiting for it. Each file in `jobs/` default-exports one. A job must be safe to run twice. */

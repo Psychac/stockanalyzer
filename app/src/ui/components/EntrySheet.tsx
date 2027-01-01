@@ -10,9 +10,11 @@ import { Segmented, exchangeOf } from './bits'
 import { SearchBox } from './SearchBox'
 import { Sheet } from './Sheet'
 
-const SIDES: { key: Entry['side']; label: string }[] = [{ key: 'buy', label: 'Bought' }, { key: 'sell', label: 'Sold' }, { key: 'held', label: 'Already held' }]
-const HINT: Record<Entry['side'], string> = {
-  buy: 'After a bonus or split, add the extra shares here at a price of 0.',
+/** A split is not typed in: the stock's page offers it. */
+type Side = Exclude<Entry['side'], 'split'>
+const SIDES: { key: Side; label: string }[] = [{ key: 'buy', label: 'Bought' }, { key: 'sell', label: 'Sold' }, { key: 'held', label: 'Already held' }]
+const HINT: Record<Side, string> = {
+  buy: 'Enter the shares as they were on that day. The app asks about splits and bonuses of about the last year. For an older one, enter today\u2019s number of shares and what you paid in all.',
   sell: 'The shares you have had longest are taken as sold first.',
   held: 'For shares from before: enter how many, and the average price your broker shows. Leave the date empty if you do not know it.',
 }
@@ -21,7 +23,7 @@ const HINT: Record<Entry['side'], string> = {
 export function EntrySheet({ stock, account, onClose }: { stock?: { id: string; name: string }; /** Filled in to begin with; else the one used last. */ account?: string; onClose: () => void }) {
   const [picked, setPicked] = useState(stock)
   const entries = useHoldings(s => s.entries)
-  const [side, setSide] = useState<Entry['side']>('buy')
+  const [side, setSide] = useState<Side>('buy')
   const [form, setForm] = useState({ account: account ?? [...entries].sort((a, b) => b.addedAt - a.addedAt)[0]?.account ?? '', quantity: '', price: '', charges: '', date: '' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)

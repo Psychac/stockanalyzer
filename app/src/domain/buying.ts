@@ -1,8 +1,8 @@
-import { nextTradingDay } from './calendar'
-import { stepAt } from './circuit'
-import { isDailyBarClosed, istDate } from './time'
-import type { TradePlan } from './trade'
-import type { Candle } from './types'
+import { nextTradingDay } from './calendar.js'
+import { stepAt } from './circuit.js'
+import { isDailyBarClosed, istDate } from './time.js'
+import type { TradePlan } from './trade.js'
+import type { Candle } from './types.js'
 
 /** Prices in rupees that an exchange accepts: a whole number of its price steps. */
 const onStep = (price: number, round: (n: number) => number) => {

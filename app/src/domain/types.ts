@@ -1,5 +1,5 @@
-import type { Board } from './board'
-import type { Watch } from './surveillance'
+import type { Board } from './board.js'
+import type { Watch } from './surveillance.js'
 
 /** Chart timeframes. Scanners and the live-price providers still work on daily bars (`1D`) only. */
 export type Timeframe = '1m' | '5m' | '15m' | '30m' | '1h' | '1D' | '1W' | '1M'
@@ -16,6 +16,8 @@ export interface Instrument {
   kind: 'equity' | 'index'
   /** SME or trade-for-trade, when it is. */
   board?: Board
+  /** An index, gold, silver or other fund, traded like a share. */
+  fund?: boolean
   /** Whether an exchange keeps it under surveillance. Left out when there was no list to look at. */
   watch?: Watch
   /** Shares in one lot, for an SME stock when known. */
@@ -44,6 +46,9 @@ export interface Candle {
   closed: boolean
 }
 
+/** Prices before `date` (YYYY-MM-DD) were multiplied by `factor`. `what`: what NSE's list calls it, or null when it is not on it. */
+export interface PriceEvent { date: string; factor: number; what: string | null }
+
 export interface CandleSet {
   instrument: Instrument
   timeframe: Timeframe
@@ -51,6 +56,8 @@ export interface CandleSet {
   source: DataSource
   /** When the data was last refreshed (epoch ms). */
   asOf: number
+  /** Splits, bonuses and the like in this time, oldest first. */
+  events?: PriceEvent[]
 }
 
 export type Series = (number | null)[]

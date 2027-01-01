@@ -1,4 +1,4 @@
-import { newGroup, type Node, type ScannerConfig } from './scanner'
+import { newGroup, type Node, type ScannerConfig } from './scanner.js'
 
 /**
  * A built-in scanner. Each file in `scanners/` default-exports one; its fixed `preset:` id lets saved runs find it again. Whatever
@@ -11,4 +11,4 @@ export interface Preset extends Omit<ScannerConfig, 'universe' | 'ranking'> {
 }
 
 export const root = (children: Node[]) => newGroup('ALL', children)
-export { fieldOperand as f, newGroup, newRule as r, valueOperand as v } from './scanner'
+export { fieldOperand as f, newGroup, newRule as r, valueOperand as v } from './scanner.js'

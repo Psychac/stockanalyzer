@@ -1,8 +1,8 @@
-import { isTradingDay } from './calendar'
-import { istDate } from './time'
-import type { CandleSet, Timeframe } from './types'
-import type { EvalContext } from './indicator'
-import { makeContext, series } from './scanner'
+import { isTradingDay } from './calendar.js'
+import { istDate } from './time.js'
+import type { CandleSet, Timeframe } from './types.js'
+import type { EvalContext } from './indicator.js'
+import { makeContext, series } from './scanner.js'
 
 /** Snapshot states. Persistent lifecycle tracking (target/stop/expired) arrives with the signals table. */
 export type SignalState = 'watching' | 'setup_forming' | 'entry_eligible' | 'missed_entry' | 'data_insufficient'
@@ -78,10 +78,14 @@ export function buildTargets(entry: number, stop: number, rr: number[]) {
 }
 
 const DAY = 86_400_000
-/** Advance by n trading days. */
+const ahead = new Map<number, number>()
+/** Advance by n trading days. Remembered, as a backtest asks for the same days for every stock. */
 function addTradingDays(t: number, n: number) {
+  const key = Math.floor(t / DAY) * 100 + n, known = ahead.get(key)
+  if (known !== undefined) return t + known
   let d = t
   for (let left = n; left > 0;) { d += DAY; if (isTradingDay(istDate(d))) left-- }
+  ahead.set(key, d - t)
   return d
 }
 /** A check whose text is only made when it is read: a backtest makes millions of checks and reads none. */

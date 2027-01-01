@@ -35,17 +35,17 @@ export function pack(h: History): Packed {
   return {
     dates: [...h.dates], volume, delivery, delivered: stocks.map(s => !!s.d),
     prices: { o: block('o'), h: block('h'), l: block('l'), c: block('c') },
-    infos: stocks.map(({ id, ex, sym, isin, name, sector, inactive, board, lot }) => ({ id, ex, sym, isin, name, sector, inactive, board, lot })),
+    infos: stocks.map(({ id, ex, sym, isin, name, sector, inactive, board, lot, f }) => ({ id, ex, sym, isin, name, sector, inactive, board, lot, f: f && [...f] })),
   }
 }
 
 type Lists = Pick<Stock, 'o' | 'h' | 'l' | 'c' | 'v' | 'd'>
 /** A stock like any other, whose lists appear when they are first used. They can be changed, as when a new day is added. */
 class PackedStock implements Stock {
-  id: Stock['id']; ex: Stock['ex']; sym: Stock['sym']; isin: Stock['isin']; name: Stock['name']; sector: Stock['sector']; inactive: Stock['inactive']; board: Stock['board']; lot: Stock['lot']
+  id: Stock['id']; ex: Stock['ex']; sym: Stock['sym']; isin: Stock['isin']; name: Stock['name']; sector: Stock['sector']; inactive: Stock['inactive']; board: Stock['board']; lot: Stock['lot']; f: Stock['f']
   #lists: Lists | (() => Lists)
   constructor(i: Info, lists: () => Lists) {
-    this.id = i.id; this.ex = i.ex; this.sym = i.sym; this.isin = i.isin; this.name = i.name; this.sector = i.sector; this.inactive = i.inactive; this.board = i.board; this.lot = i.lot
+    this.id = i.id; this.ex = i.ex; this.sym = i.sym; this.isin = i.isin; this.name = i.name; this.sector = i.sector; this.inactive = i.inactive; this.board = i.board; this.lot = i.lot; this.f = i.f && [...i.f]
     this.#lists = lists
   }
   get #own(): Lists { return typeof this.#lists === 'function' ? (this.#lists = this.#lists()) : this.#lists }

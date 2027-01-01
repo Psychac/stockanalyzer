@@ -15,6 +15,14 @@ describe('closing at a price limit', () => {
     expect(lock(333.35, 366.65, 366.65, 340)).toEqual({ side: 'up', pct: 10 }) // the limit is 366.685, the step 0.05
     expect(lock(12_345, 12_962, 12_962, 12_400)).toEqual({ side: 'up', pct: 5 }) // the limit is 12,962.25, the step 1
   })
+  it('knows shares that still move in steps of 5 paise', () => {
+    expect(lock(114.8, 109.1, 113.65, 109.1)).toEqual({ side: 'down', pct: 5 }) // the limit is 109.06, or 109.10 in such steps
+  })
+  it('allows for a close that is an average of the last half hour', () => {
+    expect(lock(77.29, 73.44, 78.07, 73.43)).toEqual({ side: 'down', pct: 5 }) // the limit is 73.4255
+    expect(lock(100, 104.9, 105, 99)).toEqual({ side: 'up', pct: 5 })
+    expect(lock(100, 104.85, 105, 99)).toBeNull()
+  })
   it('is not fooled by a big move that did not end at the high or low, or that is no limit', () => {
     expect(lock(100, 105, 106, 99)).toBeNull()
     expect(lock(100, 104.9, 104.9, 99)).toBeNull()

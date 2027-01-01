@@ -4,17 +4,20 @@ import { worthOf, type Lot, type Position } from '../../domain/holdings'
 import { ageOf, poolOf } from '../../domain/portfolio'
 import { istDate } from '../../domain/time'
 import { useConfig } from '../../stores/config'
-import { removeEntry, setPool, useHoldings } from '../../stores/holdings'
+import { answerSplit, removeEntry, setPool, useHoldings } from '../../stores/holdings'
 import { errText } from '../../stores/problems'
 import { dateMs, dateOnly, pct, price, rupees, tone } from '../format'
 import { trendWords } from '../../domain/weak'
-import { useTrends, useWeakRules } from '../hooks'
+import { splitOf, useTrends, useWeakRules } from '../hooks'
 import { AskDate } from './AskDate'
 import { Facts, Segmented } from './bits'
 import { EntrySheet } from './EntrySheet'
 import { SellSheet } from './SellSheet'
+import { SplitNotice } from './SplitNotice'
 
-const DID: Record<Entry['side'], string> = { buy: 'Bought', sell: 'Sold', held: 'Held' }
+const DID: Record<Entry['side'], string> = { buy: 'Bought', sell: 'Sold', held: 'Held', split: 'Split' }
+const many = (n: number) => n.toLocaleString('en-IN')
+const didWhat = (e: Entry) => (e.side === 'split' ? (e.quantity === e.per ? 'Split or bonus, already counted' : `Split, ${many(e.quantity)} for every ${many(e.per ?? 1)}`) : e.source === 'bonus' ? `Bonus, ${many(e.quantity)} free` : `${DID[e.side]} ${many(e.quantity)}`)
 export const POOLS: { key: Pool; label: string }[] = [{ key: 'long', label: 'Long-term' }, { key: 'swing', label: 'Swing' }]
 export const missingWords = (short: number) => `${short.toLocaleString('en-IN')} more sold than bought. An entry is missing or wrong.`
 
@@ -70,12 +73,14 @@ function Held({ p, last }: { p: Position; last: number }) {
   const [unsaved, setUnsaved] = useState<string | null>(null)
   const [selling, setSelling] = useState(false)
   const w = worthOf(p, last)
+  const due = splitOf(p)
   const remove = (e: Entry) => {
-    if (confirm(`Remove "${DID[e.side]} ${e.quantity.toLocaleString('en-IN')}" from ${p.account}, on all your devices?`)) removeEntry(e.id).then(() => setError(null), x => setError(errText(x)))
+    if (confirm(`Remove "${didWhat(e)}" from ${p.account}, on all your devices?`)) removeEntry(e.id).then(() => setError(null), x => setError(errText(x)))
   }
   return (
     <section className="card mt-3" aria-label={`Held in ${p.account}`}>
       <div className="flex items-baseline justify-between gap-3"><h2 className="card-title">{p.quantity ? `You hold ${p.quantity.toLocaleString('en-IN')}` : 'Sold'}</h2><span className="shrink-0 text-[13px] text-mute">{p.account}</span></div>
+      {due && <SplitNotice key={due.event.date} due={due} onAnswer={follow => answerSplit(p, due, follow)} />}
       {p.short > 0 && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{missingWords(p.short)}</p>}
       {p.quantity > 0 && <Facts items={[['Average price', `₹${price(p.costPaise / 100 / p.quantity)}`], ['Paid', rupees(p.costPaise / 100)], ['Worth now', rupees(w.valuePaise / 100)], [w.gainPaise < 0 ? 'Loss' : 'Gain', `${rupees(Math.abs(w.gainPaise) / 100)}${w.gainPct === null ? '' : `, ${pct(w.gainPct)}`}`, tone(w.gainPaise)]]} />}
       {p.quantity > 0 && <button className="btn mt-3" onClick={() => setSelling(true)}>What if I sell?</button>}
@@ -94,7 +99,7 @@ function Held({ p, last }: { p: Position; last: number }) {
         <ul className="divide-y divide-line">
           {p.entries.map(e => (
             <li key={e.id} className="flex min-h-12 items-center gap-3 text-sm">
-              <span className="min-w-0 flex-1">{DID[e.side]} {e.quantity.toLocaleString('en-IN')} at ₹{price(e.amountPaise / 100 / e.quantity)}<span className="block text-[13px] text-mute">{e.date ? dateOnly(dateMs(e.date)) : 'Date not known'}</span></span>
+              <span className="min-w-0 flex-1">{didWhat(e)}{e.side !== 'split' && e.source !== 'bonus' && ` at ₹${price(e.amountPaise / 100 / e.quantity)}`}<span className="block text-[13px] text-mute">{e.date ? dateOnly(dateMs(e.date)) : 'Date not known'}</span></span>
               <button className="btn-text text-down" onClick={() => remove(e)}>Remove</button>
             </li>
           ))}

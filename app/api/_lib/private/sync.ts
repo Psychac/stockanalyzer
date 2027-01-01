@@ -7,7 +7,7 @@ const MAX_DEFINITION = 100_000
 const ID = { watchlist: 'instrument_id', scanners: 'id', layouts: 'id', entries: 'id', trades: 'id', reviews: 'id', pools: 'id', checks: 'id' }
 /** Kept only where signing in needs the code. */
 const PRIVATE = ['entries', 'trades', 'reviews', 'pools', 'checks']
-const COLUMNS = ['id', 'account', 'instrument_id', 'isin', 'name', 'side', 'date', 'quantity', 'amount_paise', 'charges_paise', 'added_at', 'source']
+const COLUMNS = ['id', 'account', 'instrument_id', 'isin', 'name', 'side', 'date', 'quantity', 'amount_paise', 'charges_paise', 'added_at', 'source', 'per']
 const NO_CODE = 'Holdings and trades are only kept once signing in needs a 6-digit code (TOTP_SECRET).'
 
 function statement(c: Change): InStatement {
@@ -40,7 +40,7 @@ function statement(c: Change): InStatement {
     const e = c.value
     return {
       sql: `INSERT INTO entries (${COLUMNS.join(', ')}) VALUES (${COLUMNS.map(() => '?').join(', ')}) ON CONFLICT (id) DO ${c.op === 'put' ? `UPDATE SET ${COLUMNS.slice(1).map(x => `${x} = excluded.${x}`).join(', ')}` : 'NOTHING'}`,
-      args: [e.id, e.account, e.instrumentId, e.isin ?? null, e.name, e.side, e.date, e.quantity, e.amountPaise, e.chargesPaise, e.addedAt, e.source],
+      args: [e.id, e.account, e.instrumentId, e.isin ?? null, e.name, e.side, e.date, e.quantity, e.amountPaise, e.chargesPaise, e.addedAt, e.source, e.per ?? null],
     }
   }
   const s = c.value
@@ -69,7 +69,7 @@ export async function sync(db: Client, raw: unknown[], holdings = false): Promis
     layouts: layouts.rows.map(r => JSON.parse(String(r.definition)) as LayoutRecord),
     entries: holdings ? entries.rows.map(r => ({
       id: String(r.id), account: String(r.account), instrumentId: String(r.instrument_id), ...(r.isin ? { isin: String(r.isin) } : {}), name: String(r.name), side: String(r.side) as Entry['side'],
-      date: r.date === null ? null : String(r.date), quantity: Number(r.quantity), amountPaise: Number(r.amount_paise), chargesPaise: Number(r.charges_paise), addedAt: Number(r.added_at), source: String(r.source),
+      date: r.date === null ? null : String(r.date), quantity: Number(r.quantity), amountPaise: Number(r.amount_paise), chargesPaise: Number(r.charges_paise), addedAt: Number(r.added_at), source: String(r.source), ...(r.per ? { per: Number(r.per) } : {}),
     })) : null,
     trades: holdings ? trades.rows.map(r => JSON.parse(String(r.definition)) as Trade) : null,
     reviews: holdings ? reviews.rows.map(r => JSON.parse(String(r.definition)) as Review) : null,

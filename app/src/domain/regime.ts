@@ -1,6 +1,6 @@
-import type { RegimeConfig } from '../config/schema'
-import { sma } from './indicators/sma'
-import type { Candle } from './types'
+import type { RegimeConfig } from '../config/schema.js'
+import { sma } from './indicators/sma.js'
+import type { Candle } from './types.js'
 
 /** The state of the whole market, best first: new trades are fine, take less risk, or take none. */
 export const MOODS = ['on', 'caution', 'off'] as const

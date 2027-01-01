@@ -33,6 +33,8 @@ export interface Manifest {
    * up with `latestDate`, so a rebuild cut short by the time budget never publishes a partial history.
    */
   staging?: Manifest
+  /** From which day on the splits still have to be compared with NSE's list, when it could not be read. */
+  unchecked?: string
   /** On a rebuild in progress that only reads the days from this one on again. */
   refetch?: string
   /** Files no longer used, waiting to be deleted: a cached copy of an older manifest may still point at them. */
@@ -48,8 +50,8 @@ export interface Store {
   getManifest(): Promise<Manifest | null>
   putManifest(m: Manifest): Promise<void>
   getJson<T>(file: string): Promise<T | null>
-  /** Returns the public URL. */
-  putJson(file: string, value: unknown): Promise<string>
+  /** Returns the public URL. `maxAge`: seconds it may be cached, for a file that will be written again under the same name. */
+  putJson(file: string, value: unknown, maxAge?: number): Promise<string>
   remove(files: string[]): Promise<void>
 }
 
@@ -75,9 +77,9 @@ export function blobStore(token?: string): Store {
       const res = await fetch(`${b.url}?t=${Date.now()}`)
       return res.ok ? (JSON.parse(gunzipSync(Buffer.from(await res.arrayBuffer())).toString('utf8')) as T) : null
     },
-    async putJson(file, value) {
+    async putJson(file, value, maxAge = 31_536_000) {
       // Files are immutable per name (dated), so they can be cached for a long time.
-      const r = await put(`data/${file}`, gz(value), { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/octet-stream', cacheControlMaxAge: 31_536_000, ...opts })
+      const r = await put(`data/${file}`, gz(value), { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/octet-stream', cacheControlMaxAge: maxAge, ...opts })
       return r.url
     },
     async remove(files) {

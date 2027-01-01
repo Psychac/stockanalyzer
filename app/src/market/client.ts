@@ -1,7 +1,8 @@
-import { applyDay, boardNow, type DayRow, type Exchange, type History } from '../../api/_lib/data/history'
+import { adjustedOf, applyDay, boardNow, type DayRow, type Exchange, type History } from '../../api/_lib/data/history'
 import type { Board } from '../domain/board'
 import type { Surveillance } from '../domain/surveillance'
 import { UNCLASSIFIED, type Candle, type CandleSet, type Instrument } from '../domain/types'
+import { isListedFund } from '../domain/isFund'
 import { sessionOpen } from '../domain/time'
 import { cooldownFor, lagging, latestOf, needsRefresh } from '../../api/_lib/data/refresh'
 
@@ -160,23 +161,32 @@ export async function fetchSearchIndex(m: Manifest, net: Net = realNet): Promise
   return f && m.urls[f] ? net.gz<SearchIndex>(m.urls[f]) : null
 }
 
-/** One stock's bars as the app's candle set. Prices come back from integer paise to rupees; non-trading days are skipped, and counted in `gap`. */
-export function toCandleSet(h: History, id: string, names?: Map<string, string>): CandleSet | null {
+/** One stock's bars as the app's candle set, in today's shares unless `raw`. Prices come back from integer paise to rupees; non-trading days are skipped, and counted in `gap`. */
+export function toCandleSet(h: History, id: string, names?: Map<string, string>, raw = false): CandleSet | null {
   const s = h.stocks[id]
   if (!s) return null
+  const p = raw ? s : adjustedOf(h.dates, s)
   const candles: Candle[] = []
   let gap = 0
   for (let i = 0; i < h.dates.length; i++) {
-    if (!(s.c[i] > 0)) { gap++; continue }
-    const bar: Candle = { t: sessionOpen(h.dates[i]), o: s.o[i] / 100, h: s.h[i] / 100, l: s.l[i] / 100, c: s.c[i] / 100, v: s.v[i], closed: true }
+    if (!(p.c[i] > 0)) { gap++; continue }
+    const bar: Candle = { t: sessionOpen(h.dates[i]), o: p.o[i] / 100, h: p.h[i] / 100, l: p.l[i] / 100, c: p.c[i] / 100, v: p.v[i], closed: true }
     if (gap && candles.length) bar.gap = gap
     if (s.d && s.d[i] >= 0) bar.d = s.d[i]
     candles.push(bar)
     gap = 0
   }
   if (!candles.length) return null
-  const inst: Instrument = { id, exchange: s.ex, symbol: s.sym, name: s.name ?? names?.get(s.sym) ?? s.sym, sector: s.sector ?? UNCLASSIFIED, kind: 'equity', board: boardNow(s), lot: s.lot }
-  return { instrument: inst, timeframe: '1D', candles, source: 'market', asOf: candles[candles.length - 1].t }
+  const inst: Instrument = { id, exchange: s.ex, symbol: s.sym, name: s.name ?? names?.get(s.sym) ?? s.sym, sector: s.sector ?? UNCLASSIFIED, kind: 'equity', board: boardNow(s), lot: s.lot, ...(isListedFund(s) && { fund: true }) }
+  return { instrument: inst, timeframe: '1D', candles, source: 'market', asOf: candles[candles.length - 1].t, ...(s.f?.length ? { events: s.f.map(([date, num, den, what]) => ({ date, factor: num / den, what: what ?? null })) } : {}) }
+}
+
+/** The same candles at the prices of their time, before any split or bonus. A day the history does not have yet stays as it is. */
+export function asTraded(set: CandleSet, h: History | undefined): CandleSet {
+  const raw = h && toCandleSet(h, set.instrument.id, undefined, true)
+  if (!raw) return set
+  const then = new Map(raw.candles.map(c => [c.t, c]))
+  return { ...set, candles: set.candles.map(c => (c.closed && then.get(c.t)) || c) }
 }
 
 /** The broad index each exchange's stocks are measured against for relative strength. */

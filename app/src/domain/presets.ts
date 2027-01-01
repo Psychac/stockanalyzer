@@ -1,8 +1,8 @@
-import { registry } from '../../api/_lib/registry'
-import { DEFAULT_CONFIG, type ScannerDefaults } from '../config/schema'
-import type { Preset } from './preset'
-import { newGroup, newRule, type Node, type ScannerConfig } from './scanner'
-import entries from './scanners/index'
+import { registry } from '../../api/_lib/registry.js'
+import { DEFAULT_CONFIG, type ScannerDefaults } from '../config/schema.js'
+import type { Preset } from './preset.js'
+import { newGroup, newRule, type Node, type ScannerConfig } from './scanner.js'
+import entries from './scanners/index.js'
 
 const list = registry<Preset>('scanner', entries).list
 

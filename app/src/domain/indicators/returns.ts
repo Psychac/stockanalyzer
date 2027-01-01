@@ -1,5 +1,5 @@
-import { period, type Indicator } from '../indicator'
-import type { Series } from '../types'
+import { period, type Indicator } from '../indicator.js'
+import type { Series } from '../types.js'
 
 /** Percentage return over `period` bars. */
 export function pctReturn(closes: number[], period: number): Series {

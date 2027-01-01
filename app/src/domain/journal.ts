@@ -1,8 +1,8 @@
-import type { ChargesConfig } from '../config/schema'
-import type { Review, Trade, TradeExit } from '../../api/_lib/private/records'
-import { orderCharges } from './charges'
-import { istDate } from './time'
-import type { Candle } from './types'
+import type { ChargesConfig } from '../config/schema.js'
+import type { Review, Trade, TradeExit } from '../../api/_lib/private/records.js'
+import { orderCharges } from './charges.js'
+import { istDate } from './time.js'
+import type { Candle } from './types.js'
 
 /**
  * The trades you took, and what they show together. A result is counted in R: 1 R is what the plan would have lost at its stop,
@@ -100,9 +100,12 @@ export function tradeAlert(t: Trade, price: number, day: string): 'stop' | 'targ
 
 /** What the same money would have made in the index, from the close of the day bought to that of each sale. Null when the index does not cover those days. */
 export function indexResult(t: Trade, index: Candle[]): number | null {
+  // By halves: a long backtest asks this thousands of times.
   const at = (day: string) => {
-    const c = index.filter(b => b.closed && istDate(b.t) <= day).at(-1)
-    return c ? c.c : null
+    let a = 0, b = index.length
+    while (a < b) { const m = (a + b) >> 1; if (istDate(index[m].t) <= day) a = m + 1; else b = m }
+    while (a > 0 && !index[a - 1].closed) a--
+    return a ? index[a - 1].c : null
   }
   const from = at(t.opened)
   const last = index.findLast(b => b.closed)

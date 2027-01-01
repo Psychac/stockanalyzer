@@ -91,13 +91,13 @@ Each source is an adapter in the sources registry. Sources marked verify are tes
 | Sector | Nifty Total Market, Microcap 250 and IPO lists, matched to both exchanges by ISIN | Shown as unknown | Built, all three: 869 companies on 31 Dec 2026 |
 | Surveillance (ASM, GSM) | NSE `REG1_IND<ddmmyy>.csv` in `nsearchives.nseindia.com/content/cm/`, matched to BSE by ISIN | Shown as unknown | Built on 31 Dec 2026 and tried on real files; not yet downloaded from Vercel. ESM, for very small companies, is read from it too. In it 100 means not flagged and 0 is a real GSM stage |
 | Index levels | NSE index closing file | Upstox index candles (also gives past bars, Sensex, BSE 500, Bankex) | Both built; the NSE file was tried on 31 Dec 2026, not yet from Vercel. Upstox is an undocumented endpoint and may close |
-| Corporate actions | Previous-close ratio in the daily files | Exchange corporate-action files | Built; no real split fixture yet |
+| Corporate actions | NSE's corporate-actions list, also for the same companies on BSE | Previous-close ratio in the daily files | Built on 31 Dec 2026 and tested on NSE's December list and SBCL's real bonus day; the list has not been downloaded by the job yet. BSE's own list is not read: BSE refused the download |
 | Trading calendar | NSE and BSE holiday lists | Bundled in `src/domain/calendar.ts` | 2026 and 2027 bundled and in use. The `calendar` job compares them with NSE's list every night and warns (built 31 Dec 2026); BSE's list is not read |
 | Live prices | Breeze live feed (NSE only) | Breeze quotes through the relay; FYERS | Built; real-token ticks unverified |
 | Intraday charts | Upstox public candles | — | Built; undocumented endpoint, may close |
 | Holdings | Breeze (ICICI Direct); Groww by hand or export | ICICI export | Not built |
 | Fundamentals | Screener.in Excel upload | Exchange XBRL, later | Not built |
-| Gold/silver ETF NAV, iNAV | AMFI NAV file, NSE ETF quotes | — | Not built |
+| ETF NAV, iNAV and what each ETF follows | AMFI NAV file, NSE ETF quotes | What it follows: its name | Not built; samples are on the home list. ETFs have a page and a section of their own since 31 Dec 2026, without these |
 | Macro (USD-INR, US real yield, dollar index, COT) | FBIL/RBI, FRED, CFTC | — | Not built |
 
 Rules for every source: store the raw file unchanged, record source and fetch time on every row, respect each site’s terms and rate limits, and never reuse stale data silently.
@@ -198,7 +198,7 @@ Phase 1 fills the gaps in the existing end-of-day pipeline: a real trading calen
 
 ### Already built
 
-The daily ingest (Vercel cron at 20:00 IST) fetches NSE `sec_bhavdata_full` and the BSE bhavcopy, filters BSE to real shares, keeps liquid stocks, adjusts splits by the previous-close ratio, and publishes per-exchange snapshots plus daily deltas, a search list and an index file to Blob. Rebuilds are staged and swapped in only when complete. Search covers both exchanges; a company on both counts once.
+The daily ingest (Vercel cron at 20:00 IST) fetches NSE `sec_bhavdata_full` and the BSE bhavcopy, filters BSE to real shares, keeps liquid stocks, keeps raw prices with split and bonus factors beside them, and publishes per-exchange snapshots plus daily deltas, a search list and an index file to Blob. Rebuilds are staged and swapped in only when complete. Search covers both exchanges; a company on both counts once.
 
 ### Gaps to fill
 
@@ -242,13 +242,17 @@ Phase 2 extends history from about one year to 10+ years, makes split adjustment
 
 ### Already built
 
-Charts (Lightweight Charts) with 1m to 1M timeframes, weekly and monthly rolled up from daily, live updates to the last candle, moving averages, and index charts. Indicators: SMA, EMA, RSI, MACD, ATR, VWAP, relative volume. History is about 260 sessions, back-adjusted in place.
+The readers for the older daily files of both exchanges, on 31 Dec 2026, tested on real files of 2005 and 2015. The job that walks them, the matching of rows without an ISIN, and the archive, on 31 Dec 2026. Tested with made-up exchanges and the real sample files; the first real run is still to be done. The chart loads the archive when it is scrolled back, with stretches up to Max, on the same day; tested in a browser with made-up prices. The long backtest reads it on the server (Phase 10).
+
+Adjustment, on 31 Dec 2026: raw prices with factors, checked against NSE's list, with marks and an as-traded view on the chart. Mismatches are shown as warnings of the job on the Data screen.
+
+Charts (Lightweight Charts) with 1m to 1M timeframes, weekly and monthly rolled up from daily, live updates to the last candle, moving averages, and index charts. Indicators: SMA, EMA, RSI, MACD, ATR, VWAP, relative volume. History is about 260 sessions.
 
 ### Changes
 
 | Area | Change |
 | --- | --- |
-| Depth | Past years go into a per-exchange archive split into shards by instrument (count in config, default 32). Opening a chart loads the current snapshot; scrolling back loads that stock’s shard once and caches it. Shards are rebuilt yearly and after a backfill, so uploads stay far under 2,000 a month |
+| Depth | Past years go into a per-exchange archive split into shards by instrument (count in config, default 64). Opening a chart loads the current snapshot; scrolling back loads that stock’s shard once and caches it. Shards are rebuilt yearly and after a backfill, so uploads stay far under 2,000 a month |
 | Backfill | A chunked, resumable job walks the archived daily files back to 2005 (or the earliest available), one day per step at about 1.4 s a day. It runs in several 300-second passes, or from your laptop with `npm run backfill` |
 | Adjustment | Store raw prices plus a list of factors per stock, instead of rewriting history. This removes the rounding drift the code review found and allows a Raw/Adjusted toggle. Each factor is checked against the exchange’s corporate-action file; a mismatch is flagged on the Data screen |
 | Indicators | One registry: each indicator declares name, parameters with limits, pane, outputs and warm-up; the add menu and parameter form are built from that. Add Bollinger, Supertrend and delivery % |
@@ -263,7 +267,7 @@ Charts (Lightweight Charts) with 1m to 1M timeframes, weekly and monthly rolled 
 ### Done when
 
 - [ ] 10+ years of history exist for every instrument that has it, including inactive ones.
-- [ ] A real split day (fixture) shows no jump when adjusted and the jump when raw.
+- [x] A real split day (fixture) shows no jump when adjusted and the jump when raw.
 - [ ] A new indicator added as one module appears in the add menu with its form.
 - [ ] A 5-year chart with 3 indicators opens in under 2 seconds on 4G.
 
@@ -565,7 +569,7 @@ Swing tab: regime card, risk budget used, scanner results, the trade plan as a b
 
 ## Phase 10 — Backtest and paper
 
-*Exception to the build order, 30 Dec 2026: the backtester may be built before the earlier phases are closed. Built: replaying the two swing strategies on the prices on the device, with the trade rules, charges, slippage, held-out part and flags. Still to do: the long history (Phase 2), inactive stocks, runs on a laptop (`npm run backtest`), stored results, turnover, momentum rotation, Kelly and paper mode. Until the long history is in, a result covers a few months and proves nothing.*
+*Exception to the build order, 30 Dec 2026: the backtester may be built before the earlier phases are closed. Built: replaying the two swing strategies on the prices on the device, with the trade rules, charges, slippage, held-out part and flags. On 31 Dec 2026: the test of all years as a job on the server, over the older prices of Phase 2, inactive NSE stocks included, with stored results and turnover. Tested with made-up prices only; it needs the first real run of Older prices. Still to do: checking a sample month by hand, runs on a laptop (`npm run backtest`), momentum rotation, Kelly and paper mode.*
 
 Phase 10 tests strategies honestly on history, with real costs and stocks that later dropped out, then runs the survivors on paper. A strategy earns real money only by passing both, and that happens Later.
 

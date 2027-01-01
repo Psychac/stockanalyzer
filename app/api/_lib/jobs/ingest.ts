@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { HISTORY_DAYS, advance, istDay, realDeps, type Deps, type Result } from '../data/ingest.js'
+import { doubtWords } from '../data/actions.js'
 import { blobStore } from '../data/store.js'
 import { STATE_FILE, checkThrottle, isProblemStop, modeOf, recordRun, waitText, type ThrottleState } from '../data/throttle.js'
 import type { Job, JobResult } from '../job.js'
@@ -17,15 +18,23 @@ export function describe(r: Result): JobResult {
   return { ...inWords(r), ...(r.sources.length ? { sources: r.sources } : {}) }
 }
 
+/** Splits named one by one. A rebuild can find many. */
+const MOST = 5
+
 function inWords(r: Result): JobResult {
   const { NSE, BSE } = r.latest ?? {}
   const upTo = !r.latestDate ? 'Nothing is published yet.' : NSE && BSE && NSE !== BSE ? `NSE is up to ${NSE}, BSE up to ${BSE}.` : `Data is up to ${r.latestDate}.`
   const one = r.oneSided ?? []
+  const doubts = [...(r.doubts ?? [])].sort((a, b) => b.date.localeCompare(a.date))
   const warnings = [
     ...(r.abandoned ? [] : r.behind ?? []).map(b => `${b.ex} stays at ${b.latest || 'no data'}: ${b.why} (${b.date}). It catches up by itself once the file can be read.`),
     ...(one.length > 3 ? [`${one.length} days had a file from one exchange only, the last on ${one[one.length - 1].date}`] : one.map(d => `${d.date}: ${d.missing} had no file`)),
     ...(r.metaError ? [`Company info could not be refreshed: ${r.metaError}`] : []),
     ...(r.industryIssues?.length ? [`Industries could not all be read: ${r.industryIssues.join('; ')}`] : []),
+    ...(r.actionsIssue ? [`Splits and bonuses could not be compared with NSE's list: ${r.actionsIssue}. The previous closes were used, and the next update compares them`] : []),
+    ...(r.revised?.length ? [`Earlier splits were put right for ${r.revised.slice(0, MOST).join(', ')}${r.revised.length > MOST ? ` and ${r.revised.length - MOST} more` : ''}`] : []),
+    ...doubts.slice(0, MOST).map(doubtWords),
+    ...(doubts.length > MOST ? [`${doubts.length - MOST} more splits or similar events do not agree with NSE's list`] : []),
     ...(r.surveillanceIssue ? [`The surveillance list is not up to date: ${r.surveillanceIssue}`] : []),
     ...(r.indexIssues?.length ? [`Indices behind: ${r.indexIssues.join('; ')}`] : []),
   ]

@@ -1,6 +1,6 @@
-import { period, type Indicator } from '../indicator'
-import type { Candle, Series } from '../types'
-import { sma } from './sma'
+import { period, type Indicator } from '../indicator.js'
+import type { Candle, Series } from '../types.js'
+import { sma } from './sma.js'
 
 /** Volume relative to the average of the previous `period` bars (excludes the current bar). */
 export function relVolume(candles: Candle[], period = 20): Series {
