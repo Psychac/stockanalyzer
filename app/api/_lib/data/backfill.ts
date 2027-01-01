@@ -40,7 +40,7 @@ interface ExchangeState {
   /** The newest year without a single file: the exchange has none from before it either. */
   none?: string
   matches?: string
-  building?: Stats & { round: number; shards: (string | null)[] }
+  building?: Stats & { round: number; rules?: number; shards: (string | null)[] }
   built?: BuiltArchive
   /** Counts the files written, so that none is ever overwritten. */
   rev: number
@@ -49,7 +49,7 @@ export interface ArchiveState {
   version: 1
   ex: Partial<Record<Exchange, ExchangeState>>
   /** NSE's list of splits, read from the newest year back to `back`. */
-  list?: { file: string; back: number; issue?: string }
+  list?: { file: string; back: number; rules?: number; issue?: string }
   /** The years of the indices, up to `to`. */
   indices?: { file: string; to: string }
 }
@@ -99,6 +99,9 @@ export async function backfill(deps: Deps, o: BackfillOptions, sources: readonly
 
   const active: [Exchange, ExchangeState][] = []
   const dropped: (string | null | undefined)[] = []
+  // What was begun under other rules is not gone on with, or the archive would be a mix of both.
+  if (state.list && state.list.rules !== RULES && Object.values(state.ex).some(s => s.open)) { dropped.push(state.list.file); state.list = undefined }
+  for (const s of Object.values(state.ex)) if (s.building && s.building.rules !== RULES) { dropped.push(...s.building.shards); s.building = undefined }
   for (const ex of EXCHANGES) {
     const latest = manifest?.latest?.[ex] ?? manifest?.latestDate
     if (!latest) continue
@@ -219,7 +222,7 @@ export async function backfill(deps: Deps, o: BackfillOptions, sources: readonly
   /** The splits of all years. When it cannot be read, what there is of it is used. */
   async function readList(newest: number, oldest: number): Promise<Listed[] | null> {
     let listed = state.list ? await store.getJson<Listed[]>(state.list.file) : null
-    let l = listed && state.list ? { ...state.list } : { file: '', back: newest + 1 }
+    let l = listed && state.list ? { ...state.list } : { file: '', back: newest + 1, rules: RULES }
     listed ??= []
     const source = sources.find((s): s is ActionSource => s.kind === 'actions')
     if (l.issue || l.back <= oldest) return listed
@@ -288,12 +291,12 @@ export async function backfill(deps: Deps, o: BackfillOptions, sources: readonly
         shards[n] = file
       }
       s.building = {
-        round: b.round + 1, shards, unknown: b.unknown, stocks: b.stocks + [...done.shards.values()].reduce((a, x) => a + Object.keys(x.stocks).length, 0),
+        round: b.round + 1, rules: RULES, shards, unknown: b.unknown, stocks: b.stocks + [...done.shards.values()].reduce((a, x) => a + Object.keys(x.stocks).length, 0),
         gaps: [...new Set([...b.gaps, ...done.gaps])].sort(), doubts: b.doubts + done.doubts.length,
         examples: [...b.examples, ...done.doubts.map(doubtWords)].slice(0, NAMED),
       }
       if (s.building.round < ROUNDS) { await save(); continue }
-      const { round: _, ...stats } = s.building
+      const { round: _, rules: _rules, ...stats } = s.building
       const old = [s.matches, ...(s.built?.shards ?? [])]
       s.built = { ...stats, from: loaded[0].file.dates[0], to: s.target, count, rules: RULES, ...(state.list?.issue && { listIssue: state.list.issue }) }
       s.open = false

@@ -184,6 +184,21 @@ describe('the older prices', () => {
     expect(asked.filter(a => a.startsWith('NSE')).some(a => a < `NSE ${LATEST}`)).toBe(false)
   })
 
+  it('begin building again when the rules changed halfway, and read the list again', async () => {
+    await run()
+    const st = await state(), nse = st.ex.NSE!
+    await store.putJson('older/NSE-part0-999.json.gz', { version: 1, dates: [], stocks: {} })
+    nse.open = true
+    nse.building = { round: 3, shards: ['older/NSE-part0-999.json.gz'], stocks: 0, unknown: 0, gaps: [], doubts: 0, examples: [] }
+    delete st.list!.rules
+    await store.putJson(STATE, st)
+    asked = []
+    expect((await run()).state).toBe('done')
+    expect(asked.some(a => a.startsWith('list 2016'))).toBe(true)
+    expect(store.files.has('older/NSE-part0-999.json.gz')).toBe(false)
+    expect((await state()).ex.NSE!.built!.stocks).toBe(6)
+    expect((await stock('NSE:A')).s.f).toEqual([['2015-06-01', 1, 2, 'Bonus 1:1']])
+  })
   it('read a year again whose file is gone', async () => {
     await run()
     store.files.delete((await state()).ex.NSE!.years['2015'].file!)

@@ -58,19 +58,19 @@ Several files were only ever downloaded from the home PC, not from Vercel. After
 
 After Rebuild all. This is the first real run.
 
-- [ ] More → Data and jobs → Older prices → **Get older prices**. It takes about an hour or two with the page open. You can stop and press it again later; it goes on where it was.
+- [ ] More → Data and jobs → Older prices → **Get older prices**. It takes about an hour or two with the page open. You can stop and press it again later; it goes on where it was. **1 Jan 2027: all days are read, NSE from 2005 and BSE from 2006. Building stopped at NSE part 3 of 4 with HTTP 504. To be run again once the cheaper, time-limited reads are live.**
 - [ ] If it stops with a message, press it once more. If it says the same again, leave it: the exchange may not want to be asked from Vercel. Copy the message here: ______
 - [ ] In that case it can run on the home PC: put `BLOB_READ_WRITE_TOKEN` (Vercel → Storage → the Blob store) in `app/.env`, then `npm run backfill` in `app`. The token is a secret and may stand in no other file. Never run both at the same time.
-- [ ] Copy the last message here, with the first day of each exchange and any missing days: ______
+- [ ] Copy the last message here, with the first day of each exchange and any missing days: ______ **1 Jan 2027: could not be used: NSE 2022-08-08; BSE 2011-06-02, 2011-10-13 and 2014-03-26.**
 - [ ] Vercel → Storage → the Blob store → Usage: note the size and the number of advanced operations: ______ *(Expected: under 500 MB and about 500 operations.)*
-- [ ] Open a company you know, such as Reliance, and tap **5 yr**, then **Max**. Compare a few old closes with another site, and look for jumps on days without a split: ______
-- [ ] The same for an ETF, a BSE stock, and one that changed its symbol: ______
+- [ ] Open a company you know, such as Reliance, and tap **5 yr**, then **Max**. Compare a few old closes with another site, and look for jumps on days without a split: ______ **1 Jan 2027: in an archive built on the home PC from the same files, Reliance goes back to 3 Jan 2005 with its bonuses of 2009, 2017 and 2024 and its demerger of 2023, and no false jump. Not seen in the app yet, nor compared with another site.**
+- [ ] The same for an ETF, a BSE stock, and one that changed its symbol: ______ **1 Jan 2027: in that archive BSE Reliance and HEG, now HEGAM, are right. GOLDBEES and NIFTYBEES had no split on 19 Dec 2019, as it was built with the list without funds. ETERNAL begins in April 2025: a company first listed after 2019 is not joined with its old symbol.**
 
 Then test the strategies on all those years:
 
 - [ ] Swing → **Test the strategies** → All years → **Test all years**. Keep the app open for a few minutes. Note how long it took, and the message if it stops: ______
-- [ ] Note what it says for Together: the heading, the yearly result beside the index, the worst fall and the finished trades: ______
-- [ ] Look up two of the **Best and worst trades** on the chart (**Max**, then **Prices as traded**). The dates and the direction should fit: ______
+- [ ] Note what it says for Together: the heading, the yearly result beside the index, the worst fall and the finished trades: ______ **1 Jan 2027: on the home PC, with the built-in settings and that archive: 1,418 finished trades since October 2005, -8.5% a year beside +12.0% of the index, worst fall 86%. Breakout alone -4.4% and pullback alone -5.5% a year. Provisional, see the next line.**
+- [ ] Look up two of the **Best and worst trades** on the chart (**Max**, then **Prices as traded**). The dates and the direction should fit: ______ **1 Jan 2027: the three best fit the prices. AURUM (2020 to 2021, from 984 to 44) looks like a symbol used again by another company, and INDIABULLS (2006, from 590 to 198) like an event the list does not have. To be fixed.**
 
 ## 4. Charts
 
