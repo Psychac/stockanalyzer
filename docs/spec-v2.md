@@ -312,7 +312,7 @@ The Breeze relay (session call and daily history through a function; ICICI’s P
 
 ## Phase 4 — Holdings
 
-*Exception to the build order, 29 Dec 2026: hand-entered holdings, the Portfolio tab and the 6-digit code may be built before the earlier phases are closed. Built so far: those three, and importing ICICI holdings through Breeze (not yet tried with a real login). Since 30 Dec the pool tags may be built too, and are: long-term or swing. A list can be pasted too, which is a first form of the Groww import. Reading the files of Groww and ICICI as they are, and prices for stocks outside the market files, are still to do.*
+*Exception to the build order, 29 Dec 2026: hand-entered holdings, the Portfolio tab and the 6-digit code may be built before the earlier phases are closed. Built so far: those three, and importing ICICI holdings through Breeze (works with a real login since 1 Jan 2027; adding by hand and pasting a list are not yet checked by the owner). Since 30 Dec the pool tags may be built too, and are: long-term or swing. A list can be pasted too, which is a first form of the Groww import. Reading the files of Groww and ICICI as they are, and prices for stocks outside the market files, are still to do.*
 
 Phase 4 brings every holding into one portfolio: ICICI Direct through Breeze, Groww by hand or from an export. Hand-entered holdings count exactly like synced ones.
 

@@ -21,14 +21,14 @@ These need the exchange sites or a broker login, which the work network blocks. 
 - [ ] **Phase 2: splits and bonuses.** On NSE's site, open the list of corporate actions for equities, choose dates that include 24 Dec 2026 (a month is enough), and save the download as `docs/samples/nse-corporate-actions.csv`. Do the same on BSE's site as `docs/samples/bse-corporate-actions.csv`. Note here if SBCL's bonus is missing from either: ______ *(For adjusting prices exactly.)* **NSE done on 30 Dec 2026: December saved as `nse-corporate-actions.json`, and SBCL's 2:1 bonus is in it. BSE refused the automatic download, so save that one from the browser.**
 - [X] **Phase 2: old NSE daily files.** Save `https://nsearchives.nseindia.com/content/historical/EQUITIES/2015/JAN/cm15JAN2015bhav.csv.zip` and `https://nsearchives.nseindia.com/content/historical/EQUITIES/2005/JAN/cm13JAN2005bhav.csv.zip` in `docs/samples/`, under their own names. *(For 10+ years of history. The addresses could not be tried from here.)* **Saved on 30 Dec 2026. The 2005 file has no ISIN column; the 2015 one has.**
 - [X] **Phase 2: old BSE daily files.** The same for `https://www.bseindia.com/download/BhavCopy/Equity/EQ150115_CSV.ZIP` and `https://www.bseindia.com/download/BhavCopy/Equity/EQ130105_CSV.ZIP`. The second may not exist: note what you saw here: ______ *(It is not known how far back BSE's files go.)* **The 2015 file was saved on 30 Dec 2026. The 2005 address gives a web page, not a file.**
-- [ ] **Breeze with the browser console open.** See "Security policy" under part 2.
+- [X] **Breeze with the browser console open.** See "Security policy" under part 2.
 
 # Going live: one merge
 
 Merge only `advofin-phase-2-indicators`. It has everything built so far, all of `advofin-phase-1` included, so that branch needs no merge of its own.
 
 - **Until it is merged, do not run jobs and do not save settings on a preview of either branch.** A preview shares the live app's data. Its jobs would make the two rebuild each other's market files, and the live app cannot read a config that has the new settings.
-- [ ] Merge it into `main`, on GitHub or with the commands below. On 30 Dec 2026 it merged without conflicts.
+- [X] Merge it into `main`, on GitHub or with the commands below. On 30 Dec 2026 it merged without conflicts.
 
   ```
   git switch main
@@ -38,8 +38,8 @@ Merge only `advofin-phase-2-indicators`. It has everything built so far, all of 
   git push
   ```
 
-- [ ] Wait until Vercel shows the new version of `main` as ready, then open the live app, not a preview.
-- [ ] There: More → **Data and jobs** → **Rebuild all**, and leave it open until it says Done (a few minutes; the app shows the old data meanwhile). Without this, the nightly run does it, which may take two nights.
+- [X] Wait until Vercel shows the new version of `main` as ready, then open the live app, not a preview.
+- [X] There: More → **Data and jobs** → **Rebuild all**, and leave it open until it says Done (a few minutes; the app shows the old data meanwhile). Without this, the nightly run does it, which may take two nights.
 # Phase 1: after the rebuild
 
 - [ ] If one exchange's file is late one evening, Markets shows the other's new prices and says which one is behind. The next update fills it in. *(This may take a while to happen by itself.)*
@@ -79,14 +79,14 @@ With ICICI Breeze connected, on a trading day:
 
 # Phase 4: your holdings
 
-- [ ] **Turn on the 6-digit code first**: the steps are in `app/README.md`, under "The 6-digit code". Until then, Portfolio only says so. Do it at home, and never write the key in this file.
-- [ ] Sign in on phone and laptop with the password and a code. A wrong code is refused.
+- [X] **Turn on the 6-digit code first**: the steps are in `app/README.md`, under "The 6-digit code". Until then, Portfolio only says so. Do it at home, and never write the key in this file. **Works on the live app, 1 Jan 2027.**
+- [X] Sign in on phone and laptop with the password and a code. A wrong code is refused.
 - [ ] Portfolio, **Add a stock you own**: enter one from Groww. Value and gain match the Groww app, allowing for the day of the price.
 - [ ] It is on the other device after a sync. Sign out there: Portfolio no longer shows it. Sign in again: it is back.
 - [ ] Enter a sale and remove it again: shares and average are as before.
-- [ ] **Import from ICICI Direct.** Set it up as in `app/README.md`, under "Importing holdings from ICICI Direct". Never write the key in this file. It was built from ICICI's documents and never tried with a real login.
+- [X] **Import from ICICI Direct.** Set it up as in `app/README.md`, under "Importing holdings from ICICI Direct". Never write the key in this file. **Works with a real login, 1 Jan 2027.**
 - [ ] Before saving, compare the sheet with the ICICI app: every stock, its number of shares and its average price. Note whether it asked for average prices, and any stock it did not recognise (no quantities here).
-- [ ] Save, then import again: it says nothing has changed.
+- [X] Save, then import again: it says nothing has changed.
 - [ ] Give an imported stock its purchase date on its stock page, then import again: still nothing has changed, and the date is kept.
 - [ ] **Paste a list.** Put your Groww holdings in a list (name, shares, average price), or copy them with the column names from a spreadsheet, and paste them under Portfolio, Paste a list. Compare the shares and averages in the preview with the Groww app before you save. Never paste them into this file.
 
@@ -192,7 +192,7 @@ Checked here in a desktop browser at phone and laptop sizes, with demo and real 
 The browser now blocks anything the app is not meant to load. Tried here on the production build with no violations; the preview is the first real deployment that has it.
 
 - [X] On a laptop, open the preview with the browser's console showing (F12). Go through Markets, a stock, a 5m chart, Swing and More: no red line mentions "Content Security Policy". *(Vercel's own comment toolbar, `vercel.live`, may be blocked on previews. That is fine: it is not part of the app.)*
-- [ ] **Do this at home, not on the work computer.** The same while logged in to ICICI Breeze with **Run test**, in market hours. Its live connection could not be tried here with a real login.
+- [X] **Do this at home, not on the work computer.** The same while logged in to ICICI Breeze with **Run test**, in market hours. Its live connection could not be tried here with a real login.
 
 ### Charts
 
