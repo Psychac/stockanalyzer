@@ -50,7 +50,7 @@ const PHASES: Record<Phase, string> = { 'pre-open': 'Pre-open', open: 'Open', cl
 function PhaseChip() {
   const phase = usePhase()
   const now = Date.now()
-  const more = phase === 'closing' ? 'Closing auction, until about 15:35' : phase === 'open' ? null : `Opens ${dayLong(nextOpen(now))}, 09:15`
+  const more = phase === 'closing' ? 'Closing auction, until about 15:40' : phase === 'open' ? null : `Opens ${dayLong(nextOpen(now))}, 09:15`
   const words = `Market: ${PHASES[phase]}${more ? `. ${more}` : ''}`
   return (
     <button className="flex min-h-11 shrink-0 items-center" aria-label={words} title={words} onClick={() => go('more', 'data')}>

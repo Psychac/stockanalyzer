@@ -41,13 +41,13 @@ Prices are always marked as one of `DEMO DATA`, `EOD`, `LIVE`, `CACHED`, `STALE`
 | --- | --- |
 | 09:00 | Pre-open |
 | 09:15 | Open |
-| 15:15 | Closing, the closing auction included |
-| 15:40 | Closed. The daily bar is now final |
+| 15:30 | Closing: the closing auction, until 15:40 at the latest, and a few minutes for its prices |
+| 15:45 | Closed. The daily bar is now final |
 
 Holidays and special sessions of 2026 and 2027 are in `src/domain/calendar.ts`. A year without a list is treated as plain weekdays.
 
-- Live prices run only from 09:15 to 15:40 on trading days, and only while the app is visible.
-- From 09:15 to 15:15, 30 seconds without a price (`live.staleSec`) turn the mark to `STALE` with the time of the last one. A source that is polled is given two turns. A dropped connection does so at once, at any hour.
+- Live prices run only from 09:15 to 15:45 on trading days, and only while the app is visible.
+- From 09:15 to 15:30, 30 seconds without a price (`live.staleSec`) turn the mark to `STALE` with the time of the last one. A source that is polled is given two turns. A dropped connection does so at once, at any hour.
 - It returns to `LIVE` with the next price.
 
 **What gets live prices**: NSE stocks you follow, hold or have an open trade in, with a broker connected. Holdings and trades join on top of the shared candles (`joinOwned` in `src/stores/live.ts`); the broker is asked for their history only when the shared one is missing or a day behind. A stock it cannot price keeps its last close and is named under More. BSE stocks have no live source.
