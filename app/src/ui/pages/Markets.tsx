@@ -4,7 +4,8 @@ import { marks } from '../../domain/board'
 import { circuitLock, lockMark } from '../../domain/circuit'
 import { watchMark } from '../../domain/surveillance'
 import { exact } from '../../domain/buying'
-import { breadthWords, company, marketWords, say } from '../../domain/words'
+import { STRATEGIES } from '../../domain/trade'
+import { breadthWords, company, marketWords, say, testedWords } from '../../domain/words'
 import { istDate } from '../../domain/time'
 import { isBehind, isGauge, type IndexLevel } from '../../indices'
 import { pulseFromSets } from '../../market/pulse'
@@ -23,8 +24,8 @@ import { restar, unstar } from '../../stores/app'
 import { reportProblem } from '../../stores/problems'
 import { isIndex } from '../../stores/watchlist'
 import { FUNDS } from './Funds'
-import { dayMonth, pct, price, timeOnly, tone } from '../format'
-import { useGroup, useLiveSince, useWatchRows, type WatchRow } from '../hooks'
+import { dayLong, dayMonth, pct, price, timeOnly, tone } from '../format'
+import { useGroup, useLiveSince, usePrices, useTradeAlerts, useWatchRows, type WatchRow } from '../hooks'
 
 const change = (l: Pick<IndexLevel, 'ltp' | 'prevClose'>) => (l.prevClose ? (l.ltp / l.prevClose - 1) * 100 : null)
 const openStock = (id: string) => (isIndex(id) ? go('stock', id) : useLive.getState().sets.has(id) ? openChart(id) : void openMarketStock(id))
@@ -35,10 +36,11 @@ export function MarketsPage() {
   const [removed, setRemoved] = useState<{ item: ShortlistItem; name: string } | null>(null)
   const remove = (r: WatchRow) => { void unstar(r.item.instrumentId).then(() => setRemoved({ item: r.item, name: nameOf(r) }), (e: unknown) => reportProblem('Your stocks', e)) }
   if (status === 'loading') return <div className="space-y-3" aria-busy><Skeleton className="h-16" /><Skeleton className="h-52" /><Skeleton className="h-80" /></div>
-  if (status === 'error') return <NoData />
+  if (status === 'error') return <><TradesNeedYou /><NoData /></>
   return (
     <>
       <Indices />
+      <TradesNeedYou />
       <NeedsYou rows={rows.filter(r => r.needsYou)} />
       <MoodCard />
       <Watchlist rows={rows} onRemove={remove} />
@@ -146,6 +148,28 @@ function Indices() {
   )
 }
 
+/** Only there when an open trade is at its stop or target. All of them: a stop must never be hidden behind a count. Left out beside demo prices, as trades are real. */
+function TradesNeedYou() {
+  const demo = !!useCurrentEntry()?.synthetic
+  const alerts = useTradeAlerts()
+  usePrices()
+  if (demo || !alerts.length) return null
+  return (
+    <section aria-label="Your trades" className="mt-3 rounded-[18px] bg-hint">
+      {alerts.map(({ t, kind, last, at }) => (
+        <button key={t.id} className="flex w-full items-center gap-3 px-[18px] py-3 text-left" onClick={() => void openMarketStock(t.instrumentId)}>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13px] font-semibold text-warn">{company(t.name)}{t.account === 'paper' ? ', on paper' : ''}</span>
+            <span className="mt-0.5 block font-semibold leading-snug">{kind === 'stop' ? 'At or below your stop. Your plan says to sell.' : 'It has reached your next target.'}</span>
+            <span className="mt-0.5 block text-[13px]">{say(last)} on {dayLong(at)}{kind === 'stop' ? `, stop ${say(t.stopPaise / 100)}` : ''}</span>
+          </span>
+          <Icon name="next" className="size-5 text-warn" />
+        </button>
+      ))}
+    </section>
+  )
+}
+
 /** Only there when an entry is open on a stock you follow. */
 function NeedsYou({ rows }: { rows: WatchRow[] }) {
   if (!rows.length) return null
@@ -162,6 +186,7 @@ function NeedsYou({ rows }: { rows: WatchRow[] }) {
           <Icon name="next" className="size-5 text-warn" />
         </button>
       ))}
+      <p className="px-[18px] pb-3.5 text-[13px]">{testedWords(STRATEGIES)}</p>
       {rows.length > 3 && <p className="px-[18px] pb-3.5 text-[13px]">And {rows.length - 3} more, at the top of your stocks.</p>}
     </section>
   )

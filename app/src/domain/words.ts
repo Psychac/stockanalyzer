@@ -1,10 +1,11 @@
+import { listed } from './bets.js'
 import { exact } from './buying.js'
 import type { PlanCosts } from './charges.js'
 import type { Lock } from './circuit.js'
 import type { Candle } from './types.js'
 import type { Refusal } from './rules.js'
 import { isDailyBarClosed, istDate } from './time.js'
-import type { Sizing, TradePlan } from './trade.js'
+import type { Sizing, Strategy, TradePlan } from './trade.js'
 
 /** What the numbers say, in plain words. Every sentence is built from fixed rules, so the same data always reads the same. */
 
@@ -56,6 +57,25 @@ export const entryOpen = (p: Pick<TradePlan, 'state' | 'validUntil'>, now: numbe
 
 /** Why an open entry should wait, though your rules allow it. Null when nothing speaks against it. A lower limit does not stop a purchase. */
 export const holdOff = (watched: boolean, lock: Lock | null): string | null => (watched ? 'the exchange has it under surveillance' : lock?.side === 'up' ? 'it looks stuck at its upper limit' : null)
+
+type Tested = Pick<Strategy, 'kind' | 'version' | 'tested'>
+const testOf = (s: Tested) => (s.tested?.version === s.version ? s.tested : null)
+/** How a strategy did on past prices, beside its plan. */
+export function testWords(s: Tested): string {
+  const t = testOf(s)
+  if (!t) return `${s.kind} plans have not been tested on past prices.`
+  const did = (n: number) => `${n < 0 ? 'lost' : 'made'} ${Math.abs(n).toFixed(1)}%`
+  return `On past prices, ${s.kind} plans ${did(t.yearPct)} a year, while the Nifty 500 ${did(t.indexPct)}.${t.yearPct < 0 ? ' Do not use them with real money.' : ''}`
+}
+/** The same for all strategies in one sentence, for the foot of a page. */
+export function testedWords(all: Tested[]): string {
+  const kinds = (of: Tested[]) => listed(of.map(s => s.kind))
+  const lost = all.filter(s => (testOf(s)?.yearPct ?? 0) < 0), untested = all.filter(s => !testOf(s))
+  return [lost.length && `Tested on past prices, ${kinds(lost)} plans lost money.`, untested.length && `${kinds(untested)} plans have not been tested on past prices.`].filter(Boolean).join(' ')
+}
+
+/** Where a followed stock stands in the list, the most pressing first: one that needs you, any other open entry, one that is forming, the rest, rejected ones. */
+export const watchRank = (r: { rejected: boolean; needsYou: boolean; open: boolean; forming: boolean }) => (r.rejected ? 4 : r.needsYou ? 0 : r.open ? 1 : r.forming ? 2 : 3)
 
 type Refusable = TradePlan & { refusal?: Refusal | null }
 /** One line about a watched stock, and why its setup must not be taken, if so. `kind` is the strategy's short name, e.g. Breakout. */

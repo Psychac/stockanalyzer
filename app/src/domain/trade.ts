@@ -68,6 +68,8 @@ export interface Strategy {
   minBars: number
   /** The most sessions a backtest holds a trade before selling it. */
   maxHold: number
+  /** What the test of all years gave, in percent a year, beside the Nifty 500. It counts only for the version it was made with. */
+  tested?: { version: number; on: string; yearPct: number; indexPct: number }
   /** `at` is the bar to stand on, the latest one if left out. Nothing after it may be used. */
   evaluate: (set: CandleSet, params?: StrategyParams, ctx?: EvalContext, at?: number) => TradePlan
 }
@@ -121,6 +123,7 @@ const rs = (n: number) => two.format(n)
 
 export const swingBreakout: Strategy = {
   id: 'swing-breakout', version: 1, name: 'Swing breakout', kind: 'Breakout', timeframe: '1D', holding: '5–20 trading days', validBars: 3, maxHold: 20, minBars: 210,
+  tested: { version: 1, on: '2027-01-01', yearPct: -3.2, indexPct: 12 },
   description: 'Close above the prior 20-day high with volume confirmation inside an uptrend. Stop sits one ATR below the broken level.',
   evaluate(set, params = DEFAULT_PARAMS, ctx = makeContext(set, null), n = set.candles.length - 1) {
     if (n + 1 < this.minBars) return insufficient(this, set, n, params, this.minBars)
@@ -165,6 +168,7 @@ const NEAR_PCT = 2.5
 /** Version 2: the entry zone reaches as far above the average as the check allows. It ended 1% above it, so many plans had no room above the last close. */
 export const trendPullback: Strategy = {
   id: 'trend-pullback', version: 2, name: 'Trend pullback', kind: 'Pullback', timeframe: '1D', holding: '3–10 trading days', validBars: 2, maxHold: 10, minBars: 210,
+  tested: { version: 2, on: '2027-01-01', yearPct: -1.9, indexPct: 12 },
   description: 'Uptrend with a pullback to the 20 EMA and a bullish confirmation bar. Stop sits below the recent 5-day low.',
   evaluate(set, params = DEFAULT_PARAMS, ctx = makeContext(set, null), n = set.candles.length - 1) {
     if (n + 1 < this.minBars) return insufficient(this, set, n, params, this.minBars)

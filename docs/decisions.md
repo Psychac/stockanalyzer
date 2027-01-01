@@ -233,6 +233,8 @@ Add new choices to their topic, with the date, the reason and the alternatives. 
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2027-01-01 | Markets shows every open trade at its stop or target, above the entries | It was only on the trade's own card, two taps away, and a stop must not be missed | Only a count; a mark on the tab |
+| 2027-01-01 | The yearly result of a strategy is written beside its rules, with the version it was made with (`tested` in `src/domain/trade.ts`) | The pages said the rules were untested after the test had shown a loss. Kept with the version, it cannot outlive a change of the rules | Read the last test from the server, which is not there offline or signed out |
 | 2026-12-31 | A stock under surveillance, or that looks stuck at its upper limit, is not under "Needs you". Its line says why, and its plan and warnings stay on its page. SME stocks and those with unknown status still are | Chosen by the owner. Scans leave watched stocks out too, and at the upper limit there may be nobody to buy from | Refuse the plan itself |
 | 2026-12-31 | The market summary (rising and falling, highs and lows, biggest moves) counts companies only | Asked for by the owner. Several funds on one index would count the same move many times | Leave funds out of the biggest moves only |
 | 2026-12-30 | An index is kept in the same list as stocks, but is left out of everything that loads, prices or scans stocks | One list to look at and to share between devices. A broker or a scan would not know it | A list of its own |

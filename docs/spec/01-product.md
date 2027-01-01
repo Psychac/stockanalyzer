@@ -27,9 +27,10 @@ Four destinations, in a bar at the bottom on a phone and at the top on a wide sc
 
 - **Headline.** The day in one sentence, from fixed rules (`src/domain/words.ts`). An index older than the stocks is named with its date.
 - **Indices.** Nifty 50 with a line of its recent closes, then the others in the order of the config. Each shows its date, or `live`, when it differs. India VIX has no colour, because its rise is neither good nor bad.
+- **Your trades at a stop or target.** Only there when the latest price of an open trade is at or below its stop, or at its next target. All of them, stops first, real money before paper, each opening its stock. Left out beside demo prices.
 - **Needs you.** Only there when an entry your rules allow is open now on a stock you follow. Up to three, with the entry and stop. Never for a stock under surveillance or one that looks stuck at its upper limit; its line under Your stocks says so instead.
 - **Market mood.** Risk-on, Caution or Risk-off, since when, what it means for new trades, and the figures behind it ([4.9](04-scanner-and-strategies.md#49-market-mood)). Also on Swing.
-- **Your stocks.** The stocks and indices you follow, open entries first, filtered by group: Watching, Researching, Ready to plan, Rejected. Each row has a plain note, a 30-day line, the price and the day's change. Swiping a row left removes it, with Undo for 8 seconds.
+- **Your stocks.** The stocks and indices you follow, open entries first (those your rules allow before those they refuse), then setups that are forming, filtered by group: Watching, Researching, Ready to plan, Rejected. Each row has a plain note, a 30-day line, the price and the day's change. Swiping a row left removes it, with Undo for 8 seconds.
 - **The whole market**, per exchange: how many companies rose, highs and lows, and the biggest moves among liquid stocks. ETFs are not counted.
 
 ## 1.3 Portfolio
@@ -107,7 +108,7 @@ What was bought since Monday is taken off. Your usual amounts start empty and ar
 - **Where to look.** My stocks, NSE, BSE or Both. Both can show a company listed on both exchanges only once.
 - **Running.** A whole exchange is downloaded once (about 6 MB), then checked in pieces with progress. These scans keep matches only. My stocks keeps everything, so you can see what did not match and why.
 - **Results.** Ranked by score, each with its main reason. Opening one shows every rule and the score's four parts. The last run of each scanner is kept and shown offline.
-- **Your trades.** Open and finished, real money and paper apart, with how much of your limits is used and how many separate bets your trades are ([4.11](04-scanner-and-strategies.md#411-trade-journal)). Add one there, or with "I took this trade" on an open plan.
+- **Your trades.** The link says how many are at or below their stop. Open and finished, real money and paper apart, with how much of your limits is used and how many separate bets your trades are ([4.11](04-scanner-and-strategies.md#411-trade-journal)). Add one there, or with "I took this trade" on an open plan.
 - **Test the strategies.** A replay of past days with your own rules ([4.13](04-scanner-and-strategies.md#413-backtest)).
 
 ## 1.6 Search
@@ -142,7 +143,7 @@ For each financial year with a sale: the gains by kind, an estimate of the tax w
 - Demo data says so on every page, never claims to be live, and is never mixed with real prices.
 - A missing input never passes a condition, and the rule says so.
 - A candle that is still forming marks a plan as not final until the close.
-- Every page with a suggestion says that the rules are untested and are not advice.
+- Every page with a suggestion says that it is not advice, and how the strategies did on past prices. A plan to buy says it beside the sentence, with the figures. They are kept with each strategy and count only for the version that was tested.
 
 ## 1.10 Not built
 
