@@ -2,7 +2,7 @@
 
 What is still open, grouped by what you need at hand. Tick a box when what you see matches. If it does not, write what you saw under it. Finished checks are removed; git keeps them.
 
-**40 open, as of 1 Jan 2027:** 38 for you, 2 for Claude.
+**37 open, as of 1 Jan 2027.** Claude can do the 9 marked **[Claude]** in Chrome, once you have signed in to the broker there yourself. The other 28 need you, your phone, or an event that has not happened yet.
 
 **This file is public.** Never write a password, key, token, account number, amount or number of shares in it.
 
@@ -14,8 +14,7 @@ What is still open, grouped by what you need at hand. Tick a box when what you s
 | [D. Your own judgement](#d-your-own-judgement) | 6 |
 | [E. On a trading day](#e-on-a-trading-day) | 2 |
 | [F. Only when it happens](#f-only-when-it-happens) | 6 |
-| [G. Exchange sites and tax](#g-exchange-sites-and-tax) | 4 |
-| [H. For Claude](#h-for-claude) | 2 |
+| [G. Exchange sites and tax](#g-exchange-sites-and-tax) | 3 |
 
 Decisions waiting for you are in [choices-to-review.md](choices-to-review.md). Problems already found are in the plan, under [Known problems](plan.md#known-problems).
 
@@ -39,13 +38,13 @@ Decisions waiting for you are in [choices-to-review.md](choices-to-review.md). P
 
 ## C. Groww and ICICI apps
 
-- [ ] **ICICI import.** Before you save, compare every stock, its shares and its average price with the ICICI app. Any stock it did not recognise: ______
-- [ ] **Import again.** Give an imported stock its purchase date, then import once more: nothing changes, and the date stays.
-- [ ] **Add one Groww stock** by hand. Value and gain match the Groww app.
-- [ ] **Paste a list** of your Groww holdings. Compare the preview with the Groww app before you save.
+- [ ] **[Claude]** **ICICI import.** Before you save, compare every stock, its shares and its average price with the ICICI app. Any stock it did not recognise: ______
+- [ ] **[Claude]** **Import again.** Give an imported stock its purchase date, then import once more: nothing changes, and the date stays.
+- [ ] **[Claude]** **Add one Groww stock** by hand. Value and gain match the Groww app.
+- [ ] **[Claude]** **Paste a list** of your Groww holdings. Compare the preview with the Groww app before you save.
 - [ ] **Sync.** A new holding appears on the other device. Sign out there and Portfolio hides it; sign in and it is back.
-- [ ] **Total in the evening.** After the update, total value and the day's change match Groww and ICICI together. *(Small differences are normal if you traded that day.)*
-- [ ] **What if I sell?** Value and gain match your broker's app. *(The charges are Upstox's rates.)*
+- [ ] **[Claude]** **Total in the evening.** After the update, total value and the day's change match Groww and ICICI together. *(Small differences are normal if you traded that day.)*
+- [ ] **[Claude]** **What if I sell?** Value and gain match your broker's app. *(The charges are Upstox's rates.)*
 - [ ] **Order note.** Copy it from an open entry and paste it somewhere. Your broker accepts the limit and stop prices.
 
 ## D. Your own judgement
@@ -61,8 +60,8 @@ Decisions waiting for you are in [choices-to-review.md](choices-to-review.md). P
 
 With ICICI Breeze connected:
 
-- [ ] **Morning.** The chip at the top says Pre-open from 09:00 and Open from 09:15.
-- [ ] **Live portfolio.** Portfolio says Live with the time, and the value and day's change match the ICICI app. BSE holdings stay at their last close, and the page says how many are live.
+- [ ] **[Claude]** **Morning.** The chip at the top says Pre-open from 09:00 and Open from 09:15.
+- [ ] **[Claude]** **Live portfolio.** Portfolio says Live with the time, and the value and day's change match the ICICI app. BSE holdings stay at their last close, and the page says how many are live.
 
 ## F. Only when it happens
 
@@ -75,12 +74,6 @@ With ICICI Breeze connected:
 
 ## G. Exchange sites and tax
 
-- [ ] **Tax report.** Enter last year's sales of one account with their purchases, and compare 2025-26 with that broker's report. A gold ETF must not be under Shares. Set your highest tax slab at the bottom.
+- [ ] **[Claude]** **Tax report.** Enter last year's sales of one account with their purchases, and compare 2025-26 with that broker's report. A gold ETF must not be under Shares. Set your highest tax slab at the bottom.
 - [ ] **BSE's splits and bonuses.** On BSE's site, open corporate actions for equities, choose December 2026, and save the file as `docs/samples/bse-corporate-actions.csv`. *(BSE refuses automatic downloads.)*
 - [ ] **SBCL in that file.** Its bonus of 24 Dec is there: ______
-- [ ] **Closing auction.** NSE's page of market timings says 15:15 to 15:35 for stocks with futures and options.
-
-## H. For Claude
-
-- [ ] **Fetch again**, for a day about a week back: it ends with "Fetched again from …", and a stock has the same prices as before.
-- [ ] **Number of stocks** per exchange is not wildly different from before the rebuild. Now: 2,685 on NSE and 1,968 on BSE.

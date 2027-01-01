@@ -168,6 +168,7 @@ Found while checking the live app on 1 Jan 2027. None is fixed yet.
 | --- | --- | --- |
 | Both swing strategies lose money on all years: together -9.8% a year beside +12.0% for the Nifty 500, with a worst fall of 90%. Breakout alone -3.2%, pullback alone -1.9% | Not to be used with real money | Change or replace the rules before Phase 10 goes on |
 | Breeze's daily highs and lows differ from NSE's (Reliance, 28 Dec 2026: 1,266.20 instead of 1,237.70) | Supertrend, and maybe stops, are off for followed stocks | NSE's prices for past days, Breeze only for today |
+| NSE's own page says the closing auction runs from 15:30 to 15:40, ending at a random moment from 15:38. The app assumes 15:15 to 15:35 | The app says Closing 15 minutes early and stops warning about stale prices then, and calls the day's bar final at 15:40, maybe before the auction's price is in | Closing from 15:30, final a few minutes after 15:40 |
 | With too little capital for one share, a plan still offers "I took this trade" | A trade of no shares could be noted | Hide the button |
 | Large one-time dividends and demergers missing from NSE's list count as falls (AURUM 2020, INDIABULLS 2006, Reliance on 18 Jan 2006) | False jumps on old charts, and losses in the test that holders did not have | A short list of our own for such events |
 | A company first listed after 2019 is not joined with its old symbol (ETERNAL, formerly ZOMATO) | Its chart begins at the new name | Find out why first: companies are already told apart by ISIN |
