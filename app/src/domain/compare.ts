@@ -21,6 +21,8 @@ export interface CompareInput {
   demergers: Demerger[]
   /** As in holdingDue. */
   jumpPct: number
+  /** The app never asks about splits from before this day, as entries from then are in the shares of after them. Null: it asks about all. */
+  asksFrom?: string | null
   /** The first day that counts, or null for everything. A later first purchase moves it. */
   from: string | null
   /** Under this many days it is too early to compare. */
@@ -127,7 +129,7 @@ export function compare(o: CompareInput): Comparison | null {
     if (own.some(b => !b.known)) return 'purchase'
     if (own.some(b => !b.bought)) return 'date'
     if (own.some(b => b.bought! > base && b.costPaise === 0)) return 'cost'
-    if (holdingDue(p, events, o.jumpPct)) return 'split'
+    if (holdingDue(p, o.asksFrom ? events?.filter(e => e.date >= o.asksFrom!) : events, o.jumpPct)) return 'split'
     // The price fell by what left, and nothing says by how much.
     if (p.entries.some(e => e.costPct && e.date! > base && e.date! <= last && !events?.some(x => x.date === e.date))) return 'split'
     const first = prices?.[0]?.day

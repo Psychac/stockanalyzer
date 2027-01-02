@@ -49,6 +49,14 @@ describe('the same money in the index', () => {
     // Left alone: 200 shares from ₹50 to ₹80 is +60%. 6,030 added at ₹52 becomes 6,030 x 80 / 52 = 9,276.92. Together 6,000 + 3,246.92.
     expect(outcome(r.leftAlone!, r.moneyPaise)).toMatchObject({ youPaise: 575_000, thanPaise: 924_692 })
   })
+  it('leaves out a split that waits for an answer, but not one from before the app asks', () => {
+    const own = [entry('AAA', 'buy', 100, 5000, '2025-06-02')], sets = { AAA: { prices: [50, 55, 52, 60, 70, 80], events: [{ date: '2026-03-31', factor: 0.5, what: 'Split, ₹2 to ₹1' }] } }
+    expect(run(own, sets, { asksFrom: '2026-03-31' })!.leftOut[0].why).toBe('split')
+    const r = run(own, sets, { asksFrom: '2026-04-01' })!
+    expect(r.leftOut).toEqual([])
+    // As entered: 100 shares from ₹50 to ₹80.
+    expect(end(r).youPaise).toBe(300_000)
+  })
   it('counts from the first purchase when that is later, or when everything is asked for', () => {
     const own = [entry('AAA', 'buy', 10, 1000, '2026-02-27')], sets = { AAA: { prices: [90, 95, 101, 90, 95, 110] } }
     for (const from of ['2026-01-01', null]) {

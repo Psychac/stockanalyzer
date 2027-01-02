@@ -10,6 +10,7 @@ Four lists, from your money outwards, in a bar at the bottom on a phone and at t
 | --- | --- |
 | `#/mine` | What you hold, and how it is divided. The app opens here |
 | `#/mine/trades` | Your trades with real money |
+| `#/mine/figures` | What you paid, gains, and how it is divided |
 | `#/mine/metals` | Gold and silver: what to buy this week |
 | `#/watching` | The stocks and indices you follow |
 | `#/market` | The day, the mood, the whole market |
@@ -63,7 +64,17 @@ Each is a file in `src/ui/todo/`, listed in its `index.ts`. They use real prices
 
 Only on a deployment with the 6-digit code; otherwise the page says what to do. Prices are always real, also in demo mode. Holdings leave the device when you sign out.
 
-### Overview
+### The list
+
+- **Value**, and the change of the last trading day.
+- **Against the Nifty 500** (`portfolio.yardstick`): what you made, and what the same rupees would have made in the index from the same days, over 6 months, a year, 3 years or everything (`src/domain/compare.ts`, `mine.ts`). Press the chart, or use the arrow keys, for one day's figures. Finished days only, charges included, dividends on neither side.
+- **Left out** and named: holdings without a purchase date, price or cost, or with a split to confirm. "Give the dates" lists every purchase without one. Splits from before the published year are never asked about, so entries from then are taken as in today's shares.
+- **Trades**: each open one with the room to its stop. **Stocks** and **funds**: points ahead or behind since you bought, within the time chosen; under 30 days "New" (`portfolio.newDays`). What is over a limit, weak or has a split to confirm comes first.
+- **Nothing needs you today**, when nothing does. Then the list is closed until you open it.
+- **Coming up** within 45 days (`portfolio.comingDays`): market holidays, and shares that become long-term for tax.
+- **Nothing owned yet**: an example, and the three ways to add.
+
+### In figures
 
 - **Value**, the change of the last trading day, and the gain or loss against what was paid, without charges. It says the day of the prices or how many are live. Shares bought that day count from what they cost.
 - **Divided** over sectors, groups (long-term or swing) or accounts, as bars. Tapping one shows only its stocks, and the three can be combined.
@@ -84,7 +95,7 @@ Only on a deployment with the 6-digit code; otherwise the page says what to do. 
 
 ### Adding holdings
 
-- **Add a stock you own**: bought, sold or already held, with shares, price, date, charges if known, and the account. The date may be left out for shares already held. Selling more than was held on that day is refused.
+- **Type one in**: bought, sold or already held, with shares, price, date, charges if known, and the account. The date may be left out for shares already held. Selling more than was held on that day is refused.
 - **Import from ICICI Direct**, after the day's Breeze login. It shows what is new, changed, gone and the same, and saves only after you confirm. Entries made by hand are kept while the number of shares agrees; otherwise one undated entry takes their place, and the sheet says so. Stocks it does not recognise can be chosen by hand. It also reads your past trades (about two minutes, or go on without). A stock whose trades, with splits, bonuses and demergers followed, lead to exactly the shares held gets every purchase and sale with its date and charges, to look at before saving; one sold completely is added for the tax report. The others get one undated entry.
 - **Paste a list** (`src/domain/pasting.ts`): a stock on each line with its shares and average price, typed or from a spreadsheet. It is read on the device. Unclear lines are listed with the reason, and the same preview follows. Stocks not in the list stay, unless you say it is the whole account.
 

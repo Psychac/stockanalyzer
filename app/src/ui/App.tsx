@@ -12,7 +12,8 @@ import { BacktestPage } from './pages/Backtest'
 import { FUNDS, FundsPage } from './pages/Funds'
 import { MarketPage } from './pages/Market'
 import { MetalsPage } from './pages/Metals'
-import { MinePage } from './pages/Mine'
+import { FIGURES, MinePage } from './pages/Mine'
+import { FiguresPage } from './pages/Figures'
 import { SCANS, ScansPage } from './pages/Scans'
 import { SettingsPage } from './pages/Settings'
 import { StockPage } from './pages/Stock'
@@ -21,7 +22,7 @@ import { TradesPage } from './pages/Trades'
 import { WatchingPage } from './pages/Watching'
 
 const PAGES: Record<List, { name: string; page: ReactNode; /** By the second part of the address. */ under: Record<string, ReactNode> }> = {
-  mine: { name: 'Mine', page: <MinePage />, under: { trades: <TradesPage account="real" />, metals: <MetalsPage /> } },
+  mine: { name: 'Mine', page: <MinePage />, under: { trades: <TradesPage account="real" />, metals: <MetalsPage />, [FIGURES]: <FiguresPage /> } },
   watching: { name: 'Watching', page: <WatchingPage />, under: {} },
   market: { name: 'Market', page: <MarketPage />, under: { [SCANS]: <ScansPage />, [FUNDS]: <FundsPage /> } },
   strategies: { name: 'Strategies', page: <StrategiesPage />, under: { test: <BacktestPage />, paper: <TradesPage account="paper" /> } },
@@ -83,7 +84,7 @@ export function App() {
   return (
     <div className="flex min-h-full flex-col">
       <div className="flex flex-1 flex-col" inert={searching}>
-        {isList && <header className="flex min-h-12 items-center gap-3 pt-2 pr-2 pl-5"><span className="font-semibold">{PAGES[list].name}</span><span className="min-w-0 flex-1"><DataLine /></span>{list === 'mine' && settings}</header>}
+        {isList && <header className={`flex min-h-12 items-center gap-3 pt-2 pr-2 pl-5 ${list === 'mine' ? 'bg-chart' : ''}`}><span className="font-semibold">{PAGES[list].name}</span><span className="min-w-0 flex-1"><DataLine /></span>{list === 'mine' && settings}</header>}
         <main className={`flex-1 px-5 pt-2 ${isList ? 'pb-44' : 'pb-24'}`}><FeedBanner /><Fragment key={`${route}/${sub ?? ''}`}>{stock ? <StockPage id={stock} /> : isList ? PAGES[list].page : under ?? <SettingsPage sub={sub} />}</Fragment></main>
       </div>
       {/* Over the page, so that closing it leaves you where you were. */}

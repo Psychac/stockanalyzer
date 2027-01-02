@@ -203,6 +203,8 @@ export const olderCache: OlderCache = {
     const extra = (await db.older.count()) - OLDER_KEPT
     if (extra > 0) await db.older.bulkDelete(await db.older.orderBy('at').limit(extra).primaryKeys())
   },
+  closes: async (id, file) => { const r = (await db.settings.get(`olderCloses:${id}`))?.value as { file: string; closes: [string, number][] } | undefined; return r?.file === file ? r.closes : undefined },
+  putCloses: async (id, file, closes) => { await db.settings.put({ key: `olderCloses:${id}`, value: { file, closes } }) },
 }
 
 export interface MarketMeta { date: string; rev: number; stocks: number; at: number }
@@ -218,6 +220,7 @@ export async function clearMarketCache() {
   await db.market.clear()
   await db.older.clear()
   await db.settings.bulkDelete(['marketMeta:NSE', 'marketMeta:BSE', 'olderIndex'])
+  await db.settings.where('key').startsWith('olderCloses:').delete()
 }
 
 /** What a provider's last login left on this device, or null. */

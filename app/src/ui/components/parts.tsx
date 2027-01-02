@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { gapShapes, smallGapShapes } from '../../domain/gap'
 import { Icon } from './icon'
 
@@ -14,21 +14,41 @@ const Name = ({ color, thick, name, value }: { color: string; thick: number; nam
   <span className="flex items-center gap-2"><i aria-hidden className="w-4" style={{ height: thick, background: color }} />{name} <b className="font-semibold">{value}</b></span>
 )
 /** You against your yardstick. It runs from edge to edge, so put it where the page has no margin. `label` says what it means, in the words on the screen. */
-export function Gap({ values, yardstick, you, than, label, height = 192, lessIsBetter }: {
+export function Gap({ values, yardstick, you, than, label, height = 192, lessIsBetter, on }: {
   values: number[]; /** Over the same days, in the same units. */ yardstick: number[]
-  you: { name: string; value: string }; than: { name: string; value: string }
+  /** Without names it is only an example. */
+  you?: { name: string; value: string }; than?: { name: string; value: string }
+  /** The figures of one day, shown while you press and hold there, or go through them with the arrow keys. */
+  on?: (at: number) => { day: string; you: string; than: string }
   label: string; height?: number; /** Costs, for example: being above is behind. */ lessIsBetter?: boolean
 }) {
+  const [held, setHeld] = useState<number | null>(null)
   const g = gapShapes(values, yardstick, 390, height)
   if (!g) return null
+  const last = values.length - 1
+  const at = held === null ? null : Math.min(held, last)
+  const then = at === null ? null : on?.(at) ?? null
+  const point = (e: PointerEvent<HTMLElement>) => { const b = e.currentTarget.getBoundingClientRect(); setHeld(Math.round(Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)) * last)) }
+  const leave = () => setHeld(null)
+  const key = (e: KeyboardEvent) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, PageUp: -20, PageDown: 20, Home: -last, End: last }[e.key]
+    if (!step) return
+    e.preventDefault()
+    setHeld(Math.min(last, Math.max(0, (at ?? last) + step)))
+  }
+  const hold = on && { role: 'slider', tabIndex: 0, 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': last, 'aria-valuenow': at ?? last, 'aria-valuetext': then ? `${then.day}: ${you?.name} ${then.you}, ${than?.name} ${then.than}` : label, onKeyDown: key, onBlur: leave, onPointerDown: point, onPointerMove: point, onPointerUp: leave, onPointerLeave: leave, onPointerCancel: leave }
   return (
     <div className="bg-chart">
-      <div className="flex flex-wrap gap-x-4 px-5 pb-2 text-small"><Name color="var(--color-ink)" thick={3} {...you} /><Name color="var(--color-yard)" thick={2} {...than} /></div>
-      <svg viewBox={`0 0 390 ${height}`} preserveAspectRatio="none" role="img" aria-label={label} className="block w-full" style={{ height }}>
+      {you && than && <div className="flex flex-wrap gap-x-4 px-5 pb-2 text-small tabular-nums"><Name color="var(--color-ink)" thick={3} name={you.name} value={then?.you ?? you.value} /><Name color="var(--color-yard)" thick={2} name={than.name} value={then?.than ?? than.value} />{then && <span className="text-quiet">{then.day}</span>}</div>}
+      {/* A finger that moves up or down still scrolls the page. */}
+      <div {...hold} className="relative touch-pan-y select-none">
+      <svg viewBox={`0 0 390 ${height}`} preserveAspectRatio="none" {...(on ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label })} className="block w-full" style={{ height }}>
         <path d={g.above} fill={lessIsBetter ? BEHIND : AHEAD} /><path d={g.below} fill={lessIsBetter ? AHEAD : BEHIND} />
         <path d={g.yardstick} fill="none" stroke="var(--color-yard)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
         <path d={g.line} fill="none" stroke="var(--color-ink)" strokeWidth="3" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
+      {at !== null && <i aria-hidden className="absolute inset-y-0 w-px bg-ink" style={{ left: `${(at / last) * 100}%` }} />}
+      </div>
     </div>
   )
 }

@@ -4,7 +4,7 @@ import { OLDER_INDEX, shardOf, type OlderIndex, type Shard } from '../../api/_li
 import type { History, Stock } from '../../api/_lib/data/history'
 import { db, olderCache } from '../db/db'
 import { MarketUnavailable, toCandleSet, type Net } from './client'
-import { fetchOlder, fetchOlderIndex, joinOlder, withOlder, type OlderStock } from './older'
+import { fetchOlder, fetchOlderCloses, fetchOlderIndex, joinOlder, withOlder, type OlderStock } from './older'
 
 const flat = (c: number[]) => ({ o: c, h: c, l: c, c, v: c.map(x => (x ? 100 : 0)) })
 const older = (dates: string[], c: number[], more: Partial<OlderStock['stock']> = {}): OlderStock => ({ dates, stock: { sym: 'A', at: 0, ...flat(c), ...more } })
@@ -74,6 +74,16 @@ describe('getting them', () => {
     await fetchOlder('NSE:A', now, olderCache, net)
     await fetchOlder('NSE:A', index('older/two.json.gz'), olderCache, net)
     expect(asked).toHaveLength(2)
+  })
+  it('reads an index once from its own file, and again when that is built again', async () => {
+    const levels: Net = { ...net, gz: async <T>(url: string) => { asked.push(url); return { date: '2025-01-02', items: [{ id: 'NSE:X', name: 'X', bars: [['2025-01-01', 1, 2, 1, 100], ['2025-01-02', 1, 2, 1, 110]] }] } as T } }
+    const at = (file?: string) => fetchOlderCloses('NSE:X', { ...now, indices: file }, olderCache, levels)
+    expect((await at('older/i1.json.gz')).map(c => c.c)).toEqual([100, 110])
+    expect((await at('older/i1.json.gz')).map(c => c.closed)).toEqual([true, true])
+    expect(asked).toEqual(['https://files.test/data/older/i1.json.gz'])
+    await at('older/i2.json.gz')
+    expect(asked).toHaveLength(2)
+    expect(await at()).toEqual([])
   })
   it('knows when there is no archive, or no such stock', async () => {
     online = false

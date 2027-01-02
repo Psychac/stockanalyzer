@@ -78,6 +78,22 @@ Every page, top to bottom:
 
 Order of rows: something to do first, then the largest. In Trades, the least room first. In Watching, the closest first.
 
+### Mine, in detail
+
+| Part | Rule | Why |
+| --- | --- | --- |
+| How far back | 6M, 1Y, 3Y and All, but only those shorter than you have held anything. It opens on a year | Two choices with the same answer are one too many |
+| The sentence | Two figures of the sum: about ₹16,000. "Lost more" and "ended behind" when you lost, so that it never says you made what you did not | It is for meaning |
+| The sums | Finished days only. The value above them may be live | A comparison that flickers says nothing |
+| Left out | Right under the gap, each reason once, with "Give the dates" | The sentence is only as true as what is in it |
+| Give the dates | All purchases without one on one sheet, the largest first. Empty ones stay as they are | One visit instead of one for each stock |
+| A row under 30 days old | "New" in place of points | |
+| Over a limit, weak for long, a split to confirm | In the second line, dark, and first in the list | |
+| Swing holdings | Under Trades. Without a recorded trade: "no stop written down" | Their yardstick is a stop |
+| Nothing needs you | Said large, then what comes up within 45 days, at most 4. What you own is one closed row | Nothing to do is an answer, and looking at every stock on a quiet day invites doing something |
+| Any other day | The list is open, and what comes up stands below it | |
+| In figures | A page of its own: what you paid, gains, sectors, groups, accounts, how long held. Its row says so when a sector is too large | Looked up now and then, not decided on |
+
 ### Exchanges and markets
 
 Two different things, so they are shown in two different ways:
@@ -279,7 +295,7 @@ List, page and To do side by side: 372, the rest, 308. The same parts in the sam
 
 | Need | State |
 | --- | --- |
-| Daily value of the holdings, and the same money in the Nifty 500 | The sums are built (`domain/compare.ts`). A screen has to give them older prices and index levels when it looks further back than the published year |
+| Daily value of the holdings, and the same money in the Nifty 500 | Built (`domain/compare.ts`), and on Mine. Older prices are read when the time asked for starts before the published year |
 | Holdings as they were on 1 January | Built, as "left alone" in the same sums |
 | A sentence when buying; whether the plan was kept when selling | The journal has notes. "Plan kept" can be worked out from the stop, the targets and the sale |
 | Price you wait for, on a watched stock | Exists for stocks with a setup. Your own price does not |

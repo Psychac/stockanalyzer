@@ -1,7 +1,8 @@
 import { OLDER_INDEX, shardOf, type ArchiveStock, type OlderIndex, type Shard } from '../../api/_lib/data/archive'
 import type { Exchange, History, Stock } from '../../api/_lib/data/history'
-import type { CandleSet } from '../domain/types'
-import { fetchManifest, realNet, type Net } from './client'
+import { sessionOpen } from '../domain/time'
+import type { Candle, CandleSet } from '../domain/types'
+import { fetchManifest, realNet, type IndexFile, type Net } from './client'
 
 /** A stock's years from the archive (api/_lib/data/archive.ts), with only the days from its first bar on. */
 export interface OlderStock { dates: string[]; stock: ArchiveStock }
@@ -11,6 +12,9 @@ export interface OlderCache {
   /** Undefined when it is not there, or came from another file. `data` null: the file does not have this stock. */
   get(id: string, file: string): Promise<{ data: OlderStock | null } | undefined>
   put(id: string, file: string, data: OlderStock | null): Promise<void>
+  /** One index's closes, when they came from this file. */
+  closes(id: string, file: string): Promise<[string, number][] | undefined>
+  putCloses(id: string, file: string, closes: [string, number][]): Promise<void>
 }
 
 /** Where the archive's files are: beside the other market files. */
@@ -44,6 +48,21 @@ export async function fetchOlder(id: string, index: OlderIndex, cache: OlderCach
   // A device without room still shows them.
   await cache.put(id, file, data).catch(() => undefined)
   return data
+}
+
+/** An index's closes over the archive's years, as candles. Empty when the archive does not have it. */
+export async function fetchOlderCloses(id: string, index: OlderIndex, cache: OlderCache, net: Net = realNet): Promise<Candle[]> {
+  const file = index.indices
+  if (!file) return []
+  let closes = await cache.closes(id, file)
+  if (!closes) {
+    const base = await baseUrl(net)
+    if (!base) return []
+    const all = await net.gz<IndexFile>(new URL(file, base).href)
+    closes = (all.items.find(i => i.id === id)?.bars ?? []).map(([day, , , , c]) => [day, c])
+    await cache.putCloses(id, file, closes).catch(() => undefined) // without room on the device they are still used
+  }
+  return closes.map(([day, c]) => ({ t: sessionOpen(day), o: c, h: c, l: c, c, v: 0, closed: true }))
 }
 
 /**
