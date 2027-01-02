@@ -124,6 +124,8 @@ const portfolio = z.strictObject({
   weakFallPct: pct.default(30),
   weakHighSessions: z.number().int().min(20).max(1000).default(250),
   staleDays: z.number().int().min(1).max(365).default(7),
+  newDays: z.number().int().min(1).max(365).default(30),
+  unlistedDays: z.number().int().min(0).max(90).default(15),
 })
 export type PortfolioConfig = z.infer<typeof portfolio>
 

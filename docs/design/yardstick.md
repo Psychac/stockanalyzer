@@ -49,6 +49,8 @@ Never used: streaks, badges, confetti, countdowns, "others are buying", flashing
 Rules for the sums:
 
 - Like with like: both sides without dividends, or both with. Say which in Numbers.
+- Each purchase is compared from the day you bought to the day you sold, with its charges. So the stocks add up to the total.
+- Both percentages are of the same money: what it was worth on the first day, and what you added since. So points and rupees always agree. The Nifty 500 then shows what **your** rupees would have made in it, which differs from its own rise when you added money on the way.
 - Under 30 days there is no comparison. The row says "New".
 - A holding without a purchase date is left out, and the page says which and how to fix it.
 - "Ahead" for an ETF means cheaper than its worth, so orange is always the bad side.
@@ -247,8 +249,8 @@ List, page and To do side by side: 372, the rest, 308. The same parts in the sam
 
 | Need | State |
 | --- | --- |
-| Daily value of the holdings, and the same money in the Nifty 500 | Not built. Needs purchase dates and the closing prices that are already stored |
-| Holdings as they were on 1 January | Not built. Can be worked out from the entries with dates |
+| Daily value of the holdings, and the same money in the Nifty 500 | The sums are built (`domain/compare.ts`). A screen has to give them older prices and index levels when it looks further back than the published year |
+| Holdings as they were on 1 January | Built, as "left alone" in the same sums |
 | A sentence when buying; whether the plan was kept when selling | The journal has notes. "Plan kept" can be worked out from the stop, the targets and the sale |
 | Price you wait for, on a watched stock | Exists for stocks with a setup. Your own price does not |
 | What an ETF is worth; its yearly cost | Samples of the first saved. No source for the second |
