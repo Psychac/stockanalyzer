@@ -37,6 +37,8 @@ portfolio:
   weakFallPct: 30
   weakHighSessions: 250 # sessions to look back for the highest price, about a year
   staleDays: 7 # days after which to ask whether an account kept by hand is still right
+  newDays: 30 # under this many days a holding is too new to compare with the index
+  unlistedDays: 15 # new or free shares may be without a price this many days; until then they count at cost
 
 # What to buy of gold and silver each week
 # Companies that parted: for every "per" shares of "from" you got "get" of "to", which take costPct percent of what you paid

@@ -314,9 +314,9 @@ The whole app on one idea: **is this doing better than its yardstick?** What eac
 | Step | Builds | Needs first |
 | --- | --- | --- |
 | 1. Colours, font, parts | The Sky colours and sizes as the one list of tokens, Anek Latin in the build, and the shared parts: gap, small gap, row, check, buttons, field, choice, missing states. The old screens take the new colours and font at once. **Built 2 Jan 2027**; the gap, small gap and row wait for their first screen | — |
-| 2. The sums | In `src/domain`, no screens: the daily value of your holdings, the same rupees in the Nifty 500, points ahead or behind, and "left alone". Sales, splits and new money included | — |
+| 2. The sums | In `src/domain`, no screens: the daily value of your holdings, the same rupees in the Nifty 500, points ahead or behind, and "left alone". Sales, splits and new money included. **Built 2 Jan 2027** | — |
 | 3. Structure | Mine, Watching, Market, Strategies and search; settings behind its icon; back to where you were. The bar and the To do sheet, fed by a registry: a stop, a split, an open entry, a target, gold and silver, an account to check. The old pages move under the new lists | 1 |
-| 4. Mine | The list, the quiet day, the first opening, adding something you own, and a quick way to give missing purchase dates | 2, 3 |
+| 4. Mine | The list, the quiet day, the first opening, adding something you own, and a quick way to give missing purchase dates. For purchases before the published year it reads the older prices and index levels | 2, 3 |
 | 5. The page | One page for a trade, a long-term stock, an ETF and an index, and the full chart | 2, 3 |
 | 6. Deciding | At a stop, before buying, recording, What if I sell, Ask me again tomorrow. Stores your sentence when buying and your reason for keeping | 5 |
 | 7. Watching and Market | The price you wait for, sectors, scans and their sentences, biggest moves closed until asked for | 5 |
@@ -335,7 +335,7 @@ The whole app on one idea: **is this doing better than its yardstick?** What eac
 
 **Done when**
 
-- [ ] On a made-up set of holdings with a sale, a split and money added later, the yearly result and the same money in the Nifty 500 match sums done by hand.
+- [x] On a made-up set of holdings with a sale, a split and money added later, the yearly result and the same money in the Nifty 500 match sums done by hand.
 - [ ] Holdings without a purchase date are left out of the comparison and named, and a date can be given from there.
 - [ ] Everything that could be done before the redesign can still be done: gone through with the spec, page by page.
 - [ ] A trade under its stop is visible on all four lists, and is two taps from being recorded as sold.
