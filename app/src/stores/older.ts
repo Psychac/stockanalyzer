@@ -1,8 +1,11 @@
 import { create } from 'zustand'
+import type { Candle, CandleSet } from '../domain/types'
 import type { OlderIndex } from '../../api/_lib/data/archive'
 import type { Exchange } from '../../api/_lib/data/history'
 import { olderCache } from '../db/db'
-import { fetchOlder, fetchOlderIndex, type OlderStock } from '../market/older'
+import { toCandleSet } from '../market/client'
+import { fetchOlder, fetchOlderCloses, fetchOlderIndex, joinOlder, type OlderStock } from '../market/older'
+import { historyOf, useMarket } from './market'
 import { errText } from './problems'
 
 export type OlderState = { state: 'loading' | 'none' } | { state: 'error'; message: string } | { state: 'ready'; older: OlderStock }
@@ -37,4 +40,55 @@ export async function loadOlder(id: string) {
     const older = index && (await fetchOlder(id, index, olderCache))
     put(id, older ? { state: 'ready', older } : { state: 'none' })
   } catch (e) { put(id, { state: 'error', message: errText(e) }) }
+}
+
+/** All years of several stocks and of one index, for a comparison that starts before the published year. */
+export interface Years {
+  /** What was asked for. */
+  key: string
+  state: 'loading' | 'ready' | 'error'
+  /** Stocks read, of how many. */
+  done: number; of: number
+  message: string | null
+  index: Candle[]
+  sets: Map<string, CandleSet>
+}
+export const useYears = create<{ years: Years | null }>(() => ({ years: null }))
+/** Stocks read at the same time. */
+const AT_ONCE = 4
+
+/** Read them, unless they are here or on their way. The prices of their exchanges have to be loaded. After an error, asking again tries again. */
+export async function loadYears(ids: string[], yardstick: string) {
+  const { publishedDate, indexHistory } = useMarket.getState()
+  const key = [publishedDate, yardstick, ...[...ids].sort()].join()
+  const was = useYears.getState().years
+  if (was?.key === key && was.state !== 'error') return
+  const sets = new Map<string, CandleSet>()
+  const now: Years = { key, state: 'loading', done: 0, of: ids.length, message: null, index: [], sets }
+  const put = (more: Partial<Years>) => useYears.setState(({ years }) => (years?.key === key ? { years: { ...years, ...more } } : {}))
+  useYears.setState({ years: now })
+  try {
+    if (was?.state === 'error') asked = null
+    await loadOlderIndex()
+    const { index } = useOlder.getState()
+    if (!index) throw new Error('The list of older prices could not be read.')
+    const before = await fetchOlderCloses(yardstick, index, olderCache)
+    const published = indexHistory.get(yardstick)?.candles ?? []
+    const from = published[0]?.t ?? Infinity
+    const waiting = [...ids]
+    let done = 0
+    const read = async () => {
+      for (let id = waiting.shift(); id && useYears.getState().years?.key === key; id = waiting.shift()) {
+        const ex = id.slice(0, 3) as Exchange, upTo = index.ex[ex]?.to
+        const older = upTo ? await fetchOlder(id, index, olderCache) : null
+        const history = historyOf(ex)
+        const joined = older && history && upTo ? joinOlder(history, id, older, upTo) : null
+        const set = joined && joined !== 'behind' ? toCandleSet(joined, id) : null
+        if (set) sets.set(id, set)
+        put({ done: ++done })
+      }
+    }
+    await Promise.all(Array.from({ length: AT_ONCE }, read))
+    put({ state: 'ready', index: [...before.filter(c => c.t < from), ...published] })
+  } catch (e) { put({ state: 'error', message: errText(e) }) }
 }

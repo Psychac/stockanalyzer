@@ -20,6 +20,8 @@ function shapes(a: readonly number[], b: readonly number[], x: Scale, y: Scale):
   }
   return { line: line(a, x, y), yardstick: line(b, x, y), above, below }
 }
+/** At most `most` of the values, evenly spread, with the first and the last: more than the width can show only makes drawing slow. */
+export const thin = <T>(v: readonly T[], most: number): T[] => (v.length <= most ? [...v] : Array.from({ length: most }, (_, i) => v[Math.round((i * (v.length - 1)) / (most - 1))]))
 const usable = (v: readonly number[]) => v.length > 1 && v.every(Number.isFinite)
 
 /** Both lines in the same units, over the same days. Null when there is nothing to draw: under two days, or a value is missing. */

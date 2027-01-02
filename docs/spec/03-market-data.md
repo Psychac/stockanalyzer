@@ -101,7 +101,7 @@ Prices are stored as the exchange gave them, with each stock's splits and bonuse
 
 ## 3.4 Older years
 
-For charts only; scans and plans use the published year. When a chart is pulled back to its first bars, or a longer stretch is tapped, the file with that stock is downloaded once and the stock is kept on the device, at most 40 of them (`src/market/older.ts`, `src/stores/older.ts`).
+For charts, and for the comparison on Mine when it starts before the published year (`loadYears` in `src/stores/older.ts`, which also reads the index levels); scans and plans use the published year. When a chart is pulled back to its first bars, or a longer stretch is tapped, the file with that stock is downloaded once and the stock is kept on the device, at most 40 of them (`src/market/older.ts`, `src/stores/older.ts`).
 
 The older years go in front of the shared prices, never of a broker's. They are refused when the archive ends before the stock's first published bar, as a split could be missing in between.
 
