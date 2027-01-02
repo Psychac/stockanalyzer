@@ -313,7 +313,7 @@ The whole app on one idea: **is this doing better than its yardstick?** What eac
 
 | Step | Builds | Needs first |
 | --- | --- | --- |
-| 1. Colours, font, parts | The Sky colours and sizes as the one list of tokens, Anek Latin in the build, and the shared parts: gap, small gap, row, check, buttons, field, choice, missing states. The old screens take the new colours and font at once | — |
+| 1. Colours, font, parts | The Sky colours and sizes as the one list of tokens, Anek Latin in the build, and the shared parts: gap, small gap, row, check, buttons, field, choice, missing states. The old screens take the new colours and font at once. **Built 2 Jan 2027**; the gap, small gap and row wait for their first screen | — |
 | 2. The sums | In `src/domain`, no screens: the daily value of your holdings, the same rupees in the Nifty 500, points ahead or behind, and "left alone". Sales, splits and new money included | — |
 | 3. Structure | Mine, Watching, Market, Strategies and search; settings behind its icon; back to where you were. The bar and the To do sheet, fed by a registry: a stop, a split, an open entry, a target, gold and silver, an account to check. The old pages move under the new lists | 1 |
 | 4. Mine | The list, the quiet day, the first opening, adding something you own, and a quick way to give missing purchase dates | 2, 3 |
@@ -339,7 +339,7 @@ The whole app on one idea: **is this doing better than its yardstick?** What eac
 - [ ] Holdings without a purchase date are left out of the comparison and named, and a date can be given from there.
 - [ ] Everything that could be done before the redesign can still be done: gone through with the spec, page by page.
 - [ ] A trade under its stop is visible on all four lists, and is two taps from being recorded as sold.
-- [ ] No colour or text size outside the tokens, checked in CI; text contrast at least 4.5 to 1 in light and dark.
+- [x] No colour or text size outside the tokens, checked in CI; text contrast at least 4.5 to 1 in light and dark.
 - [ ] The speed targets hold on a phone: a screen with stored data under 1 second, a chart under 2.
 - [ ] Every main task works at 200% text, with a keyboard alone and with a screen reader.
 - [ ] The owner has used it for a week and approved it.

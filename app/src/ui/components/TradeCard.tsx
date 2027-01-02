@@ -35,7 +35,7 @@ export function TradeCard({ t, here }: { t: Trade; here?: boolean }) {
     <section className="card mt-3" aria-label={`Trade in ${company(t.name)}`}>
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="card-title min-w-0">{here ? title : <button className="text-left" onClick={() => void openMarketStock(t.instrumentId)}>{title}</button>}</h3>
-        <span className="shrink-0 text-[13px] text-mute">{t.account === 'paper' ? 'On paper' : 'Real money'}</span>
+        <span className="shrink-0 text-small text-quiet">{t.account === 'paper' ? 'On paper' : 'Real money'}</span>
       </div>
       {r.closed ? (
         <p className="mt-1"><span className={`font-semibold ${tone(r.netPaise)}`}>{made(r.netPaise)}, {times(r.r!)}</span><span className="note block">{dateOnly(dateMs(t.opened))} to {dateOnly(dateMs(r.closed))}, after charges</span></p>
@@ -44,8 +44,8 @@ export function TradeCard({ t, here }: { t: Trade; here?: boolean }) {
           <p className="mt-1">{many(r.left)} at {say(paid)}, get out below {say(t.stopPaise / 100)}.</p>
           <p className="note">{last ? <>{last.closed ? 'Closed at' : 'Now'} {say(last.c)}, <span className={tone(last.c - paid)}>{pct((last.c / paid - 1) * 100)}</span>, on {dayLong(last.t)}</> : 'No price yet'}</p>
           {due && <SplitNotice key={due.event.date} due={due} trade onAnswer={follow => answerTradeSplit(t.id, due, follow)} />}
-          {alert === 'stop' && <p className="mt-2 rounded-xl bg-hint p-3 text-sm font-semibold">It is at or below your stop. Your plan says to sell.</p>}
-          {alert === 'target' && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">It has reached your next target.</p>}
+          {alert === 'stop' && <p className="mt-2 rounded-xl bg-stop px-4 py-3 font-semibold text-on-stop">It is at or below your stop. Your plan says to sell.</p>}
+          {alert === 'target' && <p className="mt-2 notice">It has reached your next target.</p>}
           {t.exits.length > 0 && <p className="note mt-1">{many(t.quantity - r.left)} sold so far: {made(r.netPaise).toLowerCase()} after charges.</p>}
           <div className="mt-3"><button className="btn" onClick={() => setSelling(true)}>I sold {t.exits.length ? 'more' : 'it'}</button></div>
         </>
@@ -58,17 +58,17 @@ export function TradeCard({ t, here }: { t: Trade; here?: boolean }) {
           ['Charges', rupees((t.chargesPaise + t.exits.reduce((n, x) => n + x.chargesPaise, 0)) / 100)], ['Strategy', t.strategy ? `${strategy?.name ?? t.strategy.id}, version ${t.strategy.version}` : 'Your own'],
         ]} />
         {t.splits?.some(s => s.get !== s.per) && <p className="note mt-2">In today&rsquo;s shares, after the split or bonus of {t.splits.filter(s => s.get !== s.per).map(s => dateOnly(dateMs(s.date))).join(' and ')}.</p>}
-        {t.exits.length > 0 && <ul className="mt-3 text-sm">{t.exits.map((x, i) => <li key={i} className="py-1">Sold {many(x.quantity)} at ₹{price(x.amountPaise / 100 / x.quantity)}<span className="text-mute">, {dateOnly(dateMs(x.date))}</span></li>)}</ul>}
+        {t.exits.length > 0 && <ul className="mt-3 text-small">{t.exits.map((x, i) => <li key={i} className="py-1">Sold {many(x.quantity)} at ₹{price(x.amountPaise / 100 / x.quantity)}<span className="text-quiet">, {dateOnly(dateMs(x.date))}</span></li>)}</ul>}
         <form className="mt-3" onSubmit={e => { e.preventDefault(); if (note !== null) run(noteTrade(t.id, note.trim()).then(x => { if (!x) setNote(null); return x })) }}>
           <label className="block"><span className="label">Note</span><textarea rows={2} maxLength={20_000} className="field mt-1 resize-y py-2" placeholder="What you learned" value={note ?? t.note} onChange={e => setNote(e.target.value)} /></label>
           {note !== null && note !== t.note && <button type="submit" className="btn mt-2">Save the note</button>}
         </form>
         <div className="flex flex-wrap gap-x-5">
           {t.exits.length > 0 && <button className="btn-text" onClick={() => { if (confirm('Take back the last sale?')) run(undoExit(t.id)) }}>Take back the last sale</button>}
-          <button className="btn-text text-down" onClick={() => { if (confirm(`Remove this trade in ${company(t.name)}, on all your devices?`)) run(removeTrade(t.id)) }}>Remove</button>
+          <button className="btn-text" onClick={() => { if (confirm(`Remove this trade in ${company(t.name)}, on all your devices?`)) run(removeTrade(t.id)) }}>Remove</button>
         </div>
       </details>
-      {error && <p role="status" className="text-sm text-down">Not saved: {error}</p>}
+      {error && <p role="status" className="text-small font-semibold text-ink">Not saved: {error}</p>}
       {selling && <ExitSheet trade={t} onClose={() => setSelling(false)} />}
     </section>
   )

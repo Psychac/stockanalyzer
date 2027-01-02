@@ -20,7 +20,7 @@ How Advofin looks, and the files to carry on designing from any computer. Every 
 
 ## Yardstick, the chosen direction, in the Sky colours
 
-Everything is one line against its yardstick. **[yardstick.md](yardstick.md) has every rule and its reason**: the investor, structure, taps, colour, type, parts, words, states. Canvas page "Yardstick"; `tools/draw_yard.py` draws it and runs the other two scripts first. Provisionally approved on 1 Jan 2027; the [plan](../plan.md#redesign-yardstick) has the order of building. **New UI work follows it.** The style and rules below describe the screens not yet rebuilt.
+Everything is one line against its yardstick. **[yardstick.md](yardstick.md) has every rule and its reason**: the investor, structure, taps, colour, type, parts, words, states. Canvas page "Yardstick"; `tools/draw_yard.py` draws it and runs the other two scripts first. Provisionally approved on 1 Jan 2027; the [plan](../plan.md#redesign-yardstick) has the order of building. **New UI work follows it.** What still holds for the screens not yet rebuilt is below.
 
 - Explained: [Mine](canvas/YardMineWhy.dc.html), [a stock](canvas/YardStockWhy.dc.html), [the parts](canvas/YardParts.dc.html)
 - Lists: [Mine](canvas/YardMine.dc.html), [quiet day](canvas/YardQuiet.dc.html), [Watching](canvas/YardWatching.dc.html), [Market](canvas/YardMarket.dc.html), [Strategies](canvas/YardStrategies.dc.html), [Search](canvas/YardSearch.dc.html)
@@ -54,7 +54,7 @@ Signal was developed furthest (canvas page "Signal"). Tabs: Now, Own, Markets, S
 
 ## Proposed structure, not chosen yet
 
-Drawn on 1 Jan 2027, when the features had outgrown the screens above. The style and rules stay; the navigation would become Today, Portfolio, Swing and Markets, with settings behind an icon at the top. `tools/draw_next.py` draws them.
+Drawn on 1 Jan 2027, when the features had outgrown the screens above. The navigation would become Today, Portfolio, Swing and Markets, with settings behind an icon at the top. `tools/draw_next.py` draws them.
 
 | Screen | Light | Dark |
 | --- | --- | --- |
@@ -65,47 +65,15 @@ Drawn on 1 Jan 2027, when the features had outgrown the screens above. The style
 | A stock you are in | [NextStock](canvas/NextStock.dc.html) | [NextDarkStock](canvas/NextDarkStock.dc.html) |
 | Markets | [NextMarkets](canvas/NextMarkets.dc.html) | [NextDarkMarkets](canvas/NextDarkMarkets.dc.html) |
 
-## Style
+## Screens not yet rebuilt
 
-Light and dark follow the phone's setting. Font: Geist, weights 400, 500, 600 and 700, with tabular numbers.
+Since 2 Jan 2027 they have the colours, font, sizes and parts of [yardstick.md](yardstick.md), without the cards of the drawings above. Until each is rebuilt, this still holds for them:
 
-| Colour | Light | Dark | Used for |
-| --- | --- | --- | --- |
-| Background | `#f5f5f3` | `#0f1012` | The page |
-| Panel | `#ffffff` | `#1a1c1f` | Cards, navigation, fields |
-| Soft | `#ebebe7` | `#26292d` | Chips, icon and score backgrounds |
-| Line | `#e3e3df` | `#2c2f33` | Chart gridlines only |
-| Text | `#15171a` | `#f3f3f0` | Text; also the fill of the selected item and main button |
-| Text on fill | `#ffffff` | `#0f1012` | Text on that fill |
-| Quiet text | `#5b6068` | `#a0a4aa` | Labels, notes, dates |
-| Up | `#0a7544` | `#3fd08f` | Rises, targets, passed checks |
-| Down | `#b93329` | `#ff8080` | Falls, stops, failed checks |
-| Needs you | `#fbf4dd` | `#26231b` | Background of the one card for a stock that needs you |
-| Needs you, label | `#7d5600` | `#e9c46a` | Its label and arrow |
-
-| Text | Size and weight |
-| --- | --- |
-| Price on the stock page | 40, 600 |
-| Screen title | 25 to 28, 600 |
-| The plan | 22, 600 |
-| Card title | 18, 600 |
-| Stock name, price in a list | 16, 600 |
-| Body | 15, 400 |
-| Notes and labels | 13 |
-
-Corners: cards 18, chips and round buttons fully round, change chips 7. Card padding 18, gap between cards 12, screen edge 16.
-
-## Rules
-
-1. Cards are separated by space, never by ruled lines or borders.
-2. Colour means up, down or "needs you". Everything else is black, white and grey.
-3. The "needs you" card appears only when a stock has an open entry or needs action, and is absent otherwise. It is a tint, never a solid yellow block. The whole card opens the stock.
-4. Each stock in a list has a one-line note in plain words. It is bold only when an entry is open.
-5. The plan is a sentence: "Buy 277 shares near ₹392. Get out below ₹374. Aim for ₹428, then ₹446." Cost and possible loss follow underneath.
-6. A change is a small chip; the bigger the move, the stronger its colour, up to 3%. The sign is always shown, so colour is never the only clue.
-7. Titles say what happened ("6 stocks are pulling back in an uptrend"), not the name of the screen.
-8. Touch targets are at least 44 px and text contrast at least 4.5 to 1.
-9. Navigation is Markets, Portfolio, Swing, More. On a desktop the list and the stock sit side by side.
+1. Each stock in a list has a one-line note in plain words. It is bold only when an entry is open.
+2. The plan is a sentence: "Buy 277 shares near ₹392. Get out below ₹374. Aim for ₹428, then ₹446." Cost and possible loss follow underneath.
+3. What needs you appears only when there is something to do. The whole of it opens the stock.
+4. Titles say what happened ("6 stocks are pulling back in an uptrend"), not the name of the screen.
+5. Navigation is Markets, Portfolio, Swing, More. On a desktop the list and the stock sit side by side.
 
 ## Carry on designing
 

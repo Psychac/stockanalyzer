@@ -19,12 +19,11 @@ function palette() {
   const probe = document.body.appendChild(document.createElement('i'))
   const read = (name: string) => { probe.style.color = `var(--color-${name})`; return getComputedStyle(probe).color }
   const dark = getComputedStyle(probe).colorScheme === 'dark' || (getComputedStyle(probe).colorScheme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
-  const c = { up: read('up'), down: read('down'), ink: read('ink'), text: read('mute'), line: read('line') }
+  const c = { up: read('ahead'), down: read('behind'), upFill: read('ahead-fill'), downFill: read('behind-fill'), ink: read('ink'), text: read('quiet'), line: read('line'), yard: read('yard') }
   probe.remove()
   return { ...c, plot: PLOT_COLOR[dark ? 'dark' : 'light'] }
 }
 type Palette = ReturnType<typeof palette>
-const faded = (rgb: string, alpha: number) => rgb.replace(/^rgba?\(([^,]+),([^,]+),([^,)]+).*$/, `rgba($1,$2,$3, ${alpha})`)
 
 interface Drawn { api: ISeriesApi<'Line'> | ISeriesApi<'Histogram'>; plot: Plot; item: ChartItem }
 interface Built {
@@ -52,9 +51,7 @@ function point(set: CandleSet, plot: Plot, values: Series, i: number, C: Palette
   if (value === null || value === undefined) return null
   const c = set.candles[i]
   if (plot.type === 'line') return { time: time(set, i), value, ...(plot.colorBy ? { color: c.c >= value ? C.up : C.down } : {}) }
-  const color = plot.colorBy === 'candle'
-    ? faded(c.c >= c.o ? C.up : C.down, 0.35)
-    : faded(value >= 0 ? C.up : C.down, 0.7)
+  const color = (plot.colorBy === 'candle' ? c.c >= c.o : value >= 0) ? C.upFill : C.downFill
   return { time: time(set, i), value, color }
 }
 function fill(b: Built, set: CandleSet) {
@@ -102,8 +99,8 @@ export default function PriceChart({ set, items, plan, cost, height, show, onPoi
     const C = palette()
     const chart = createChart(el, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: C.text, fontFamily: "'Geist Variable', system-ui, sans-serif", fontSize: 12, panes: { separatorColor: C.line } },
-      grid: { vertLines: { visible: false }, horzLines: { color: C.line } },
+      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: C.text, fontFamily: "'Anek Latin', system-ui, sans-serif", fontSize: 15, panes: { separatorColor: C.line } },
+      grid: { vertLines: { visible: false }, horzLines: { visible: false } },
       crosshair: { mode: CrosshairMode.Normal },
       rightPriceScale: { borderVisible: false },
       timeScale: { borderVisible: false, timeVisible: isIntraday(data.timeframe), secondsVisible: false, rightOffset: 6, minBarSpacing: 0.05 },
@@ -112,7 +109,8 @@ export default function PriceChart({ set, items, plan, cost, height, show, onPoi
       trackingMode: { exitMode: TrackingModeExitMode.OnTouchEnd },
       localization: { locale: 'en-IN' },
     })
-    const candles = chart.addSeries(CandlestickSeries, { upColor: C.up, downColor: C.down, borderUpColor: C.up, borderDownColor: C.down, wickUpColor: C.up, wickDownColor: C.down })
+    // Hollow rose, filled fell: it reads without colour.
+    const candles = chart.addSeries(CandlestickSeries, { upColor: 'transparent', downColor: C.down, borderUpColor: C.up, borderDownColor: C.down, wickUpColor: C.up, wickDownColor: C.down, priceLineColor: C.ink })
     const b: Built = { chart, id: keyOf(data), count: data.candles.length, first: firstOf(data), candles, plots: [], colors: C }
 
     let panes = 0
@@ -190,8 +188,8 @@ export default function PriceChart({ set, items, plan, cost, height, show, onPoi
     // The last price is in large type above the chart, and an open entry usually sits right on it.
     b.candles.applyOptions({ lastValueVisible: false, priceLineVisible: false })
     add(plan.entry, C.ink, 'Entry', true)
-    add(plan.stop, C.down, 'Stop', true)
-    plan.targets.forEach(t => add(t.price, C.up, 'Target'))
+    add(plan.stop, C.ink, 'Stop', true)
+    plan.targets.forEach(t => add(t.price, C.ink, 'Target'))
     return () => {
       // Effects clean up in order, so a rebuilt or unmounted chart is already gone here. Touching it again makes the library
       // schedule a repaint of a disposed chart, which throws asynchronously.
@@ -221,7 +219,7 @@ export default function PriceChart({ set, items, plan, cost, height, show, onPoi
   useEffect(() => {
     const b = built.current
     if (!b || !cost) return
-    const line = b.candles.createPriceLine({ price: cost, color: b.colors.text, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'Your average' })
+    const line = b.candles.createPriceLine({ price: cost, color: b.colors.yard, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'Your average' })
     return () => {
       if (built.current !== b) return
       try { b.candles.removePriceLine(line) } catch { /* removed meanwhile */ }

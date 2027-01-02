@@ -5,7 +5,9 @@ import { useConfig } from '../../stores/config'
 import { useMarket } from '../../stores/market'
 import { back } from '../../stores/nav'
 import { openMarketStock } from '../../stores/stocks'
-import { Change, Disclaimer, Empty, Icon, NoData, PageTitle, Skeleton } from '../components/bits'
+import { Change, Disclaimer, NoData, PageTitle } from '../components/bits'
+import { Icon } from '../components/icon'
+import { Empty, Skeleton } from '../components/parts'
 import { dayLong, pct, perDay, price } from '../format'
 import { useFunds } from '../hooks'
 
@@ -18,10 +20,10 @@ export function FundRow({ f }: { f: Fund }) {
     <li>
       <button className="row" onClick={() => void openMarketStock(f.id)}>
         <span className="min-w-0 flex-1 py-2">
-          <span className="line-clamp-2 text-base font-semibold leading-snug">{company(f.name)}</span>
+          <span className="line-clamp-2 text-read font-semibold">{company(f.name)}</span>
           <span className="note block">{f.yearPct === null ? 'Under a year of prices' : `${pct(f.yearPct, 1)} in a year`} · {f.traded < thin ? 'thinly traded, ' : ''}{perDay(f.traded)} a day</span>
         </span>
-        <span className="w-[76px] shrink-0 text-right"><span className="block text-base font-semibold">{price(f.price)}</span>{f.changePct !== null && <Change value={f.changePct} />}</span>
+        <span className="w-[76px] shrink-0 text-right"><span className="block text-read font-semibold">{price(f.price)}</span>{f.changePct !== null && <Change value={f.changePct} />}</span>
       </button>
     </li>
   )
@@ -42,7 +44,7 @@ export function FundsPage() {
       <PageTitle title="ETFs">Funds you buy like a share. First decide what you want to own, then take one that trades a lot.{asOf ? ` Prices of ${dayLong(asOf)}.` : ''}</PageTitle>
       {!funds.length ? (
         status === 'error' ? <NoData why={message ?? undefined} /> : status === 'ready' ? <div className="mt-3"><Empty title="No ETFs here">The market data on this device has none.</Empty></div>
-          : <><p className="px-1 text-mute">Loading the prices of NSE. The first time this downloads about 6 MB.</p><Skeleton className="mt-3 h-80" /></>
+          : <><p className="text-quiet">Loading the prices of NSE. The first time this downloads about 6 MB.</p><Skeleton className="mt-3 h-80" /></>
       ) : (
         <>
           <div role="group" aria-label="Kind" className="no-bar -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4">
@@ -56,7 +58,7 @@ export function FundsPage() {
               </section>
             ))}
           </div>
-          <p className="note mt-3 px-1">What a fund follows is taken from its name, so check it on the fund&rsquo;s own page. Funds that hardly trade are not in the market data.</p>
+          <p className="note mt-3">What a fund follows is taken from its name, so check it on the fund&rsquo;s own page. Funds that hardly trade are not in the market data.</p>
         </>
       )}
       <Disclaimer />
