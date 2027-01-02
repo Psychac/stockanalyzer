@@ -24,6 +24,7 @@ Everything is one line against its yardstick. **[yardstick.md](yardstick.md) has
 
 - Explained: [Mine](canvas/YardMineWhy.dc.html), [a stock](canvas/YardStockWhy.dc.html), [the parts](canvas/YardParts.dc.html)
 - Lists: [Mine](canvas/YardMine.dc.html), [quiet day](canvas/YardQuiet.dc.html), [Watching](canvas/YardWatching.dc.html), [Market](canvas/YardMarket.dc.html), [Strategies](canvas/YardStrategies.dc.html), [Search](canvas/YardSearch.dc.html)
+- Market: [Sensex chosen](canvas/YardMarketBse.dc.html), [all indices](canvas/YardIndices.dc.html), [explained](canvas/YardMarketWhy.dc.html); later, with a second market: [India](canvas/YardMarketTwo.dc.html), [US](canvas/YardMarketUs.dc.html)
 - Deciding: [To do](canvas/YardTodo.dc.html), [at a stop](canvas/YardStop.dc.html), [before buying](canvas/YardBuy.dc.html), [recording a purchase](canvas/YardAdd.dc.html), [your decisions](canvas/YardYou.dc.html)
 - Pages: [a trade](canvas/YardStock.dc.html), [long-term stock](canvas/YardLong.dc.html), [strategy](canvas/YardStrategy.dc.html), [mutual fund](canvas/YardFund.dc.html), [ETF](canvas/YardEtf.dc.html), [full chart](canvas/YardChart.dc.html)
 - Finding: [a scan](canvas/YardScan.dc.html), [your own scan](canvas/YardScanEdit.dc.html), [a past test](canvas/YardTest.dc.html)

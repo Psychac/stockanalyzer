@@ -320,7 +320,7 @@ The whole app on one idea: **is this doing better than its yardstick?** What eac
 | 4. Mine | The list, the quiet day, the first opening, adding something you own, and a quick way to give missing purchase dates | 2, 3 |
 | 5. The page | One page for a trade, a long-term stock, an ETF and an index, and the full chart | 2, 3 |
 | 6. Deciding | At a stop, before buying, recording, What if I sell, Ask me again tomorrow. Stores your sentence when buying and your reason for keeping | 5 |
-| 7. Watching and Market | The price you wait for, sectors, scans and their sentences, biggest moves closed until asked for | 5 |
+| 7. Watching and Market | The price you wait for, NSE and BSE side by side, one row for each company, the market as one config entry, sectors, scans and their sentences, biggest moves closed until asked for | 5 |
 | 8. Strategies and Your decisions | A strategy's page and a past test; what helped and hurt, and whether plans were kept | 2, 6 |
 | 9. Settings and upkeep | Settings, limits (loosening starts the next day), prices and data, accounts, importing, tax, gold and silver, splits, sign-in | 3 |
 | 10. Desktop and finish | Three columns from 1,024 wide, two from 700; the keyboard; large text; speed. The old parts, colours and font removed; the spec and `design/README.md` rewritten for the new look | 4 to 9 |
@@ -459,6 +459,7 @@ Not scheduled. Each starts only when its gate is passed; nothing before it shoul
 | More strategies | Donchian breakout, RSI(2) pullback, quality and low-volatility screens, then drift after results and index inclusion | Each passes backtest and paper by itself |
 | Metals orders | The app places the weekly gold and silver purchases | You opt in; live orders proven |
 | Broker holdings | Groww or Upstox holdings by API | Phase 4 stable; budget allows |
+| Another market, for example the US | One config entry (money, hours, holidays, exchanges, indices, yardstick) and its sources; values in rupees; its tax and charges. The page is [designed](design/yardstick.md#exchanges-and-markets) | You want to invest there; a free source of daily prices and exchange rates whose terms allow it |
 | Market brief | The daily brief inside the app | How to link it is decided |
 | Stored intraday history | Intraday prices kept by the app | Phase 3 stable; storage decided |
 | Options, other styles | Designs of their own | Live swing trading is stable |

@@ -233,6 +233,7 @@ Add new choices to their topic, with the date, the reason and the alternatives. 
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2027-01-02 | NSE and BSE share the Market page, side by side; another country gets a page of its own. A company on both is one row | Asked for by the owner: BSE was missing, and markets may be added. The exchanges list mostly the same companies, while a market has its own money and hours | A switch between NSE and BSE; one page for the whole world |
 | 2027-01-01 | The next look and structure is Yardstick in the Sky colours: each thing against its yardstick, four lists, one kind of page. Provisionally approved. Until it is built, "Mix" below describes the app. Details in [design/yardstick.md](design/yardstick.md) | Chosen by the owner. The app had grown by features, and this one is built on how investors think | Proposed (the old look, rearranged), Signal, Agenda, Map; the colours grey-green, Plain, Plum, Blush, Night |
 | 2027-01-01 | The redesign is built before Phases 7, 8 and the rest of 10, in ten steps that each leave a complete app | Those phases add screens that would be built twice, and real use can correct the design early | After all phases; a separate new app, changed over at once |
 | 2027-01-01 | Markets shows every open trade at its stop or target, above the entries | It was only on the trade's own card, two taps away, and a stop must not be missed | Only a count; a mark on the tab |
