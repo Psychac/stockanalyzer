@@ -6,7 +6,7 @@ import { PROVIDERS } from '../providers/registry'
 import { acceptLogin, currentEntry, forgetLogin, loadConnection, loginOf, patchLogin, useConnection } from './connection'
 import { attachLive, detachLive, loadMarket, reconnectLive, resetLive, tendLive, useLive, waitForIndices } from './live'
 import { clearMarketData, loadCachedMarket, loadIndices, loadMarketData, loadSearchIndex, refreshMarketMeta } from './market'
-import { followHash, go, useNav } from './nav'
+import { followHash, go, useNav, stockOf } from './nav'
 import { errText } from './problems'
 import { loadConfig, setSettings, useConfig } from './config'
 import { signOut } from '../market/auth'
@@ -60,7 +60,7 @@ export async function init() {
   useNav.subscribe(openAsked)
   await market
 }
-const askedStock = () => { const { route, sub } = useNav.getState(); return route === 'stock' ? sub : null }
+const askedStock = () => { const { route, sub } = useNav.getState(); return route === 'stock' && sub ? stockOf(sub).id : null }
 
 /** Back from a broker's login page: show the price source with the result. `init` loads the data afterwards. */
 async function selectAfterLogin(source: DataSource) {

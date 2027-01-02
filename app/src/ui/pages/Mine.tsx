@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import type { Trade } from '../../../api/_lib/private/records'
 import { outcome, type Comparison } from '../../domain/compare'
@@ -15,6 +15,7 @@ import { useJournal } from '../../stores/journal'
 import { useLive } from '../../stores/live'
 import { useMarket } from '../../stores/market'
 import { go } from '../../stores/nav'
+import { setOrder } from '../../stores/order'
 import { errText } from '../../stores/problems'
 import { openMarketStock } from '../../stores/stocks'
 import { useAgainst, type Against, type Group } from '../against'
@@ -211,15 +212,19 @@ function Lists({ held, a, loading }: { held: Held[]; a: Against; loading: boolea
   const todoOf = (s: Stake): string | null =>
     s.short > 0 ? missingWords(s.short) : splits.has(s.instrumentId) ? 'A split or bonus to confirm'
       : over.some(f => f.kind === 'stock' && f.id === s.instrumentId) ? `Over your ${most.maxStockPct}% limit` : weak.has(s.instrumentId) ? 'Weak for a long time' : null
-  const rows = (list: Stake[]) => list.map(s => ({ s, todo: todoOf(s) })).sort((x, y) => Number(!x.todo) - Number(!y.todo))
-    .map(({ s, todo }) => <li key={s.instrumentId}><StakeRow s={s} todo={todo} c={a.parts.get(`long|${s.instrumentId}`)} newest={newest} loading={loading} /></li>)
+  const first = (list: Stake[]) => list.map(s => ({ s, todo: todoOf(s) })).sort((x, y) => Number(!x.todo) - Number(!y.todo))
+  const ofStocks = first(stocks), ofFunds = first(funds), ofTrades = useTradeRows(held)
+  // The arrows on a page follow this, so it is the order of the rows below.
+  const order = [...ofTrades.rows.map(r => r.t.instrumentId), ...ofTrades.without.map(h => h.position.instrumentId), ...[...ofStocks, ...ofFunds].map(r => r.s.instrumentId)].join()
+  useEffect(() => setOrder('mine', order ? order.split(',') : []), [order])
+  const rows = (list: typeof ofStocks) => list.map(({ s, todo }) => <li key={s.instrumentId}><StakeRow s={s} todo={todo} c={a.parts.get(`long|${s.instrumentId}`)} newest={newest} loading={loading} /></li>)
   const sectors = over.filter(f => f.kind === 'sector').map(f => f.name)
   const points = a.state === 'none' ? undefined : `points against ${a.yardstick}`
   return (
     <>
-      <Trades held={held} />
-      {stocks.length > 0 && <section><Heading title="Stocks" what={points} /><ul>{rows(stocks)}</ul></section>}
-      {funds.length > 0 && <section><Heading title="Funds, gold and silver" what={points} /><ul>{rows(funds)}</ul></section>}
+      <Trades {...ofTrades} />
+      {stocks.length > 0 && <section><Heading title="Stocks" what={points} /><ul>{rows(ofStocks)}</ul></section>}
+      {funds.length > 0 && <section><Heading title="Funds, gold and silver" what={points} /><ul>{rows(ofFunds)}</ul></section>}
       <div className="mt-4 border-t border-line">
         {metals && <Row leads name="Gold and silver, week by week" second={metalsLine(metals)} onClick={() => go('mine', 'metals')} />}
         <Row leads name="In figures" todo={sectors.length > 0} second={sectors.length ? `Too much in ${sectors.join(' and ')}` : 'What you paid, sectors, accounts, how long held'} onClick={() => go('mine', FIGURES)} /></div>
@@ -240,10 +245,9 @@ function StakeRow({ s, todo, c, newest, loading }: { s: Stake; todo: string | nu
   )
 }
 
-/** Each open trade with how far its price can fall before the stop, the least room first. */
-function Trades({ held }: { held: Held[] }) {
+/** Each open trade with how far its price can fall before the stop, the least room first. `without`: marked as swing, with no trade recorded. */
+function useTradeRows(held: Held[]) {
   const trades = useJournal(s => s.trades)
-  const alerts = useTradeAlerts()
   // What heldSet reads.
   useLive(s => s.sets)
   useLive(s => s.extras)
@@ -255,6 +259,11 @@ function Trades({ held }: { held: Held[] }) {
     return { t, room: last && istDate(last.t) >= t.opened ? (1 - stop / last.c) * 100 : null, above: set ? set.candles.filter(c => istDate(c.t) >= t.opened).map(c => c.c / stop - 1) : [] }
   }).sort((x, y) => (x.room ?? -Infinity) - (y.room ?? -Infinity))
   const without = held.filter(h => h.pool === 'swing' && !open.some(t => t.instrumentId === h.position.instrumentId))
+  return { rows, without }
+}
+
+function Trades({ rows, without }: ReturnType<typeof useTradeRows>) {
+  const alerts = useTradeAlerts()
   if (!rows.length && !without.length) return <div className="pt-3"><TradesLink /></div>
   const doing = (t: Trade): string | null => {
     const kind = alerts.find(x => x.t.id === t.id)?.kind

@@ -20,17 +20,13 @@ const made = (paise: number) => `${paise < 0 ? 'Lost' : 'Made'} ${rupees(Math.ab
 /** One trade: what it is at now or how it ended, and everything kept about it. `here`: shown on its stock's own page. */
 export function TradeCard({ t, here }: { t: Trade; here?: boolean }) {
   const [selling, setSelling] = useState(false)
-  const [note, setNote] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const r = resultOf(t)
   const last = r.left ? heldSet(t.instrumentId)?.candles.at(-1) : undefined
   const paid = t.amountPaise / 100 / t.quantity
   const due = tradeSplitOf(t)
   // Until it follows the split, the stop is one for the old shares.
   const alert = last && !due && tradeAlert(t, last.c, istDate(last.t))
-  const strategy = t.strategy && STRATEGIES.find(s => s.id === t.strategy!.id)
-  const run = (work: Promise<string | null | void>) => { void work.then(x => setError(x ?? null), (e: unknown) => setError(errText(e))) }
-  const title = here ? (r.left ? 'Your open trade' : 'Your trade') : company(t.name)
+  const title = here ? (r.left ? 'Another open trade' : 'A trade') : company(t.name)
   return (
     <section className="card mt-3" aria-label={`Trade in ${company(t.name)}`}>
       <div className="flex items-baseline justify-between gap-3">
@@ -52,6 +48,22 @@ export function TradeCard({ t, here }: { t: Trade; here?: boolean }) {
       )}
       <details className="mt-1">
         <summary className="btn-text list-none">Details</summary>
+        <TradeDetails t={t} />
+      </details>
+      {selling && <ExitSheet trade={t} onClose={() => setSelling(false)} />}
+    </section>
+  )
+}
+
+/** Everything kept about a trade, with its note, and the ways to correct it. */
+export function TradeDetails({ t }: { t: Trade }) {
+  const [note, setNote] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const paid = t.amountPaise / 100 / t.quantity
+  const strategy = t.strategy && STRATEGIES.find(s => s.id === t.strategy!.id)
+  const run = (work: Promise<string | null | void>) => { void work.then(x => setError(x ?? null), (e: unknown) => setError(errText(e))) }
+  return (
+    <>
         <Facts items={[
           ['Bought', `${many(t.quantity)} at ₹${price(paid)}`], ['On', dateOnly(dateMs(t.opened))], ['Stop', `₹${price(t.stopPaise / 100)}`], ['Risked, with charges (1 R)', rupees(t.riskPaise / 100)],
           ...t.targetsPaise.map((x, i) => [`Target ${i + 1}`, `₹${price(x / 100)}`] as const),
@@ -67,9 +79,7 @@ export function TradeCard({ t, here }: { t: Trade; here?: boolean }) {
           {t.exits.length > 0 && <button className="btn-text" onClick={() => { if (confirm('Take back the last sale?')) run(undoExit(t.id)) }}>Take back the last sale</button>}
           <button className="btn-text" onClick={() => { if (confirm(`Remove this trade in ${company(t.name)}, on all your devices?`)) run(removeTrade(t.id)) }}>Remove</button>
         </div>
-      </details>
       {error && <p role="status" className="text-small font-semibold text-ink">Not saved: {error}</p>}
-      {selling && <ExitSheet trade={t} onClose={() => setSelling(false)} />}
-    </section>
+    </>
   )
 }

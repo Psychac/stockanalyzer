@@ -53,20 +53,24 @@ export interface Years {
   index: Candle[]
   sets: Map<string, CandleSet>
 }
-export const useYears = create<{ years: Years | null }>(() => ({ years: null }))
+/** The list and a page beside it each ask for their own, so the last few are kept, the newest last. */
+export const useYears = create<{ all: Years[] }>(() => ({ all: [] }))
+const YEARS_KEPT = 4
+export const yearsKey = (ids: string[], yardstick: string, publishedDate: string | null | undefined) => [publishedDate, yardstick, ...[...ids].sort()].join()
 /** Stocks read at the same time. */
 const AT_ONCE = 4
 
 /** Read them, unless they are here or on their way. The prices of their exchanges have to be loaded. After an error, asking again tries again. */
 export async function loadYears(ids: string[], yardstick: string) {
   const { publishedDate, indexHistory } = useMarket.getState()
-  const key = [publishedDate, yardstick, ...[...ids].sort()].join()
-  const was = useYears.getState().years
-  if (was?.key === key && was.state !== 'error') return
+  const key = yearsKey(ids, yardstick, publishedDate)
+  const find = () => useYears.getState().all.find(y => y.key === key)
+  const was = find()
+  if (was && was.state !== 'error') return
   const sets = new Map<string, CandleSet>()
   const now: Years = { key, state: 'loading', done: 0, of: ids.length, message: null, index: [], sets }
-  const put = (more: Partial<Years>) => useYears.setState(({ years }) => (years?.key === key ? { years: { ...years, ...more } } : {}))
-  useYears.setState({ years: now })
+  const put = (more: Partial<Years>) => useYears.setState(({ all }) => ({ all: all.map(y => (y.key === key ? { ...y, ...more } : y)) }))
+  useYears.setState(({ all }) => ({ all: [...all.filter(y => y.key !== key), now].slice(-YEARS_KEPT) }))
   try {
     if (was?.state === 'error') asked = null
     await loadOlderIndex()
@@ -78,7 +82,7 @@ export async function loadYears(ids: string[], yardstick: string) {
     const waiting = [...ids]
     let done = 0
     const read = async () => {
-      for (let id = waiting.shift(); id && useYears.getState().years?.key === key; id = waiting.shift()) {
+      for (let id = waiting.shift(); id && find(); id = waiting.shift()) {
         const ex = id.slice(0, 3) as Exchange, upTo = index.ex[ex]?.to
         const older = upTo ? await fetchOlder(id, index, olderCache) : null
         const history = historyOf(ex)

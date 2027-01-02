@@ -63,6 +63,7 @@ With ICICI Breeze connected:
 - [ ] **A stock you own has a split or bonus.** Mine asks about it. Check the new number of shares with your broker before you say yes.
 - [ ] **A week without changes.** Mine asks whether the Groww account is still right. Tap Nothing changed: it goes away on the other device too.
 - [ ] **Against the Nifty 500.** Mine → 1Y and All. The sentence sounds right for what you know of your stocks. Nothing is left out that you can explain, and **Give the dates** brings the Groww holdings in.
+- [ ] **The page of a stock.** Go through everything you own with the arrows. What it says to do is what you would expect, and the paid price, gain and points are right. On a phone, a swipe sideways goes to the next one, and **Full chart** also works lying on its side.
 - [ ] **A stock bought a year ago** becomes long-term the day after 12 full months.
 - [ ] **A weak holding is named.** Compare its close, 200-day average and 52-week high with another site. *(None on 1 Jan 2027.)*
 - [ ] **Two or more real trades are open.** The number of separate bets makes sense, for example for two banks.

@@ -12,7 +12,9 @@ import { itemLabel, plotSeries, studyOf, type ChartItem } from '../../domain/cha
 import type { Plot } from '../../domain/indicator'
 import { makeContext } from '../../domain/scanner'
 import { PLOT_COLOR } from './plotColors'
-import type { TradePlan } from '../../domain/trade'
+
+/** A price to draw across the chart. Solid: crossing it means something. */
+export interface Line { price: number; title: string; solid?: boolean; /** Only to compare with, so quieter. */ quiet?: boolean }
 
 /** The page's own colours. The chart draws on a canvas, which cannot read them from CSS, so they are looked up when it is built. */
 function palette() {
@@ -79,7 +81,7 @@ function viewAfter(view: { from: number; to: number } | null, count: number, n: 
 }
 
 /** Chart is built once per stock/option change. Live prices then touch only the latest bar, so it never flickers or loses zoom. */
-export default function PriceChart({ set, items, plan, cost, height, show, onPoint, onStart }: { set: CandleSet; /** Only those that can be drawn on these candles. */ items: ChartItem[]; plan: TradePlan | null; /** A line at what your shares cost. */ cost?: number | null; height: number; /** Move to the bars from this one on. A new object moves again. */ show?: { from: number } | null; /** The bar being pointed at, by position. */ onPoint?: (at: number | null) => void; /** The oldest bars have come into view. */ onStart?: () => void }) {
+export default function PriceChart({ set, items, lines, height, show, onPoint, onStart }: { set: CandleSet; /** Only those that can be drawn on these candles. */ items: ChartItem[]; lines: Line[]; height: number; /** Move to the bars from this one on. A new object moves again. */ show?: { from: number } | null; /** The bar being pointed at, by position. */ onPoint?: (at: number | null) => void; /** The oldest bars have come into view. */ onStart?: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const built = useRef<Built | null>(null)
   /** What was in view when the chart was last taken down, so a new indicator does not undo the zoom. */
@@ -175,30 +177,24 @@ export default function PriceChart({ set, items, plan, cost, height, show, onPoi
     built.current?.chart.timeScale().setVisibleLogicalRange({ from: show.from - 0.5, to: n + (n - show.from) * 0.04 })
   }, [show])
 
-  // Trade-plan lines. Keyed on the rounded numbers so a tick that does not move the plan does not redraw them.
-  const planKey = useMemo(() => (plan ? JSON.stringify([plan.state, plan.entry, plan.stop, plan.targets].flat(2).map(v => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))) : ''), [plan])
+  // Keyed on the rounded numbers, so a tick that does not move a line does not redraw them.
+  const lineKey = useMemo(() => JSON.stringify(lines.map(l => ({ ...l, price: Math.round(l.price * 100) / 100 }))), [lines])
   useEffect(() => {
     const b = built.current
-    if (!b || !plan || plan.state === 'data_insufficient' || plan.riskPerShare <= 0) return
-    const C = b.colors
-    const lines: IPriceLine[] = []
-    const add = (price: number, color: string, title: string, solid = false) =>
-      lines.push(b.candles.createPriceLine({ price, color, lineWidth: 1, lineStyle: solid ? LineStyle.Solid : LineStyle.Dashed, axisLabelVisible: true, title }))
-    // Only what you act on. The zone and the level are under "All the numbers"; here their labels would cover the prices.
-    // The last price is in large type above the chart, and an open entry usually sits right on it.
-    b.candles.applyOptions({ lastValueVisible: false, priceLineVisible: false })
-    add(plan.entry, C.ink, 'Entry', true)
-    add(plan.stop, C.ink, 'Stop', true)
-    plan.targets.forEach(t => add(t.price, C.ink, 'Target'))
+    const wanted = JSON.parse(lineKey) as Line[]
+    if (!b || !wanted.length) return
+    // The last price is in large type above the chart, and its label would cover that of a line near it.
+    const near = wanted.some(l => !l.quiet)
+    if (near) b.candles.applyOptions({ lastValueVisible: false, priceLineVisible: false })
+    const drawn: IPriceLine[] = wanted.map(l => b.candles.createPriceLine({ price: l.price, color: l.quiet ? b.colors.yard : b.colors.ink, lineWidth: 1, lineStyle: l.solid ? LineStyle.Solid : LineStyle.Dashed, axisLabelVisible: true, title: l.title }))
     return () => {
       // Effects clean up in order, so a rebuilt or unmounted chart is already gone here. Touching it again makes the library
       // schedule a repaint of a disposed chart, which throws asynchronously.
       if (built.current !== b) return
-      b.candles.applyOptions({ lastValueVisible: true, priceLineVisible: true })
-      for (const l of lines) { try { b.candles.removePriceLine(l) } catch { /* removed meanwhile */ } }
+      if (near) b.candles.applyOptions({ lastValueVisible: true, priceLineVisible: true })
+      for (const l of drawn) { try { b.candles.removePriceLine(l) } catch { /* removed meanwhile */ } }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planKey, set.instrument.id, set.timeframe, items, dark])
+  }, [lineKey, set.instrument.id, set.timeframe, items, dark])
 
   // Splits and bonuses, on their day.
   const eventKey = isIntraday(set.timeframe) ? '' : eventMarks(set).map(m => `${time(set, m.at)}|${m.label}`).join(';')
@@ -214,17 +210,6 @@ export default function PriceChart({ set, items, plan, cost, height, show, onPoi
       try { marks.detach() } catch { /* removed meanwhile */ }
     }
   }, [eventKey, set.instrument.id, set.timeframe, items, dark])
-
-  // What your shares cost on average.
-  useEffect(() => {
-    const b = built.current
-    if (!b || !cost) return
-    const line = b.candles.createPriceLine({ price: cost, color: b.colors.yard, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'Your average' })
-    return () => {
-      if (built.current !== b) return
-      try { b.candles.removePriceLine(line) } catch { /* removed meanwhile */ }
-    }
-  }, [cost, set.instrument.id, set.timeframe, items, dark])
 
   return <div ref={ref} style={{ height }} className="w-full select-none [-webkit-touch-callout:none]" />
 }

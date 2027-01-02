@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { REQUIRES_LABEL, blankScanner, duplicateScanner, isPreset } from '../../domain/presets'
 import { marks } from '../../domain/board'
 import { lockMark } from '../../domain/circuit'
@@ -13,6 +13,7 @@ import { useLive } from '../../stores/live'
 import { useMarket } from '../../stores/market'
 import { back } from '../../stores/nav'
 import { allScanners, deleteScanner, runMarketScan, runWatchlistScan, saveScanner, useScanners } from '../../stores/scanners'
+import { setOrder } from '../../stores/order'
 import { openChart } from '../../stores/stocks'
 import { isIndex, useWatchlist } from '../../stores/watchlist'
 import { Change, Disclaimer, PageTitle, Progress, Score, StarButton } from '../components/bits'
@@ -59,6 +60,7 @@ export function ScansPage() {
   const run = runs[sel.id]
   const matches = run?.results.filter(r => r.matched) ?? []
   const shown = run?.matchesOnly || !showAll ? matches : run?.results ?? []
+  useEffect(() => { if (run) setOrder('market', (run.matchesOnly || !showAll ? run.results.filter(r => r.matched) : run.results).map(r => r.instrumentId)) }, [run, showAll])
   const blocked = sel.requires ? REQUIRES_LABEL[sel.requires] : null
   const marketScan = universe !== 'watchlist'
   const scanning = !!scan || market.status === 'loading'

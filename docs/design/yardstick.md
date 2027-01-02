@@ -94,6 +94,25 @@ Order of rows: something to do first, then the largest. In Trades, the least roo
 | Any other day | The list is open, and what comes up stands below it | |
 | In figures | A page of its own: what you paid, gains, sectors, groups, accounts, how long held. Its row says so when a sector is too large | Looked up now and then, not decided on |
 
+### A page, in detail
+
+| Part | Rule | Why |
+| --- | --- | --- |
+| Arrows | Up is the one before it in the list, down the next, and "2 of 14" says where you are. Only when it was opened from a list. Back leads to the list, not through every page you passed | |
+| Price | Without ₹ and without colour; beside it the change, and always the day or "Live" with the time | A fact, and a number is only as good as its date |
+| A trade | Opens on the stop: three months of candles, the stop solid with a darker area below, the next target dotted, each with its price. "Sell half" while another target follows, then the rest | |
+| A trade's checks | As they were the day before you bought, with that day | Today's checks would say that a good purchase was a bad one: after a pullback the price has left its average |
+| Something you hold | Your money in it against the same money in the Nifty 500. Without a date: the price over a year, and the question for the date right below | |
+| Order of what to do | Entries that are wrong, a split, no stop written down, too large, weak for long, nothing | The first ones make the later ones wrong |
+| Trim | As many as bring it under your limit when what you sell leaves your holdings too. From a later day when the tax is then less and that day is within 90 days | Then it is enough, whatever you do with the money |
+| One you do not own | The plan's chart only when there is a plan. "Buy" only when such plans beat the index on past prices; else "Leave it, or try it on paper" | Lines on a chart look like advice |
+| An ETF | As above, against the Nifty 500 until its worth is known. Others that follow the same come before the numbers | |
+| An index | Against its own 200-day average. Nothing to do, so no such part. India VIX has neither | |
+| If you think of buying more | The setups of a stock you own, as one closed row | They are for a new purchase, not a reason to hold |
+| The two buttons | Stand still above the lists on a phone. Hold: both quiet. At a stop: "I sold it" in red. No stop written down: "Record the trade" dark | |
+| Follow | One of the two buttons on what you do not own; else under Your note | You need not follow what you own |
+| Full chart | A page of its own, with Back. Its candles are chosen by name ("Daily"), so "1M" can only mean a month back | |
+
 ### Exchanges and markets
 
 Two different things, so they are shown in two different ways:

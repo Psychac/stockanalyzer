@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { init } from '../stores/app'
-import { LISTS, go, useNav, type List } from '../stores/nav'
+import { LISTS, go, stockOf, useNav, type List } from '../stores/nav'
 import { useStocks } from '../stores/stocks'
 import { useLive } from '../stores/live'
 import { DataLine, FeedBanner } from './components/bits'
 import { Icon } from './components/icon'
+import { ActionSlot } from './components/page'
 import { SearchBox } from './components/SearchBox'
 import { TodoBar } from './components/TodoBar'
 import { useWatchRows, useWide } from './hooks'
@@ -54,7 +55,8 @@ export function App() {
   const under = route === 'stock' || route === 'settings' ? undefined : sub ? PAGES[route].under[sub] : undefined
   const isList = route === list && !under
   useScroll(`${route}/${sub ?? ''}`, depth, isList)
-  const stock = route === 'stock' ? sub : null
+  const stock = route === 'stock' && sub ? stockOf(sub) : null
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
   const tap = (l: List) => {
     setSearching(false)
     if (isList && l === list && !searching) { window.scrollTo(0, 0); document.getElementById(SIDE)?.scrollTo(0, 0) } else go(l)
@@ -76,7 +78,7 @@ export function App() {
         </header>
         <main className="pt-2 pb-8">
           <FeedBanner />
-          {stock || isList ? <SideBySide key={list} list={list} id={stock} /> : <Fragment key={`${route}/${sub ?? ''}`}>{under ?? <SettingsPage sub={sub} />}</Fragment>}
+          {stock || isList ? <SideBySide key={list} list={list} id={stock?.id ?? null} full={stock?.full} /> : <Fragment key={`${route}/${sub ?? ''}`}>{under ?? <SettingsPage sub={sub} />}</Fragment>}
         </main>
       </div>
     )
@@ -85,12 +87,13 @@ export function App() {
     <div className="flex min-h-full flex-col">
       <div className="flex flex-1 flex-col" inert={searching}>
         {isList && <header className={`flex min-h-12 items-center gap-3 pt-2 pr-2 pl-5 ${list === 'mine' ? 'bg-chart' : ''}`}><span className="font-semibold">{PAGES[list].name}</span><span className="min-w-0 flex-1"><DataLine /></span>{list === 'mine' && settings}</header>}
-        <main className={`flex-1 px-5 pt-2 ${isList ? 'pb-44' : 'pb-24'}`}><FeedBanner /><Fragment key={`${route}/${sub ?? ''}`}>{stock ? <StockPage id={stock} /> : isList ? PAGES[list].page : under ?? <SettingsPage sub={sub} />}</Fragment></main>
+        <main className={`flex-1 px-5 pt-2 ${isList || stock ? 'pb-44' : 'pb-24'}`}><FeedBanner /><Fragment key={`${route}/${sub ?? ''}`}>{stock ? <ActionSlot value={slot}><StockPage id={stock.id} full={stock.full} /></ActionSlot> : isList ? PAGES[list].page : under ?? <SettingsPage sub={sub} />}</Fragment></main>
       </div>
       {/* Over the page, so that closing it leaves you where you were. */}
       {searching && <div className="fixed inset-0 z-20 overflow-y-auto bg-page px-5 pt-2"><SearchBox autoFocus onDone={() => setSearching(false)} /></div>}
       <div className="safe-b fixed inset-x-0 bottom-0 z-30 bg-page px-3 pt-1">
         {isList && !searching && <TodoBar />}
+        <div ref={setSlot} hidden={searching} />
         {/* The widths follow the words, so that the space between them is even. */}
         <nav aria-label="Main" className="flex flex-wrap items-center gap-x-1">
           {LISTS.map(l => <button key={l} aria-current={l === list ? 'page' : undefined} onClick={() => tap(l)} style={{ flexGrow: PAGES[l].name.length + 3 }} className={`min-h-13 text-small ${l === list ? 'font-semibold' : 'text-quiet'}`}>{tab(l)}</button>)}
@@ -105,7 +108,7 @@ const SIDE = 'list'
 /** Where each list was left. Outside the screen, so it survives a visit to another list. */
 const left = new Map<List, number>()
 /** Desktop: the list keeps its place on the left while the stock on the right changes. */
-function SideBySide({ list, id }: { list: List; id: string | null }) {
+function SideBySide({ list, id, full }: { list: List; id: string | null; full?: boolean }) {
   const opened = useStocks(s => s.chartSymbol)
   const ready = useLive(s => s.marketStatus === 'ready')
   const first = useWatchRows().find(r => r.set)?.item.instrumentId
@@ -118,7 +121,7 @@ function SideBySide({ list, id }: { list: List; id: string | null }) {
         <TodoBar />
         <div id={SIDE} ref={side} onScroll={e => left.set(list, e.currentTarget.scrollTop)} className="no-bar min-h-0 overflow-x-hidden overflow-y-auto pb-6">{PAGES[list].page}</div>
       </div>
-      <div className="min-w-0">{shown ? <StockPage id={shown} /> : ready && <p className="grid h-96 place-items-center text-quiet">Choose a stock or an index to see it here.</p>}</div>
+      <div className="min-w-0">{shown ? <StockPage id={shown} full={full} /> : ready && <p className="grid h-96 place-items-center text-quiet">Choose a stock or an index to see it here.</p>}</div>
     </div>
   )
 }

@@ -31,11 +31,16 @@ import { setFor } from '../stores/stocks'
 import { isIndex, useWatchlist } from '../stores/watchlist'
 import { useConnection } from '../stores/connection'
 import { indexStats } from '../indices'
+import { dayLong, timeOnly } from './format'
 
 const wide = matchMedia('(min-width: 64rem)')
 const onWide = (f: () => void) => { wide.addEventListener('change', f); return () => wide.removeEventListener('change', f) }
 /** Room for the list and the stock side by side. */
 export const useWide = () => useSyncExternalStore(onWide, () => wide.matches)
+
+const onSize = (f: () => void) => { addEventListener('resize', f); return () => removeEventListener('resize', f) }
+/** The height of the screen in pixels. Lying on its side, a phone has little. */
+export const useHeight = () => useSyncExternalStore(onSize, () => innerHeight)
 
 /** What the market is doing, kept up to date. */
 export function usePhase(): Phase {
@@ -52,6 +57,24 @@ export function useLiveSince(): number | null {
   usePhase()
   const feed = useLive(s => s.feed)
   return feed.mode === 'live' && isMarketOpen(Date.now()) ? feed.updatedAt : null
+}
+
+/** What it is called in your own holdings and trades, else `listed`: the exchanges shorten and shout. */
+export function useOwnName(id: string, listed: string): string {
+  const held = useHoldings(s => s.positions.find(p => p.instrumentId === id)?.name)
+  const traded = useJournal(s => s.trades.find(t => t.instrumentId === id)?.name)
+  return held ?? traded ?? listed
+}
+/** The latest price of a stock or fund, its change, and always the time it is from. `late`: it should be newer. */
+export function useQuote(set: CandleSet): { last: number; changePct: number | null; when: string; late: boolean } {
+  const since = useLiveSince()
+  const feed = useLive(s => s.feed)
+  const c = set.candles, last = c[c.length - 1], before = c[c.length - 2]
+  const late = !last.closed && !since && feed.mode === 'stale' && !!feed.updatedAt
+  return {
+    last: last.c, changePct: before ? (last.c / before.c - 1) * 100 : null, late,
+    when: `${!last.closed && since ? `Live, ${timeOnly(since)}` : late ? `Stale, last price at ${timeOnly(feed.updatedAt!)}` : `${last.closed ? 'Close' : 'Last price'} of ${dayLong(last.t)}`}${isSynthetic(set.source) ? ', demo' : ''}`,
+  }
 }
 
 /** Real prices only: a demo price never values what you really own. */
