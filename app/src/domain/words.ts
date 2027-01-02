@@ -59,7 +59,8 @@ export const entryOpen = (p: Pick<TradePlan, 'state' | 'validUntil'>, now: numbe
 export const holdOff = (watched: boolean, lock: Lock | null): string | null => (watched ? 'the exchange has it under surveillance' : lock?.side === 'up' ? 'it looks stuck at its upper limit' : null)
 
 type Tested = Pick<Strategy, 'kind' | 'version' | 'tested'>
-const testOf = (s: Tested) => (s.tested?.version === s.version ? s.tested : null)
+/** The result on past prices, if it was made with this version. */
+export const testOf = (s: Tested) => (s.tested?.version === s.version ? s.tested : null)
 /** How a strategy did on past prices, beside its plan. */
 export function testWords(s: Tested): string {
   const t = testOf(s)
@@ -72,6 +73,12 @@ export function testedWords(all: Tested[]): string {
   const kinds = (of: Tested[]) => listed(of.map(s => s.kind))
   const lost = all.filter(s => (testOf(s)?.yearPct ?? 0) < 0), untested = all.filter(s => !testOf(s))
   return [lost.length && `Tested on past prices, ${kinds(lost)} plans lost money.`, untested.length && `${kinds(untested)} plans have not been tested on past prices.`].filter(Boolean).join(' ')
+}
+
+/** What Watching says first. `open`: how many have an entry you may take now. */
+export function watchingWords(open: number, all: number): string {
+  const of = all === 1 ? 'the one you follow' : `the ${all} you follow`
+  return open === 0 ? `No entry is open on ${of}.` : open === all ? `An entry is open on ${of}.` : `An entry is open on ${open} of ${of}.`
 }
 
 /** Where a followed stock stands in the list, the most pressing first: one that needs you, any other open entry, one that is forming, the rest, rejected ones. */

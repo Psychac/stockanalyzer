@@ -106,7 +106,7 @@ Plan score is the share of weighted checks met (0 to 100). Targets are `entry + 
 - shares = max(0, min(by risk, by capital)); `limitedBy` reports `risk`, `capital`, or `invalid` (stop not below entry)
 - also returns planned risk (excludes costs and gaps) and capital needed
 
-Defaults come from the config (`sizing`), editable under More, Risk and sizing: capital Rs 5,00,000, risk 1%, max position 25%, targets 2R and 3R. Charges are worked out item by item (`src/domain/charges.ts`) from the rates in the config (`charges`): per broker and for all brokers, each with the date they count from. A plan shows the charges and the loss when stopped, and what each target leaves after charges as a multiple of that loss. Slippage and a gap past the stop are not counted.
+Defaults come from the config (`sizing`), editable under Settings, Risk and sizing: capital Rs 5,00,000, risk 1%, max position 25%, targets 2R and 3R. Charges are worked out item by item (`src/domain/charges.ts`) from the rates in the config (`charges`): per broker and for all brokers, each with the date they count from. A plan shows the charges and the loss when stopped, and what each target leaves after charges as a multiple of that loss. Slippage and a gap past the stop are not counted.
 
 ## 4.9 Market mood
 
@@ -159,7 +159,7 @@ A setup that is still forming has none of this yet, and is sized at its trigger.
 
 ## 4.13 Backtest
 
-`src/domain/backtest.ts` replays past days, the strategies sharing one account and each by itself. The page (Swing → Test the strategies) has two tests of the same engine:
+`src/domain/backtest.ts` replays past days, the strategies sharing one account and each by itself. The page (Strategies → Test the strategies) has two tests of the same engine:
 
 - **All years**: the `backtest` job on the server (5.1), over the archive of older prices, with every NSE company there was, those that no longer trade included. Its last result is shown with its date, and it says when settings were saved since.
 - **The last year**: on the device, with every NSE stock in the published data, or the demo stocks. Nothing is stored.

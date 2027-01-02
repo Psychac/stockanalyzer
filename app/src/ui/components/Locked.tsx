@@ -10,7 +10,7 @@ export function Locked({ known, what }: { known: boolean; what: 'holdings' | 'tr
     <Empty title={known ? `One step before your ${what}` : `Sign in to see your ${what}`}>
       {known ? `Your ${what} are private, so signing in must first need a 6-digit code as well as the password. The steps are in the README, under "The 6-digit code".`
         : 'They are kept in your private database, and are the same on all your devices.'}
-      {!known && <div className="mt-4"><button className="btn btn-primary" onClick={() => go('more', 'devices')}>Your devices</button></div>}
+      {!known && <div className="mt-4"><button className="btn btn-primary" onClick={() => go('settings', 'devices')}>Your devices</button></div>}
     </Empty>
   )
 }

@@ -90,7 +90,7 @@ In Vercel Blob, public, as gzipped JSON except for the manifest.
 | `snapshot-<EX>-INACTIVE-…`, `delta-<EX>-INACTIVE-…` | The same for stocks that no longer trade enough. Only the server reads them |
 | `indices-<date>-<hash>` | Index bars. The date is the last session every index has |
 | `surveillance-<date>-<hash>` | ASM, GSM and ESM by NSE symbol and ISIN. The date is that of NSE's list |
-| `search-…`, `meta-…`, `pulse-…` | The search list; names, ISINs and industries; the summary for Markets |
+| `search-…`, `meta-…`, `pulse-…` | The search list; names, ISINs and industries; the summary for Market |
 | `older/index` | From when to when the older prices go, and which file has which stocks. Not in the manifest |
 | `older/<EX>-part<shard>-<n>`, `older/indices-…` | The older prices and index levels |
 | `older/state`, `older/<EX>-<year>-<n>`, `older/splits-…`, `older/<EX>-companies-…` | What the job itself needs |

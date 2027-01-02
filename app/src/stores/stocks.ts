@@ -7,6 +7,7 @@ import { addExtra, currentProvider, currentToken, indexCandles, indexName, isCur
 import { loadMarketData, marketSet, useMarket } from './market'
 import { go } from './nav'
 import { errText } from './problems'
+import { isIndex } from './watchlist'
 
 /** The stock or index being looked at, and the ways to open one. */
 interface StocksState {
@@ -60,6 +61,9 @@ export async function openMarketStock(id: string) {
   settle(id, null)
 }
 
+/** Open a stock, fund or index from a list. */
+export const openStock = (id: string) => (isIndex(id) ? go('stock', id) : void openMarketStock(id))
+
 /** Open whatever an address names: a bookmark, a reload, or Back. */
 export function openAddress(id: string) {
   if (useStocks.getState().chartSymbol === id && known(id)) return
@@ -79,7 +83,7 @@ export async function openFromProvider(id: string) {
   useStocks.setState({ chartSymbol: id, extraStatus: { id, state: 'loading' } })
   go('stock', id)
   if (!entry?.instruments || !provider || !canConnect()) {
-    return settle(id, { id, state: 'error', message: 'This stock can only be fetched while its live source is connected. Connect it under More, Price source, or pick a stock marked End-of-day in search.' })
+    return settle(id, { id, state: 'error', message: 'This stock can only be fetched while its live source is connected. Connect it under Settings, Price source, or pick a stock marked End-of-day in search.' })
   }
   try {
     const [inst] = await entry.instruments([id.slice(4)])

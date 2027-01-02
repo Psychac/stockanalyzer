@@ -60,7 +60,7 @@ function Result({ r: { now, wait, uncounted } }: { r: Selling }) {
         )}
       </div>
       {undated.map(s => <AskDate key={s.boughtBy} id={s.boughtBy!} question={`The tax depends on when you bought ${shares(s.quantity)} of these. When was that?`} />)}
-      {uncounted > 0 && <p className="note mt-3">{uncounted === 1 ? 'One sale you made' : `${uncounted} sales you made`} this tax year cannot be counted, because a purchase or its date is missing. See More, Tax report.</p>}
+      {uncounted > 0 && <p className="note mt-3">{uncounted === 1 ? 'One sale you made' : `${uncounted} sales you made`} this tax year cannot be counted, because a purchase or its date is missing. See Settings, Tax report.</p>}
     </>
   )
 }

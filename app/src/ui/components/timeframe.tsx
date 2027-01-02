@@ -37,7 +37,7 @@ export function useTimeframeData(set: CandleSet | undefined, tf: Timeframe): Tim
     if (!set || !wantsIntraday || !intradayAvailable(tf)) return
     // Demo prices are synthetic. Real intraday candles beside them would show two different prices for one stock.
     if (isSynthetic(set.source)) {
-      setState({ key, loading: false, error: 'Demo prices are synthetic, so real intraday candles are not shown with them. Choose a live source under More, Price source, or open the stock from search or a market-wide scan. Daily, weekly and monthly work.' })
+      setState({ key, loading: false, error: 'Demo prices are synthetic, so real intraday candles are not shown with them. Choose a live source under Settings, Price source, or open the stock from search or a market-wide scan. Daily, weekly and monthly work.' })
       return
     }
     const upstox = upstoxKey(set.instrument, isinFor(set.instrument.id), useConfig.getState().values.market.indices)

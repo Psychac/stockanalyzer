@@ -41,9 +41,9 @@ const money = { type: 'number', inputMode: 'decimal', min: 0.01, max: 1e6, step:
 const charge = { type: 'number', inputMode: 'decimal', min: 0, max: 1e9, step: 'any' } as const
 
 /** Record a trade you took. From a plan, its figures are filled in; without `stock`, it is picked first. */
-export function TradeSheet({ stock, plan, onClose }: { stock?: { id: string; name: string }; plan?: Judged; onClose: () => void }) {
+export function TradeSheet({ stock, plan, kind = 'real', onClose }: { kind?: Trade['account']; stock?: { id: string; name: string }; plan?: Judged; onClose: () => void }) {
   const [picked, setPicked] = useState(stock)
-  const [account, setAccount] = useState<Trade['account']>('real')
+  const [account, setAccount] = useState<Trade['account']>(kind)
   const rates = useConfig(s => s.values.charges)
   const today = istDate(Date.now())
   const id = picked?.id ?? ''

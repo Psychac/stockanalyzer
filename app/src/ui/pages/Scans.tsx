@@ -5,48 +5,33 @@ import { lockMark } from '../../domain/circuit'
 import { watchMark } from '../../domain/surveillance'
 import { sessionOpen } from '../../domain/time'
 import { fmtNum, leftOutWords, ruleLabel, scannerSchema, type Group, type Node, type NodeResult, type ScanResult, type ScannerConfig } from '../../domain/scanner'
-import { resultOf } from '../../domain/journal'
 import { company } from '../../domain/words'
 import { staleNote } from '../../market/freshness'
 import { isSynthetic } from '../../providers/registry'
 import { useConfig } from '../../stores/config'
-import { useJournal } from '../../stores/journal'
 import { useLive } from '../../stores/live'
 import { useMarket } from '../../stores/market'
-import { go } from '../../stores/nav'
+import { back } from '../../stores/nav'
 import { allScanners, deleteScanner, runMarketScan, runWatchlistScan, saveScanner, useScanners } from '../../stores/scanners'
 import { openChart } from '../../stores/stocks'
 import { isIndex, useWatchlist } from '../../stores/watchlist'
 import { Change, Disclaimer, PageTitle, Progress, Score, StarButton } from '../components/bits'
 import { Icon } from '../components/icon'
 import { Pass, Choice } from '../components/parts'
-import { MoodCard } from '../components/MoodCard'
 import { ScannerBuilder } from '../components/ScannerBuilder'
 import { dateTime, dayLong, price } from '../format'
-import { usePrices, useTradeAlerts, useWide } from '../hooks'
+import { useWide } from '../hooks'
 
 type Universe = 'watchlist' | 'NSE' | 'BSE' | 'ALL'
 const recall = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
 const remember = (key: string, v: string) => { try { localStorage.setItem(key, v) } catch { /* lasts until the app is closed */ } }
 
-/** The way to the trades you took, with how many are open. */
-function JournalLink() {
-  const trades = useJournal(s => s.trades)
-  const open = trades.filter(t => resultOf(t).left > 0).length
-  const stops = useTradeAlerts().filter(a => a.kind === 'stop').length
-  usePrices()
-  return (
-    <button className="card mt-3 flex w-full items-center gap-3 text-left" onClick={() => go('swing', 'journal')}>
-      <span className="min-w-0 flex-1"><span className="card-title block">Your trades</span><span className="note block">{trades.length ? `${open} open, ${trades.length - open} finished` : 'Keep a record of what you take, and see if it works'}</span>{stops > 0 && <span className="mt-0.5 block text-small font-semibold text-ink">{stops} at or below {stops === 1 ? 'its stop' : 'their stops'}</span>}</span>
-      <Icon name="next" className="size-5 text-quiet" />
-    </button>
-  )
-}
-
 /** How many scanners show before "All scanners" is tapped. */
 const FIRST = 4
 
-export function SwingPage() {
+export const SCANS = 'scans'
+/** Stocks that fit a rule, and the rules. */
+export function ScansPage() {
   const user = useScanners(s => s.userScanners)
   const runs = useScanners(s => s.runs)
   const scan = useScanners(s => s.scan)
@@ -111,13 +96,8 @@ export function SwingPage() {
   const title = !run ? 'Find a swing trade' : matches.length === 0 ? `Nothing matches ${sel.name}` : `${matches.length} ${matches.length === 1 ? 'stock matches' : 'stocks match'} ${sel.name}`
   return (
     <>
+      <button className="icon-btn -ml-2.5" aria-label="Back" onClick={() => back('market')}><Icon name="back" /></button>
       <PageTitle title={title}>{run ? sel.description : 'Pick a scanner and run it to see which stocks fit.'}</PageTitle>
-      <MoodCard />
-      <JournalLink />
-      <button className="card mt-3 flex w-full items-center gap-3 text-left" onClick={() => go('swing', 'test')}>
-        <span className="min-w-0 flex-1"><span className="card-title block">Test the strategies</span><span className="note block">Would these plans have made money?</span></span>
-        <Icon name="next" className="size-5 text-quiet" />
-      </button>
       <div className="wide:grid wide:grid-cols-[340px_1fr] wide:items-start wide:gap-8">
         <div>
           <div role="group" aria-label="Scanners" className="mt-4 grid grid-cols-2 gap-2.5">

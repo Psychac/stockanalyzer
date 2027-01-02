@@ -31,7 +31,7 @@ function PhaseChip() {
   const more = phase === 'closing' ? 'Closing auction, until about 15:40' : phase === 'open' ? null : `Opens ${dayLong(nextOpen(now))}, 09:15`
   const words = `Market: ${PHASES[phase]}${more ? `. ${more}` : ''}`
   return (
-    <button className="flex min-h-11 shrink-0 items-center" aria-label={words} title={words} onClick={() => go('more', 'data')}>
+    <button className="flex min-h-11 shrink-0 items-center" aria-label={words} title={words} onClick={() => go('settings', 'data')}>
       <span className={`rounded-xl bg-soft px-2.5 py-0.5 text-small font-semibold ${phase === 'open' ? 'text-ink' : 'text-quiet'}`}>{PHASES[phase]}</span>
     </button>
   )
@@ -65,7 +65,7 @@ export function DataLine() {
 export function FeedBanner() {
   const feed = useLive(s => s.feed)
   const status = useLive(s => s.marketStatus)
-  const onSource = useNav(s => s.route === 'more' && s.sub === 'source')
+  const onSource = useNav(s => s.route === 'settings' && s.sub === 'source')
   const entry = useCurrentEntry()
   if (status === 'loading' && feed.progress) {
     const done = Math.round((feed.progress.done / feed.progress.total) * 100)
@@ -82,7 +82,7 @@ export function FeedBanner() {
   return (
     <div className="mb-3 flex flex-wrap items-center gap-x-4 notice text-small">
       <span className="min-w-52 flex-1 py-1">{feed.message ?? 'No market data.'}</span>
-      {!onSource && <button className="btn-text" onClick={() => go('more', 'source')}>Price source</button>}
+      {!onSource && <button className="btn-text" onClick={() => go('settings', 'source')}>Price source</button>}
       <button className="btn-text" onClick={() => void loadMarket()}>Try again</button>
     </div>
   )
@@ -100,7 +100,7 @@ export function NoData({ why }: { why?: string }) {
     <Empty title="No prices to show">
       {why ?? error ?? 'Nothing has been loaded yet.'}
       <div className="mt-4 flex flex-wrap gap-2">
-        <button className="btn btn-primary" onClick={() => go('more', 'source')}>Choose a price source</button>
+        <button className="btn btn-primary" onClick={() => go('settings', 'source')}>Choose a price source</button>
         {!entry?.synthetic && <button className="btn" onClick={() => void setSource('demo')}>Use demo data</button>}
       </div>
     </Empty>

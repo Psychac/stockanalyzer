@@ -90,7 +90,7 @@ describe('limits on all trades together', () => {
   it('pauses after a deep fall until there is a review', () => {
     // 10% of 5 lakh is ₹50,000.
     expect(why({ fallPaise: 4_999_999 })).toBeNull()
-    expect(why({ fallPaise: 5_000_000, open: 9 })).toMatchObject({ rule: 'drawdown', why: 'Your trades are ₹50,000 below their best, 10% of your capital. Your limit is 10%, so no new trades until you write a review under Swing, Your trades.' })
+    expect(why({ fallPaise: 5_000_000, open: 9 })).toMatchObject({ rule: 'drawdown', why: 'Your trades are ₹50,000 below their best, 10% of your capital. Your limit is 10%, so no new trades until you write a review under Mine, Your trades.' })
   })
   it('checks nothing when your trades are not known', () => {
     expect(applyRules(plan(), at, rules(500_000)).refusal).toBeNull()

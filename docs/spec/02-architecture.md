@@ -51,7 +51,7 @@ The private database (Turso) holds the watchlist, scanners, chart layouts, holdi
 1. A change is saved on the device and added to its `outbox` in one transaction, so the app never waits for the network.
 2. A sync (`src/stores/sync.ts`) posts up to 100 queued changes and gets back everything. The device replaces its copy with that, then puts any changes made meanwhile back on top. It runs at start, after each change, on sign-in, when the app is looked at or comes online, and every minute while visible.
 3. The server applies changes in the order they arrive, so the last to arrive wins. `add` never replaces: if two devices starred the same stock, both notes are kept.
-4. A change the server refuses stays on the device and is listed as a problem in More.
+4. A change the server refuses stays on the device and is listed as a problem in Settings.
 5. The first device to connect also brings its position sizing; after that the server's config wins.
 
 The config is saved online only, as a new version. A save names the version it started from, and is refused if another device saved in between.

@@ -25,7 +25,7 @@ export function BacktestPage() {
   const [here, setHere] = useState(false)
   return (
     <>
-      <button className="icon-btn -ml-2.5" aria-label="Back" onClick={() => back('swing')}><Icon name="back" /></button>
+      <button className="icon-btn -ml-2.5" aria-label="Back" onClick={() => back('strategies')}><Icon name="back" /></button>
       <PageTitle title="Test the strategies">Replays past days with your own rules, charges and limits, to see if the plans would have made money.</PageTitle>
       {!demo && <div className="mt-4"><Choice label="Which prices" value={here ? 'here' : 'long'} onPick={k => setHere(k === 'here')} options={[{ key: 'long', label: 'All years' }, { key: 'here', label: 'The last year' }]} /></div>}
       {demo || here ? <HereTest demo={demo} /> : <LongView />}
@@ -50,7 +50,7 @@ function LongView() {
     <>
       <section className="card mt-3">
         {long === undefined && !longProblem ? <Skeleton className="h-16" /> : (
-          <p className="text-quiet">{long ? `Tested ${many(long.stocks)} NSE companies on ${dateTime(long.ranAt)}, ${many(long.gone)} of them gone since, ${many(long.signals)} signals.` : longProblem ?? 'Not tested yet. It uses the older prices, so those must be collected first, under More, Data and jobs.'}</p>
+          <p className="text-quiet">{long ? `Tested ${many(long.stocks)} NSE companies on ${dateTime(long.ranAt)}, ${many(long.gone)} of them gone since, ${many(long.signals)} signals.` : longProblem ?? 'Not tested yet. It uses the older prices, so those must be collected first, under Settings, Data and jobs.'}</p>
         )}
         {long && long.version !== version && !working && <p className="mt-2 text-small text-ink">You saved settings since then, so a new test can come out differently.</p>}
         {working ? <p role="status" className="mt-3">Testing all years… This takes some minutes. Keep the app open.</p>

@@ -23,7 +23,7 @@ import { useJournal } from '../../stores/journal'
 import { layoutsFor, sameSetup, useLayouts } from '../../stores/layouts'
 import { useLive } from '../../stores/live'
 import { isFundAt, isinFor, listingFor, marketSet, useMarket, watchFor } from '../../stores/market'
-import { back, go } from '../../stores/nav'
+import { back, go, useNav } from '../../stores/nav'
 import { errText, reportProblem } from '../../stores/problems'
 import { setFor, useStocks } from '../../stores/stocks'
 import { updateItem, useWatchlist } from '../../stores/watchlist'
@@ -86,7 +86,7 @@ function Bar({ id }: { id: string }) {
   const wide = useWide()
   return (
     <div className={`flex items-center ${wide ? '' : '-mx-2.5'}`}>
-      {!wide && <button className="icon-btn" aria-label="Back" onClick={() => back('markets')}><Icon name="back" /></button>}
+      {!wide && <button className="icon-btn" aria-label="Back" onClick={() => back(useNav.getState().list)}><Icon name="back" /></button>}
       <span className="min-w-0 flex-1 truncate text-small text-quiet">{exchangeOf(id)}: {id.slice(4)}</span>
       <StarButton instrumentId={id} source="Stock page" />
     </div>
@@ -258,7 +258,7 @@ function StockView({ set }: { set: CandleSet }) {
                 {regime?.mood === 'caution' && <p className="mt-2 notice">The market is in Caution, so this plan risks {riskPct}% of your capital instead of {rules.sizing.riskPct}%.</p>}
                 {!regime && <p className="mt-2 notice">The market mood is not known, so this plan does not take it into account.</p>}
                 {!demo && !rules.book && <p className="note mt-2">Your limits on open trades and losses are not checked, as your trades are not known here.</p>}
-                {!demo && rules.book && !rules.swing && <p className="note mt-2">Your limit on money in swing trades is not checked until your long-term holdings are in Portfolio.</p>}
+                {!demo && rules.book && !rules.swing && <p className="note mt-2">Your limit on money in swing trades is not checked until your long-term holdings are under Mine.</p>}
                 {!demo && <SameBet set={set} adds={sizing?.capitalNeeded ?? 0} />}
                 {mayKeep && !demo && entryOpen(plan, now) && <div className="mt-3"><button className="btn" onClick={() => setTaking(true)}>I took this trade</button></div>}
                 {taking && <TradeSheet stock={{ id, name: set.instrument.name }} plan={plan} onClose={() => setTaking(false)} />}
@@ -290,7 +290,7 @@ function StockView({ set }: { set: CandleSet }) {
                   sizing && ['Shares limited by', sizing.limitedBy === 'capital' ? 'Position size' : 'Risk limit'],
                   ['Usually held', plan.holding], ['Signal from', dateOnly(plan.asOf)], ['Entry valid until about', dateOnly(plan.validUntil)], ['Candles', plan.timeframe === '1D' ? 'Daily' : plan.timeframe],
                 ]} />
-                <p className="note mt-3">{high !== null && 'Shares, losses and what the targets leave are worked out at the most to pay. '}Charges are {brokerName}&rsquo;s rates for buying and selling once. A price that jumps past the stop costs more. Change your capital and risk under More, Risk and sizing.</p>
+                <p className="note mt-3">{high !== null && 'Shares, losses and what the targets leave are worked out at the most to pay. '}Charges are {brokerName}&rsquo;s rates for buying and selling once. A price that jumps past the stop costs more. Change your capital and risk under Settings, Risk and sizing.</p>
               </details>
             )}
           </section>
@@ -447,7 +447,7 @@ function FundView({ set }: { set: CandleSet }) {
           <p className="mt-1.5">Compare the price with the fund&rsquo;s own value (iNAV) on its website. Paying above it is a loss from the first day.</p>
           <Facts items={[['Traded a day, last month', traded === null ? 'Not known' : perDay(traded)], ['Taxed', taxed]]} />
           <p className="note mt-3">The app does not know the iNAV, the yearly cost, or how closely the fund follows. The fund&rsquo;s website has all three.</p>
-          {follows?.kind === 'metal' && <button className="btn mt-3" onClick={() => go('portfolio', 'metals')}>Gold and silver this week</button>}
+          {follows?.kind === 'metal' && <button className="btn mt-3" onClick={() => go('mine', 'metals')}>Gold and silver this week</button>}
         </section>
         {stats && (
           <section className="card mt-3">
@@ -469,7 +469,7 @@ function FundView({ set }: { set: CandleSet }) {
           <p className="note mt-1.5">Two funds on the very same index should return nearly the same. If one returned less, it usually costs more or follows less closely. These are put together by name, so some may be on slightly different indices.</p>
         </section>
       )}
-      <button className="btn-text" onClick={() => go('markets', FUNDS)}>All ETFs</button>
+      <button className="btn-text" onClick={() => go('market', FUNDS)}>All ETFs</button>
       <Notes id={id} />
       <Disclaimer />
     </>
