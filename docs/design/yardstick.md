@@ -42,7 +42,7 @@ Never used: streaks, badges, confetti, countdowns, "others are buying", flashing
 | A trade | Its stop | How far the price can fall before it, in % | A trade is judged by its plan, not by the index |
 | A watched stock | The price you wait for | How far to go, in % | Nothing else about it matters yet |
 | A strategy | Nifty 500, after charges | Points | As above |
-| Nifty 50 | Its 200-day average | % above or below | It is a main part of the market mood |
+| An index | Its own 200-day average | % above or below | One day says nothing; this tells a calm market from a falling one. The market mood uses the same average, of the Nifty 500 |
 | An ETF, when buying | What it is worth | % dearer or cheaper | The one cost you can avoid by choosing another |
 | Your decisions | Your money, had you changed nothing since January | Rupees | Shows whether the effort paid |
 
@@ -78,6 +78,34 @@ Every page, top to bottom:
 
 Order of rows: something to do first, then the largest. In Trades, the least room first. In Watching, the closest first.
 
+### Exchanges and markets
+
+Two different things, so they are shown in two different ways:
+
+- **An exchange** is a place where companies of one market are listed. NSE and BSE list mostly the same companies, in the same money, at the same hours. So they **share a page**: a switch between them would show nearly the same page twice, and make one of them the lesser.
+- **A market** has its own money, hours, holidays, indices and tax. So each has **its own page**, built from the same parts.
+
+| Part of Market | Rule | Why |
+| --- | --- | --- |
+| Main indices | One for each exchange, side by side at the top, with the day's change. The one tapped is drawn | Nifty 50 and Sensex weigh the same |
+| What it means for you | For a market you have rules for: are new trades allowed, and by which index. For one in other money: what it made in rupees, split into shares and currency | The next question after "how is the market?" |
+| Today | One column for each exchange, like beside like. An index that covers several exchanges has one figure | The two differ mostly in small companies, and it shows here |
+| All indices | Grouped by exchange, each against its own average. India VIX has no average and no colour | |
+| Sectors, scans, biggest moves | Companies, each counted once. "Only on BSE" is said where it is so. A scan can be kept to one exchange | The same company twice is not two ideas |
+| Names of the markets | At the top right, from the second market on. It opens on the one you looked at last | Nothing to choose with one |
+
+**One company, one row**, everywhere: search, scans, lists. Its page shows the listing you own. If you own none: the one where more is traded. The price on the other exchange is under Numbers.
+
+**With a second market** the rest of the app follows these rules:
+
+- Totals in Mine are in rupees. A price, a stop and a target stay in the money of their market, because that is what you type at the broker.
+- Each thing is compared with the index of its own market, in rupees. All your money stays against the Nifty 500.
+- Times are yours: "opens 20:00". Every market has its own holidays and its own day in the heading.
+- To do is one list for all markets, by what is due first.
+- What a market does not have (rules for trades, scans, tax) is absent, not empty.
+
+A market is **one entry in the config**: name, money, hours and holidays, exchanges with their main index, all indices, the yardstick, the index for the mood if there is one, sectors. The page reads only this, so a new market needs an entry and a source of prices, and no new screen.
+
 ### What was taken out, and why
 
 | Gone | Reason |
@@ -96,6 +124,8 @@ Order of rows: something to do first, then the largest. In Trades, the least roo
 | A tab | That list, where you left it. Again: to the top | |
 | A row | Its page. A trade under its stop opens At a stop | The decision, not the description |
 | "Your trades cost ₹11,000 of that" | Your decisions | "Because of what?" is the next question |
+| An index at the top of Market | Draws it, in the same place | To compare two, only the line should change |
+| A market's name | Its page, at the same height | |
 | The bar | To do, as a sheet over the list | You keep your place |
 | A thing in To do | The screen where it is decided | Only the first is open, with the one dark button |
 | Look first | At a stop | It is the dark button, so reading comes before recording |
@@ -254,6 +284,9 @@ List, page and To do side by side: 372, the rest, 308. The same parts in the sam
 | A sentence when buying; whether the plan was kept when selling | The journal has notes. "Plan kept" can be worked out from the stop, the targets and the sale |
 | Price you wait for, on a watched stock | Exists for stocks with a setup. Your own price does not |
 | What an ETF is worth; its yearly cost | Samples of the first saved. No source for the second |
+| One row for a company on NSE and BSE | They are two instruments joined by their ISIN. Scans can already count them once; search and lists do not |
+| Sectors by company, over both exchanges | The sector of 869 companies is known |
+| A market as one entry | Indices are in the config already. Exchanges, hours and money are fixed to India in the code |
 | Mutual funds, paper trading, automatic orders | Later phases. Their rows and sections are absent until then, not greyed out |
 
 ## 16. The screens behind the lists

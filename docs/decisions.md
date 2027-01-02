@@ -233,6 +233,7 @@ Add new choices to their topic, with the date, the reason and the alternatives. 
 
 | Date | Choice | Why | Alternatives |
 | --- | --- | --- | --- |
+| 2027-01-02 | NSE and BSE share the Market page, side by side; another country gets a page of its own. A company on both is one row | Asked for by the owner: BSE was missing, and markets may be added. The exchanges list mostly the same companies, while a market has its own money and hours | A switch between NSE and BSE; one page for the whole world |
 | 2027-01-01 | The next look and structure is Yardstick in the Sky colours: each thing against its yardstick, four lists, one kind of page. Provisionally approved. Its colours, font and parts are in the app since 2 Jan 2027; the structure follows step by step. Details in [design/yardstick.md](design/yardstick.md) | Chosen by the owner. The app had grown by features, and this one is built on how investors think | Proposed (the old look, rearranged), Signal, Agenda, Map; the colours grey-green, Plain, Plum, Blush, Night |
 | 2027-01-02 | The app opens on Mine, and old addresses lead to the new pages | Your own money is the first question. The last lists hold what you look at less often | Opening where it was closed |
 | 2027-01-02 | What needs you is always from real prices and real records, also while demo prices are shown | A stop on your money must never be hidden. Demo entries show only in Watching | Leaving the bar out beside demo prices, as Markets did |
