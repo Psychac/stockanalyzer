@@ -66,7 +66,7 @@ const askedStock = () => { const { route, sub } = useNav.getState(); return rout
 async function selectAfterLogin(source: DataSource) {
   useConnection.setState({ source })
   await saveDataSource(source)
-  go('more', 'source')
+  go('settings', 'source')
 }
 
 async function reloadUserData() {

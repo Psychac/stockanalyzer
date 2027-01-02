@@ -15,7 +15,7 @@ import { useMetals, usePrices } from '../hooks'
 const NAME = { gold: 'Gold', silver: 'Silver' }
 const money = (paise: number) => rupees(paise / 100)
 
-/** This week in a few words, for the link on Portfolio. */
+/** This week in a few words, for the link on Mine. */
 export function metalsLine(plans: MetalPlan[]): string {
   if (plans.every(p => !p.week)) return 'Set what you usually buy each week'
   const left = plans.filter(p => p.week && p.week.leftPaise > 0).map(p => `${money(p.week!.leftPaise)} of ${p.metal}`)
@@ -27,13 +27,13 @@ export function MetalsPage() {
   const open = useHoldings(s => s.open)
   const plans = useMetals()
   usePrices()
-  const bar = <button className="icon-btn -ml-2.5" aria-label="Back" onClick={() => back('portfolio')}><Icon name="back" /></button>
+  const bar = <button className="icon-btn -ml-2.5" aria-label="Back" onClick={() => back('mine')}><Icon name="back" /></button>
   if (!open && !plans) return <>{bar}<Locked known={open === false} what="holdings" /></>
   return (
     <>
       {bar}
       <PageTitle title="Gold and silver">{plans ? `${metalsLine(plans)}.` : 'How much to buy each week, to keep them the part of your holdings you want.'}</PageTitle>
-      {plans ? <div className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-3">{plans.map(p => <MetalCard key={p.metal} p={p} />)}</div> : <div className="mt-3"><Empty title="No holdings yet">Add what you own under Portfolio first, shares too: gold and silver are measured against all of it.</Empty></div>}
+      {plans ? <div className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-3">{plans.map(p => <MetalCard key={p.metal} p={p} />)}</div> : <div className="mt-3"><Empty title="No holdings yet">Add what you own under Mine first, shares too: gold and silver are measured against all of it.</Empty></div>}
       {plans && <p className="note mt-3">Before you buy, compare the price with the fund&rsquo;s own value (iNAV) on its website. The app cannot check that yet. A price more than about 1% above it for gold, or 2% for silver, is a reason to wait.</p>}
       <Rules />
       <Disclaimer />
@@ -66,7 +66,7 @@ function Rules() {
   return (
     <section className="card mt-3">
       <h2 className="card-title">Your rules</h2>
-      <p className="note mt-1 mb-3">The percentages are of everything under Portfolio. Money elsewhere, such as deposits or funds not entered here, is not counted. Purchases count once you enter them with their date.</p>
+      <p className="note mt-1 mb-3">The percentages are of everything under Mine. Money elsewhere, such as deposits or funds not entered here, is not counted. Purchases count once you enter them with their date.</p>
       <DraftForm form={form}>
         <div className="grid grid-cols-2 items-end gap-3">
           <NumField name="goldWeekly" value={draft.goldWeekly} onChange={n => patch({ goldWeekly: n })} suffix="₹" />

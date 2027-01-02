@@ -85,7 +85,7 @@ function Indices() {
   const swap = (i: number) => set(indices.map((x, n) => (n === i ? indices[i - 1] : n === i - 1 ? indices[i] : x)))
   return (
     <section className="card mt-3 space-y-4">
-      <div><h2 className="card-title">Indices</h2><p className="note mt-1">Shown on Markets in this order. A new one appears after the next update of the market data.</p></div>
+      <div><h2 className="card-title">Indices</h2><p className="note mt-1">Shown under Market in this order. A new one appears after the next update of the market data.</p></div>
       <DraftForm form={form}>
         <ul>
           {indices.map((ix, i) => (

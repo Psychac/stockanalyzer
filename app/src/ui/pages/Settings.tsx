@@ -53,13 +53,13 @@ const GROUPS: { title: string; sections: Section[] }[] = [
 const ALL = GROUPS.flatMap(g => g.sections)
 
 /** The list, and one section at a time: over the list on a phone, beside it on a desktop. */
-export function MorePage({ sub }: { sub: string | null }) {
+export function SettingsPage({ sub }: { sub: string | null }) {
   const wide = useWide()
   const section = ALL.find(s => s.id === sub) ?? (wide ? ALL[0] : undefined)
   if (!wide && section) {
     return (
       <>
-        <button className="-ml-2.5 flex min-h-11 items-center gap-1 pr-3 text-small text-quiet" onClick={() => back('more')}><Icon name="back" />More</button>
+        <button className="-ml-2.5 flex min-h-11 items-center gap-1 pr-3 text-small text-quiet" onClick={() => back('settings')}><Icon name="back" />Settings</button>
         <PageTitle title={section.title} />
         <section.Body />
       </>
@@ -69,7 +69,7 @@ export function MorePage({ sub }: { sub: string | null }) {
     <section key={g.title} className="card mt-3 !py-3.5">
       <h2 className="text-small font-semibold text-quiet">{g.title}</h2>
       {g.sections.map(s => (
-        <button key={s.id} className={`row gap-3.5 ${wide && s === section ? '-mx-3 !w-auto self-stretch rounded-xl bg-soft px-3' : ''}`} aria-current={wide && s === section ? 'page' : undefined} onClick={() => go('more', s.id)}>
+        <button key={s.id} className={`row gap-3.5 ${wide && s === section ? '-mx-3 !w-auto self-stretch rounded-xl bg-soft px-3' : ''}`} aria-current={wide && s === section ? 'page' : undefined} onClick={() => go('settings', s.id)}>
           <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${'bg-soft'}`}><Icon name={s.id} className="size-5" /></span>
           <span className="min-w-0 flex-1"><span className="block text-read font-semibold">{s.title}</span><span className="block truncate text-small text-quiet"><s.Status /></span></span>
           <Icon name="next" className="size-5 text-quiet" />
@@ -77,10 +77,10 @@ export function MorePage({ sub }: { sub: string | null }) {
       ))}
     </section>
   ))
-  if (!section) return <><PageTitle title="More" />{list}<Disclaimer /></>
+  if (!section) return <><button className="icon-btn -ml-2.5" aria-label="Back" onClick={() => back('mine')}><Icon name="back" /></button><PageTitle title="Settings" />{list}<Disclaimer /></>
   return (
     <div className="grid grid-cols-[340px_1fr] items-start gap-8">
-      <div><PageTitle title="More" />{list}<Disclaimer /></div>
+      <div><PageTitle title="Settings" />{list}<Disclaimer /></div>
       <div className="min-w-0" key={section.id}><PageTitle title={section.title} /><section.Body /></div>
     </div>
   )
@@ -217,7 +217,7 @@ function Limits() {
   return (
     <div>
       <h2 className="font-semibold">Limits on all trades together</h2>
-      <p className="note mt-1 mb-3">New trades are refused beyond these. They count the real-money trades you keep under Swing, Your trades. The percentages are of your capital, except the most in swing trades: that is of your long-term holdings and this capital together.</p>
+      <p className="note mt-1 mb-3">New trades are refused beyond these. They count the real-money trades you keep under Mine, Your trades. The percentages are of your capital, except the most in swing trades: that is of your long-term holdings and this capital together.</p>
       <DraftForm form={form}>
         <div className="grid grid-cols-2 items-end gap-3">
           <NumField name="maxOpen" value={draft.maxOpen} onChange={n => patch({ maxOpen: n })} suffix="" max={100} />

@@ -283,7 +283,7 @@ Every holding in one portfolio, from any broker. Entries made by hand count exac
 
 Each week's gold and silver purchase, from your targets, with a warning when a fund costs more than it is worth.
 
-**Built.** The weekly amounts, worked out on the device: [spec, Portfolio](spec/01-product.md#13-portfolio). Targets are gold 10% ± 3 points and silver 5% ± 2.
+**Built.** The weekly amounts, worked out on the device: [spec, Mine](spec/01-product.md#13-mine). Targets are gold 10% ± 3 points and silver 5% ± 2.
 
 **To do**
 
@@ -315,7 +315,7 @@ The whole app on one idea: **is this doing better than its yardstick?** What eac
 | --- | --- | --- |
 | 1. Colours, font, parts | The Sky colours and sizes as the one list of tokens, Anek Latin in the build, and the shared parts: gap, small gap, row, check, buttons, field, choice, missing states. The old screens take the new colours and font at once. **Built 2 Jan 2027**; the gap, small gap and row wait for their first screen | — |
 | 2. The sums | In `src/domain`, no screens: the daily value of your holdings, the same rupees in the Nifty 500, points ahead or behind, and "left alone". Sales, splits and new money included. **Built 2 Jan 2027** | — |
-| 3. Structure | Mine, Watching, Market, Strategies and search; settings behind its icon; back to where you were. The bar and the To do sheet, fed by a registry: a stop, a split, an open entry, a target, gold and silver, an account to check. The old pages move under the new lists | 1 |
+| 3. Structure | Mine, Watching, Market, Strategies and search; settings behind its icon; back to where you were. The bar and the To do sheet, fed by a registry: a stop, a split, an open entry, a target, gold and silver, an account to check. The old pages move under the new lists. **Built 2 Jan 2027**; "Coming up" and what the app does by itself wait for what they show | 1 |
 | 4. Mine | The list, the quiet day, the first opening, adding something you own, and a quick way to give missing purchase dates. For purchases before the published year it reads the older prices and index levels | 2, 3 |
 | 5. The page | One page for a trade, a long-term stock, an ETF and an index, and the full chart | 2, 3 |
 | 6. Deciding | At a stop, before buying, recording, What if I sell, Ask me again tomorrow. Stores your sentence when buying and your reason for keeping | 5 |

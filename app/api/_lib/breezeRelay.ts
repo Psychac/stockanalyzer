@@ -281,5 +281,5 @@ export const deployedRelay = (env: Record<string, string | undefined> = process.
   createRelay(env.VERCEL
     ? {
         holdings: holdingsSetup(env),
-        authorize: req => hasSession(req, env), authHint: env.APP_PASSWORD ? 'Sign in under More, Your devices first.' : 'This deployment has no APP_PASSWORD set, so nobody can sign in. Set it in the Vercel project.' }
+        authorize: req => hasSession(req, env), authHint: env.APP_PASSWORD ? 'Sign in under Settings, Your devices first.' : 'This deployment has no APP_PASSWORD set, so nobody can sign in. Set it in the Vercel project.' }
     : {})

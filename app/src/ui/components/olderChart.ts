@@ -49,6 +49,6 @@ export function useOlderChart(set: CandleSet, raw: boolean): OlderChart {
   return {
     set: full, load, loading: mine?.state === 'loading', oldest: more ? sessionOpen(has.from) : null,
     problem: mine?.state === 'error' ? `Older prices could not be loaded: ${mine.message}`
-      : joined === 'behind' ? `There are older prices up to ${dateOnly(sessionOpen(upTo!))}, but not for the time after that. Run Older prices under More, Data and jobs.` : null,
+      : joined === 'behind' ? `There are older prices up to ${dateOnly(sessionOpen(upTo!))}, but not for the time after that. Run Older prices under Settings, Data and jobs.` : null,
   }
 }

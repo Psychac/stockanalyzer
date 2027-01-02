@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { listed } from '../../domain/bets'
-import { eventWords } from '../../domain/events'
 import { worth } from '../../domain/holdings'
-import { accountsKept, holdingPeriods, stakes, tooMuch, totals, valueOf, weights, type Held, type Stake } from '../../domain/portfolio'
+import { holdingPeriods, stakes, tooMuch, totals, valueOf, weights, type Held, type Stake } from '../../domain/portfolio'
 import { isFund } from '../../domain/isFund'
 import { istDate } from '../../domain/time'
 import { trendWords, type Trend } from '../../domain/weak'
@@ -13,20 +12,23 @@ import { useConfig } from '../../stores/config'
 import { useCurrentEntry } from '../../stores/connection'
 import { confirmAccount, useHoldings } from '../../stores/holdings'
 import { errText } from '../../stores/problems'
+import { useJournal } from '../../stores/journal'
 import { useMarket } from '../../stores/market'
 import { go } from '../../stores/nav'
 import { openMarketStock } from '../../stores/stocks'
 import { Change, Disclaimer } from '../components/bits'
-import { Icon } from '../components/icon'
-import { Empty, Choice } from '../components/parts'
+import { Choice, Empty, Row } from '../components/parts'
 import { EntrySheet } from '../components/EntrySheet'
 import { missingWords, POOLS } from '../components/HoldingCard'
 import { ImportSheet } from '../components/ImportSheet'
 import { PasteSheet } from '../components/PasteSheet'
 import { Locked } from '../components/Locked'
 import { dateMs, dateOnly, dayLong, pct, price, rupees, timeOnly, tone } from '../format'
-import { NO_SECTOR, useHeld, useLiveSince, useMetals, usePrices, useSplitsDue, useTrends, useWeakRules } from '../hooks'
+import { NO_SECTOR, useHeld, useKept, useLiveSince, useMetals, usePrices, useTradeAlerts, useTrends, useWeakRules } from '../hooks'
+import { useTodos } from '../todo'
+import { STILL_RIGHT } from '../todo/accounts'
 import { metalsLine } from './Metals'
+import { tradesLine } from './Trades'
 
 /** Weights shown before asking for the rest. */
 const FEW = 4
@@ -36,7 +38,8 @@ const partOf: Record<By, (h: Held) => string> = { sector: h => h.sector, pool: h
 const LONG = POOLS[0].label
 const shares = (n: number) => `${n.toLocaleString('en-IN')} share${n === 1 ? '' : 's'}`
 
-export function PortfolioPage() {
+/** What you own, and what it is worth. */
+export function MinePage() {
   const open = useHoldings(s => s.open)
   /** The account to add to, or true for any. */
   const [adding, setAdding] = useState<string | true | null>(null)
@@ -58,7 +61,7 @@ export function PortfolioPage() {
     </div>
   )
   const sheet = adding ? <EntrySheet account={adding === true ? undefined : adding} onClose={() => setAdding(null)} /> : pasting ? <PasteSheet onClose={() => setPasting(false)} /> : from && <ImportSheet from={from} onClose={() => setFrom(null)} />
-  if (!held.length) return <><Empty title="Add your first holding">Enter what you own by hand or import it, and see here what it is worth. Only you can see it.{add}</Empty>{sheet}</>
+  if (!held.length) return <><Empty title="Add your first holding">Enter what you own by hand or import it, and see here what it is worth. Only you can see it.{add}</Empty><TradesLink />{sheet}</>
 
   const t = totals(held)
   const all = worth(t.valuePaise, t.costPaise)
@@ -87,11 +90,11 @@ export function PortfolioPage() {
         ) : <p className="mt-1 text-quiet">{loading ? 'Loading prices…' : 'No prices for these stocks yet.'}</p>}
         {t.without > 0 && !loading && t.day && <p className="mt-2 notice">{t.without === 1 ? 'One holding has' : `${t.without} holdings have`} no price in the market data, so the total leaves {t.without === 1 ? 'it' : 'them'} out.</p>}
       </section>
-      <SplitsDue />
+      {t.day && <Quiet />}
       <LeftAlone onAdd={setAdding} />
       {t.day && <TooMuch held={held} onSector={sector => setFilter({ sector, pool: LONG })} />}
       {t.day && <Weak newest={t.day} />}
-      <MetalsLink />
+      <section className="mt-3" aria-label="More of yours"><TradesLink /><MetalsLink /></section>
       {t.day && <Weights held={held} filter={picked} onFilter={setFilter} />}
       <section className="card mt-3">
         <div className="flex items-center justify-between gap-3">
@@ -109,26 +112,6 @@ export function PortfolioPage() {
   )
 }
 
-const imports = (source: string) => PROVIDERS.list.some(p => p.holdings && p.id === source)
-function useKept() {
-  const { positions, checks } = useHoldings()
-  const today = istDate(Date.now())
-  return useMemo(() => accountsKept(positions, checks, today, imports), [positions, checks, today])
-}
-
-/** Only there when a stock you own was split and your numbers do not follow yet. */
-function SplitsDue() {
-  const due = useSplitsDue()
-  if (!due.length) return null
-  return (
-    <section aria-label="Splits and bonuses" className="mt-3 notice">
-      <h2 className="font-semibold">The number of shares may have changed</h2>
-      <ul>{due.map(d => <li key={d.id}><button className="block min-h-11 w-full py-1.5 text-left text-small" onClick={() => void openMarketStock(d.id)}><span className="font-semibold">{company(d.name)}</span>: {eventWords(d.due.event, dateOnly(dateMs(d.due.event.date)))}</button></li>)}</ul>
-      <p className="note mt-1">Tap one to put it right. Until then its value and gain are wrong.</p>
-    </section>
-  )
-}
-
 /** Only there when an account you keep by hand has not been updated for some time. */
 function LeftAlone({ onAdd }: { onAdd: (account: string) => void }) {
   const after = useConfig(s => s.values.portfolio.staleDays)
@@ -136,7 +119,7 @@ function LeftAlone({ onAdd }: { onAdd: (account: string) => void }) {
   const old = useKept().filter(k => k.byHand && k.days >= after)
   if (!old.length) return null
   return (
-    <section aria-label="Still right?" className="mt-3 notice">
+    <section id={STILL_RIGHT} aria-label="Still right?" className="mt-3 notice">
       <h2 className="font-semibold">{old.length === 1 ? `Is ${old[0].account} still right?` : 'Are these still right?'}</h2>
       <ul>
         {old.map(k => (
@@ -154,14 +137,21 @@ function LeftAlone({ onAdd }: { onAdd: (account: string) => void }) {
   )
 }
 
+/** Said, and not left open, so that you can close the app again. */
+function Quiet() {
+  const loading = useMarket(s => s.market.status === 'loading')
+  return useTodos().length || loading ? null : <p className="mt-3 text-say">Nothing needs you today.</p>
+}
+
+/** The trades with real money. Those on paper are under Strategies. */
+function TradesLink() {
+  const trades = useJournal(s => s.trades)
+  const stops = useTradeAlerts().filter(a => a.kind === 'stop' && a.t.account === 'real').length
+  return <Row leads name="Your trades" todo={stops > 0} second={stops ? `${stops} at or below ${stops === 1 ? 'its stop' : 'their stops'}` : tradesLine(trades, 'real') ?? 'Keep a record of what you take, and see if it works'} onClick={() => go('mine', 'trades')} />
+}
 function MetalsLink() {
   const plans = useMetals()
-  return plans && (
-    <button className="card mt-3 flex w-full items-center gap-3 text-left" onClick={() => go('portfolio', 'metals')}>
-      <span className="min-w-0 flex-1"><span className="card-title block">Gold and silver</span><span className="note block">{metalsLine(plans)}</span></span>
-      <Icon name="next" className="size-5 text-quiet" />
-    </button>
-  )
+  return plans && <Row leads name="Gold and silver" second={metalsLine(plans)} onClick={() => go('mine', 'metals')} />
 }
 
 /** Only there when a company or sector has grown too large. */

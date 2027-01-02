@@ -70,7 +70,7 @@ function overCap(shares: Sizing | null, { maxSwingPct }: LimitsConfig, { usedPai
   const limit = `your limit of ${inr(most)}, ${maxSwingPct}% of your money`
   return {
     rule: 'swing', short: 'it would put too much of your money in swing trades',
-    why: need > most ? `This trade needs ${inr(need)}. By itself that is more than ${limit}. A smaller capital or a lower most in one stock, under More, Risk and sizing, makes trades smaller.`
+    why: need > most ? `This trade needs ${inr(need)}. By itself that is more than ${limit}. A smaller capital or a lower most in one stock, under Settings, Risk and sizing, makes trades smaller.`
       : `You have ${inr(usedPaise)} in swing trades and this one needs ${inr(need)}. Together that is more than ${limit}.`,
   }
 }
@@ -79,7 +79,7 @@ function overCap(shares: Sizing | null, { maxSwingPct }: LimitsConfig, { usedPai
 function overLimit(shares: Sizing | null, capital: number, { maxOpen, maxOpenRiskPct, maxMonthLossPct, maxFallPct }: LimitsConfig, book: Book): Refusal | null {
   // Percent of rupees is paise: capital × 3 / 100 rupees = capital × 3 paise.
   if (book.fallPaise > 0 && book.fallPaise >= capital * maxFallPct) {
-    return { rule: 'drawdown', short: 'trading is paused until you write a review', why: `Your trades are ${inr(book.fallPaise)} below their best, ${share(book.fallPaise, capital)} of your capital. Your limit is ${maxFallPct}%, so no new trades until you write a review under Swing, Your trades.` }
+    return { rule: 'drawdown', short: 'trading is paused until you write a review', why: `Your trades are ${inr(book.fallPaise)} below their best, ${share(book.fallPaise, capital)} of your capital. Your limit is ${maxFallPct}%, so no new trades until you write a review under Mine, Your trades.` }
   }
   if (book.monthPaise < 0 && -book.monthPaise >= capital * maxMonthLossPct) {
     return { rule: 'month', short: 'you have reached your loss limit for this month', why: `You have lost ${inr(-book.monthPaise)} this month, ${share(-book.monthPaise, capital)} of your capital. Your limit is ${maxMonthLossPct}%, so no new trades until next month.` }

@@ -40,7 +40,7 @@ export function FundsPage() {
   const groups = useMemo(() => (kind ? groupsOf(funds, kind) : []), [funds, kind])
   return (
     <>
-      <button className="icon-btn -ml-2.5" aria-label="Back" onClick={() => back('markets')}><Icon name="back" /></button>
+      <button className="icon-btn -ml-2.5" aria-label="Back" onClick={() => back('market')}><Icon name="back" /></button>
       <PageTitle title="ETFs">Funds you buy like a share. First decide what you want to own, then take one that trades a lot.{asOf ? ` Prices of ${dayLong(asOf)}.` : ''}</PageTitle>
       {!funds.length ? (
         status === 'error' ? <NoData why={message ?? undefined} /> : status === 'ready' ? <div className="mt-3"><Empty title="No ETFs here">The market data on this device has none.</Empty></div>

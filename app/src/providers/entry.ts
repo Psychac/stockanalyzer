@@ -12,7 +12,7 @@ export interface TradeList { trades: BrokerTrade[]; note: string | null }
 export interface Login<S extends Session = Session> { fields: Record<string, string | undefined>; session: S }
 
 /**
- * One source of live prices. Each file in `entries/` default-exports one, and that is all it takes: it then appears under More, Price source
+ * One source of live prices. Each file in `entries/` default-exports one, and that is all it takes: it then appears under Settings, Price source
  * and works on every screen.
  */
 export interface ProviderEntry<S extends Session | null = Session | null> {
@@ -39,7 +39,7 @@ export interface ProviderEntry<S extends Session | null = Session | null> {
   instruments?(symbols: string[]): Promise<Instrument[]>
   /** Every stock it can open on demand. Search adds those the shared market list leaves out. */
   catalog?(): Promise<Instrument[]>
-  /** Read what you hold at this broker. `account` is the name it goes under in Portfolio. */
+  /** Read what you hold at this broker. `account` is the name it goes under in Mine. */
   holdings?: { account: string; fetch(session: NonNullable<S>): Promise<BrokerRow[]>; /** The stock for the broker's own code, when its ISIN is not known. */ byCode(codes: string[]): Promise<Map<string, Stock>>; /** What was bought and sold, if the broker tells. Throwing from `onProgress` stops it. */ trades?(session: NonNullable<S>, onProgress: (from: string, found: number) => void): Promise<TradeList> }
   /** A note for the price source page, for a provider that needs no form. */
   about?: { title: string; text: string }

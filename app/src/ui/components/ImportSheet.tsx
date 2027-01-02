@@ -46,7 +46,7 @@ export function ImportSheet({ from, onClose }: { from: ProviderEntry; onClose: (
   if (!loggedIn) return (
     <Sheet title={`From ${account}`} onClose={onClose}>
       <p className="py-2">Log in to {from.label} first. Its login lasts for the day.</p>
-      <div className="pb-3"><button className="btn btn-primary" onClick={() => { onClose(); go('more', 'source') }}>Go to the login</button></div>
+      <div className="pb-3"><button className="btn btn-primary" onClick={() => { onClose(); go('settings', 'source') }}>Go to the login</button></div>
     </Sheet>
   )
   if (!rows) return <Sheet title={`From ${account}`} onClose={onClose}><p role="status" className={`py-3 ${error ? 'font-semibold text-ink' : 'text-quiet'}`}>{error ?? 'Getting your holdings…'}</p></Sheet>
@@ -136,7 +136,7 @@ export function ImportReview({ title, account, source, noPrice, rows, setRows, h
             <ul>{unknown.map(r => <li key={r.i} className="flex min-h-11 items-center justify-between gap-3"><span className="min-w-0 py-1">{r.code}{r.isin && `, ${r.isin}`}: {shares(r.quantity)}</span><span className="flex shrink-0 gap-3"><button type="button" className="btn-text" onClick={() => setPicking(r.i)}>Choose</button><button type="button" className="btn-text" onClick={() => setRows(rows.filter((_, i) => i !== r.i))}>Leave out</button></span></li>)}</ul>
           </section>
         )}
-        {undated > 0 && <p className="note">{undated === 1 ? 'One stock gets' : `${undated} stocks get`} no dates, because your trades do not lead to exactly the shares you have, or not to their cost. They may come from an IPO or another broker. You can add the date in Portfolio.</p>}
+        {undated > 0 && <p className="note">{undated === 1 ? 'One stock gets' : `${undated} stocks get`} no dates, because your trades do not lead to exactly the shares you have, or not to their cost. They may come from an IPO or another broker. You can add the date under Mine.</p>}
         {(['new', 'changed', 'dated', 'past', 'gone', 'same'] as const).map(kind => {
           const list = plan.filter(c => c.kind === kind && (whole || kind !== 'gone'))
           return list.length > 0 && (

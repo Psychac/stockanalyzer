@@ -29,7 +29,7 @@ export default function TaxReport() {
   const [chosen, setYear] = useState(years[0])
   const year = years.includes(chosen) ? chosen : years[0]
   const r = useMemo(() => yearReport(positions, year, cfg), [positions, year, cfg])
-  if (!open && !positions.length) return <div className="mt-3"><Empty title="Your holdings come first">The report is worked out from what you bought and sold.<div className="mt-4"><button className="btn btn-primary" onClick={() => go('portfolio')}>Portfolio</button></div></Empty></div>
+  if (!open && !positions.length) return <div className="mt-3"><Empty title="Your holdings come first">The report is worked out from what you bought and sold.<div className="mt-4"><button className="btn btn-primary" onClick={() => go('mine')}>Go to Mine</button></div></Empty></div>
 
   const e = r.estimate
   const loose = r.sales.filter(s => s.group === 'undated' || s.group === 'unmatched')
