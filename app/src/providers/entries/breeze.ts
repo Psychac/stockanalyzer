@@ -1,5 +1,6 @@
 import { BreezeClient } from '../breeze/client'
 import { fetchHoldings } from '../breeze/holdings'
+import { allTrades } from '../breeze/trades'
 import { adoptRow, instrumentFromRow, loadMaster } from '../breeze/master'
 import { BreezeProvider } from '../breeze/provider'
 import { completeLoginFromUrl, defaultAppKey, type BreezeSession } from '../breeze/session'
@@ -25,6 +26,7 @@ const entry: ProviderEntry<BreezeSession> = {
   holdings: {
     account: 'ICICI Direct',
     fetch: s => fetchHoldings(s),
+    trades: (s, onProgress) => allTrades(s, onProgress),
     byCode: async codes => new Map((await loadMaster()).filter(r => codes.includes(r.code)).map(r => [r.code, { instrumentId: `NSE:${r.symbol}`, name: r.name }])),
   },
   panel: () => import('../../ui/components/BreezePanel'),

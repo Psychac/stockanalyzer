@@ -157,7 +157,6 @@ Each source is a module in the sources registry. Every source keeps to the site'
 | Where are the lot sizes of NSE's SME stocks published? | Phase 1 |
 | Do the Groww and ICICI Direct exports include buy dates? If not, which report does? | Phase 4 |
 | What is a free daily source for international gold and silver prices, and for the iNAV at the end of the day? | Phase 6 |
-| How far back does ICICI's trade list go, and how many holdings does it explain? If few, giving dates by hand moves ahead of the rest of step 4 | Phase 4, redesign |
 | Is a manual upload enough for 20 to 50 stocks, or is XBRL needed sooner? | Phase 7 |
 | Which holdings should count as one sector, for example all private banks? | Phase 8 |
 | How much to risk per trade: 1% of the swing capital as now, or the 0.5% this plan proposes? | Phase 9 |
@@ -255,13 +254,13 @@ BSE prices stay end-of-day and say so, as Breeze has no BSE.
 
 Every holding in one portfolio, from any broker. Entries made by hand count exactly like imported ones.
 
-**Built.** One table of entries, from which shares, averages and lots are worked out. Import from ICICI Direct through Breeze, used with a real login. Adding by hand. Pasting a list. Long-term and swing groups. The reminder for accounts kept by hand. The 6-digit code.
+**Built.** One table of entries, from which shares, averages and lots are worked out. Import from ICICI Direct through Breeze, used with a real login, with purchase dates, sales and charges from its trade list. Adding by hand. Pasting a list. Long-term and swing groups. The reminder for accounts kept by hand. The 6-digit code.
 
 **To do**
 
 - Read the export files of Groww and ICICI Direct as they are.
 - Price a holding that is not in the market files, which keep only liquid stocks. The price is stored with the private data, because adding the stock to a public file could reveal what is owned. With Breeze connected, its live price already fills the gap for NSE stocks.
-- Purchase dates, sales and charges from ICICI's trade list, for stocks where the trades lead to exactly the shares held. The check that shows how far back it goes is built, and is to be run once with a real login. If it is too short: a tradebook file. By hand dates can be added already.
+- Purchase dates for stocks the trade list does not explain: by hand for now, a tradebook file if it turns out to be needed.
 
 **Done when**
 

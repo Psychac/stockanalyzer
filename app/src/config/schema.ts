@@ -137,6 +137,13 @@ const bets = z.strictObject({
 })
 export type BetsConfig = z.infer<typeof bets>
 
+const demergers = z.strictObject({ parted: z.array(z.strictObject({
+  from: z.string().regex(/^(NSE|BSE):\S+$/), to: z.string().regex(/^(NSE|BSE):\S+$/), toName: z.string().min(1), date: day,
+  get: z.number().int().positive(), per: z.number().int().positive(), costPct: z.number().positive().lt(100),
+})).default([
+  { from: 'NSE:TMPV', to: 'NSE:TMCV', toName: 'Tata Motors', date: '2025-10-14', get: 1, per: 1, costPct: 31.15 },
+]) })
+
 const metals = z.strictObject({
   goldPct: pct.default(10),
   goldBand: pct.default(3),
@@ -257,7 +264,7 @@ const jobs = z.strictObject({
   nightly: z.array(z.string()).refine(ids => new Set(ids).size === ids.length, 'a job is listed twice').default(['ingest', 'calendar']),
 })
 
-export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), archive: archive.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}), regime: regime.prefault({}), limits: limits.prefault({}), bets: bets.prefault({}), portfolio: portfolio.prefault({}), metals: metals.prefault({}), funds: funds.prefault({}), backtest: backtest.prefault({}) })
+export const configSchema = z.strictObject({ sizing: sizing.prefault({}), jobs: jobs.prefault({}), market: market.prefault({}), archive: archive.prefault({}), scanners: scanners.prefault({}), live: live.prefault({}), tax: tax.prefault({}), charges: charges.prefault({}), regime: regime.prefault({}), limits: limits.prefault({}), bets: bets.prefault({}), portfolio: portfolio.prefault({}), demergers: demergers.prefault({}), metals: metals.prefault({}), funds: funds.prefault({}), backtest: backtest.prefault({}) })
 export type Config = z.infer<typeof configSchema>
 
 export const DEFAULT_CONFIG: Config = configSchema.parse({})

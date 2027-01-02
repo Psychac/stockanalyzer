@@ -14,8 +14,11 @@ export interface Stock { instrumentId: string; name: string }
 export type MatchedRow = BrokerRow & Stock
 
 export interface ImportChange extends Stock {
-  /** `same` keeps your entries. `new` and `changed` put one `held` entry in their place, and `gone` removes them. */
-  kind: 'new' | 'changed' | 'same' | 'gone'
+  /**
+   * `same` keeps your entries. `new` and `changed` put others in their place: the trades when they are known, else one `held` entry. `dated`
+   * does so too, with the number of shares unchanged. `past` adds a stock that was sold completely, and `gone` removes them.
+   */
+  kind: 'new' | 'changed' | 'dated' | 'past' | 'same' | 'gone'
   isin: string | null
   was: number
   quantity: number
@@ -23,6 +26,14 @@ export interface ImportChange extends Stock {
   amountPaise: number | null
   /** The entries it replaces. */
   old: Entry[]
+  /** What the trades say, when they lead to exactly these shares. */
+  history?: Position
+}
+
+/** The same things done, whenever they were written down. */
+function alike(a: Entry[], b: Entry[]) {
+  const facts = (list: Entry[]) => list.map(e => [e.id, e.side, e.date, e.quantity, e.per, e.costPct, e.amountPaise, e.chargesPaise].join()).sort().join(';')
+  return facts(a) === facts(b)
 }
 
 /** Two rows for one stock (say, some of it pledged) are one holding. */
@@ -40,23 +51,38 @@ function merged(rows: MatchedRow[]): MatchedRow[] {
 
 /**
  * What importing would change in one account. Entries made by hand know the dates, which brokers leave out, so they are kept as
- * long as they add up to the same number of shares. `source` is what marks the entries of earlier imports.
+ * long as they add up to the same number of shares. `source` is what marks the entries of earlier imports. `histories` are the stocks as the
+ * broker's trades have them (tradeHistory.ts). One is only used when it leads to exactly the shares that are there.
  */
-export function planImport(rows: MatchedRow[], held: Position[], source: string): ImportChange[] {
+export function planImport(rows: MatchedRow[], held: Position[], source: string, histories: Map<string, Position> = new Map()): ImportChange[] {
+  const byHand = (p: Position) => p.entries.some(e => e.source !== source && e.source !== 'split' && e.source !== 'bonus')
   const before = new Map(held.map(p => [p.instrumentId, p]))
   const out = merged(rows).map(({ instrumentId, name, isin, quantity, averagePaise }): ImportChange => {
-    const p = before.get(instrumentId)
+    const p = before.get(instrumentId), h = histories.get(instrumentId)
     before.delete(instrumentId)
+    if (h && h.quantity === quantity && !h.short) {
+      const agrees = !!p && p.quantity === quantity && !p.short
+      const kind = !p ? 'new' : !agrees ? 'changed' : byHand(p) || alike(p.entries, h.entries) ? 'same' : 'dated'
+      return { kind, instrumentId, name, isin, quantity, amountPaise: h.costPaise, was: p?.quantity ?? 0, old: p?.entries ?? [], history: h }
+    }
     const amountPaise = averagePaise === null ? null : Math.round(averagePaise * quantity)
     const base = { instrumentId, name, isin, quantity, amountPaise, was: p?.quantity ?? 0, old: p?.entries ?? [] }
     if (!p) return { ...base, kind: 'new' }
     // Also one sold completely before: its entries would go, and the sales with them, which must be said.
     if (p.quantity !== quantity || p.short > 0) return { ...base, kind: 'changed' }
-    const imported = p.entries.every(e => e.source === source)
+    // Trades imported before know more than the average does.
+    const imported = p.entries.every(e => e.source === source && e.side === 'held')
     return { ...base, kind: imported && amountPaise !== null && amountPaise !== p.costPaise ? 'changed' : 'same' }
   })
+  const listed = new Set(rows.map(r => r.instrumentId))
+  for (const h of histories.values()) {
+    const p = before.get(h.instrumentId)
+    if (listed.has(h.instrumentId) || h.quantity || h.short || (p && byHand(p))) continue
+    before.delete(h.instrumentId)
+    if (!p || !alike(p.entries, h.entries)) out.push({ kind: 'past', instrumentId: h.instrumentId, name: h.name, isin: null, was: p?.quantity ?? 0, quantity: 0, amountPaise: 0, old: p?.entries ?? [], history: h })
+  }
   // Something sold completely before has nothing left to remove.
   for (const p of before.values()) if (p.quantity > 0 || p.short > 0) out.push({ kind: 'gone', instrumentId: p.instrumentId, name: p.name, isin: null, was: p.quantity, quantity: 0, amountPaise: 0, old: p.entries })
-  const order = ['new', 'changed', 'gone', 'same']
+  const order = ['new', 'changed', 'dated', 'past', 'gone', 'same']
   return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.name.localeCompare(b.name))
 }

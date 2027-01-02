@@ -44,6 +44,7 @@ export interface Due {
 }
 /** One id for each, so two devices record the same event once. */
 const idOf = (kind: 'split' | 'bonus', p: Pick<Position, 'account' | 'instrumentId'>, date: string) => `${kind}:${p.account}:${p.instrumentId}:${date}`
+export const splitId = (p: Pick<Position, 'account' | 'instrumentId'>, date: string) => idOf('split', p, date)
 /** Something the list has no terms for is only worth a question when the price changed a lot. */
 const large = (e: PriceEvent, jumpPct: number) => Math.abs(e.factor - 1) * 100 >= jumpPct
 

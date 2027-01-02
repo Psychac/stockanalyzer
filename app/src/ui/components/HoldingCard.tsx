@@ -17,7 +17,7 @@ import { SplitNotice } from './SplitNotice'
 
 const DID: Record<Entry['side'], string> = { buy: 'Bought', sell: 'Sold', held: 'Held', split: 'Split' }
 const many = (n: number) => n.toLocaleString('en-IN')
-const didWhat = (e: Entry) => (e.side === 'split' ? (e.quantity === e.per ? 'Split or bonus, already counted' : `Split, ${many(e.quantity)} for every ${many(e.per ?? 1)}`) : e.source === 'bonus' ? `Bonus, ${many(e.quantity)} free` : `${DID[e.side]} ${many(e.quantity)}`)
+const didWhat = (e: Entry) => (e.side === 'split' ? e.costPct ? `Demerger, ${e.costPct}% of the cost stays here` : (e.quantity === e.per ? 'Split or bonus, already counted' : `Split, ${many(e.quantity)} for every ${many(e.per ?? 1)}`) : e.source === 'bonus' ? `Bonus, ${many(e.quantity)} free` : `${DID[e.side]} ${many(e.quantity)}`)
 export const POOLS: { key: Pool; label: string }[] = [{ key: 'long', label: 'Long-term' }, { key: 'swing', label: 'Swing' }]
 export const missingWords = (short: number) => `${short.toLocaleString('en-IN')} more sold than bought. An entry is missing or wrong.`
 

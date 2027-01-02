@@ -5,14 +5,16 @@ import { istDate } from '../domain/time'
 import { dateProblem, entryProblem, positionsOf, type Position } from '../domain/holdings'
 import type { BrokerRow, ImportChange, Stock } from '../domain/importing'
 import { eventEntries, type Due } from '../domain/ownSplits'
+import { historyOf, type TradedStock } from '../domain/tradeHistory'
 import { keepListing, matchPasted, type PastedRow } from '../domain/pasting'
 import { resultOf } from '../domain/journal'
 import { uid } from '../domain/scanner'
 import { clearPrivate, db, holdingsOpen, record } from '../db/db'
-import type { ProviderEntry } from '../providers/entry'
+import type { ProviderEntry, TradeList } from '../providers/entry'
+import { useConfig } from './config'
 import { loginOf } from './connection'
 import { loadJournal, useJournal } from './journal'
-import { isinFor, loadSearchIndex, useMarket } from './market'
+import { isinFor, loadMarketData, loadSearchIndex, marketSet, useMarket } from './market'
 import { watchedExchanges } from './watchlist'
 
 /** What you hold, on this device and in the private database. `open`: may it be kept? Null until a server has said so. */
@@ -99,6 +101,25 @@ export async function fetchFrom(from: ProviderEntry): Promise<(BrokerRow & { sto
   return rows.map(r => ({ ...r, stock: known(found(r) ?? byCode.get(r.code), r.isin, held) }))
 }
 
+/** What a broker says you bought and sold, with the stock for each of its codes. Changes nothing. */
+export async function fetchTradesFrom(from: ProviderEntry, onProgress: (from: string, found: number) => void): Promise<TradeList & { stocks: Map<string, Stock> }> {
+  const session = loginOf(from.id).session
+  if (!from.holdings?.trades || !session) throw new Error(`Log in to ${from.label} first.`)
+  // The market files have the splits and bonuses.
+  const [list] = await Promise.all([from.holdings.trades(session, onProgress), loadMarketData(['NSE', 'BSE']), loadSearchIndex()])
+  return { ...list, stocks: await from.holdings.byCode([...new Set(list.trades.map(t => t.code))]) }
+}
+/** Each stock as those trades have it. A stock among the holdings is the one it was recognised as there. */
+export function historiesFrom({ trades, stocks }: Awaited<ReturnType<typeof fetchTradesFrom>>, rows: (BrokerRow & { stock: Stock | null })[], from: ProviderEntry): Map<string, Position> {
+  const held = new Map(rows.flatMap(r => (r.stock ? [[r.code, { ...r.stock, isin: r.isin }] as const] : [])))
+  const stockOf = (code: string): TradedStock | undefined => {
+    const s = held.get(code) ?? stocks.get(code)
+    return s && { isin: isinFor(s.instrumentId), ...s }
+  }
+  const { bets, demergers } = useConfig.getState().values
+  return historyOf(trades, stockOf, { account: accountNamed(from.holdings!.account), source: from.id, addedAt: Date.now(), eventsOf: id => marketSet(id)?.events, jumpPct: bets.splitPct, demergers: demergers.parted })
+}
+
 /** The listing of each company this account holds already. */
 const heldByIsin = (account: string) => new Map(get().positions.filter(p => p.account === accountNamed(account) && p.quantity > 0).flatMap(p => {
   const isin = p.entries.find(e => e.isin)?.isin ?? isinFor(p.instrumentId)
@@ -122,7 +143,7 @@ export async function applyImport(accountName: string, source: string, changes: 
   const from = source === PASTED ? `${source}:${account}` : source
   await record(...changes.flatMap(c => [
     ...c.old.map(e => ({ table: 'entries' as const, op: 'delete' as const, id: e.id })),
-    ...(c.quantity > 0 ? [{ table: 'entries' as const, op: 'put' as const, value: { id: `${from}:${c.instrumentId}`, account, instrumentId: c.instrumentId, ...(c.isin ? { isin: c.isin } : {}), name: c.name, side: 'held' as const, date: null, quantity: c.quantity, amountPaise: c.amountPaise!, chargesPaise: 0, addedAt, source } }] : []),
+    ...(c.history ? c.history.entries.map(value => ({ table: 'entries' as const, op: 'put' as const, value })) : c.quantity > 0 ? [{ table: 'entries' as const, op: 'put' as const, value: { id: `${from}:${c.instrumentId}`, account, instrumentId: c.instrumentId, ...(c.isin ? { isin: c.isin } : {}), name: c.name, side: 'held' as const, date: null, quantity: c.quantity, amountPaise: c.amountPaise!, chargesPaise: 0, addedAt, source } }] : []),
   ]), checked(account, addedAt))
   await loadHoldings()
 }
