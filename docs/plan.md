@@ -16,6 +16,7 @@ Advofin is a personal, mobile-first investing app for Indian markets. It shows m
 - [Open questions](#open-questions)
 - [Known problems](#known-problems)
 - Phases: [0](#phase-0-rework-the-base) · [1](#phase-1-market-data) · [2](#phase-2-history-and-charts) · [3](#phase-3-live-prices) · [4](#phase-4-holdings) · [5](#phase-5-portfolio-watchlist-and-tax) · [6](#phase-6-gold-and-silver-review) · [7](#phase-7-fundamentals) · [8](#phase-8-holdings-review) · [9](#phase-9-swing-planning) · [10](#phase-10-backtest-and-paper) · [Later](#later)
+- [Redesign: Yardstick](#redesign-yardstick), before Phases 7, 8 and the rest of 10
 
 ## Guiding principles
 
@@ -40,6 +41,7 @@ These decide every choice. When two conflict, the higher one wins, except that a
 | 4. Holdings | Import ICICI holdings, and enter or paste the others | Mostly built |
 | 5. Portfolio, watchlist, tax | See value, weights and lots; get the yearly gains report | Built; being checked |
 | 6. Gold and silver review | Get each week's buy amount, premium check and drivers | Weekly amounts built |
+| Redesign: Yardstick | See whether your money does better than the index, and decide with a clear head | Designed, provisionally approved; next to build |
 | 7. Fundamentals | Have results, shareholding and sector data for your stocks | Not started |
 | 8. Holdings review | Get a weekly action for each holding, with reasons | Two warnings built |
 | 9. Swing planning | Plan trades inside fixed risk limits, and keep a journal | Mostly built |
@@ -48,6 +50,7 @@ These decide every choice. When two conflict, the higher one wins, except that a
 
 ### How phases work
 
+- **Next to build: the [redesign](#redesign-yardstick)**, ahead of Phases 7, 8 and the rest of 10.
 - Phases are closed in order, and a phase is done only when every check under "Done when" passes.
 - **Standing exception** (30 Dec 2026): anything that can be built on the work PC may be built early, without asking. That leaves out what needs the nightly job, a long price history, a real broker login, a sample file or a decision of the owner.
 - What only the owner can check is in [manual-checks.md](manual-checks.md).
@@ -154,6 +157,7 @@ Each source is a module in the sources registry. Every source keeps to the site'
 | Where are the lot sizes of NSE's SME stocks published? | Phase 1 |
 | Do the Groww and ICICI Direct exports include buy dates? If not, which report does? | Phase 4 |
 | What is a free daily source for international gold and silver prices, and for the iNAV at the end of the day? | Phase 6 |
+| How far back does ICICI's trade list go, and how many holdings does it explain? If few, giving dates by hand moves ahead of the rest of step 4 | Phase 4, redesign |
 | Is a manual upload enough for 20 to 50 stocks, or is XBRL needed sooner? | Phase 7 |
 | Which holdings should count as one sector, for example all private banks? | Phase 8 |
 | How much to risk per trade: 1% of the swing capital as now, or the 0.5% this plan proposes? | Phase 9 |
@@ -169,7 +173,7 @@ Found while checking the live app on 1 Jan 2027. None is fixed yet.
 | Both swing strategies lose money on all years: together -9.8% a year beside +12.0% for the Nifty 500, with a worst fall of 90%. Breakout alone -3.2%, pullback alone -1.9% | Not to be used with real money | Change or replace the rules before Phase 10 goes on |
 | Breeze's daily highs and lows differ from NSE's (Reliance, 28 Dec 2026: 1,266.20 instead of 1,237.70) | Supertrend, and maybe stops, are off for followed stocks | NSE's prices for past days, Breeze only for today |
 | A stock's first **5 yr** chart with 3 indicators takes 2.1 to 2.3 seconds on an emulated 4G phone (9 Mbit/s, processor slowed 4 times); 1.7 with the two averages only | Just over the target of 2 seconds | Smaller files, or fetch the older years when the stock is opened |
-| With too little capital for one share, a plan still offers "I took this trade" | A trade of no shares could be noted | Hide the button |
+| With too little capital for one share, a plan still offers "I took this trade" | A trade of no shares could be noted | Hide the button, at the latest in step 6 of the redesign |
 | Large one-time dividends and demergers missing from NSE's list count as falls (AURUM 2020, INDIABULLS 2006, Reliance on 18 Jan 2006) | False jumps on old charts, and losses in the test that holders did not have | A short list of our own for such events |
 | A company first listed after 2019 is not joined with its old symbol (ETERNAL, formerly ZOMATO) | Its chart begins at the new name | Find out why first: companies are already told apart by ISIN |
 | More than 1,558 splits and similar events on BSE do not agree with NSE's list | Some old BSE charts may be wrong | BSE's own file, see [manual checks](manual-checks.md#g-exchange-sites-and-tax) |
@@ -257,7 +261,7 @@ Every holding in one portfolio, from any broker. Entries made by hand count exac
 
 - Read the export files of Groww and ICICI Direct as they are.
 - Price a holding that is not in the market files, which keep only liquid stocks. The price is stored with the private data, because adding the stock to a public file could reveal what is owned. With Breeze connected, its live price already fills the gap for NSE stocks.
-- Purchase dates from a tradebook file. By hand they can be added already.
+- Purchase dates, sales and charges from ICICI's trade list, for stocks where the trades lead to exactly the shares held. The check that shows how far back it goes is built, and is to be run once with a real login. If it is too short: a tradebook file. By hand dates can be added already.
 
 **Done when**
 
@@ -299,6 +303,47 @@ Each week's gold and silver purchase, from your targets, with a warning when a f
 - [ ] The weekly suggestion can be reproduced from stored inputs and config version.
 - [ ] The panel explains a month's move in rupees.
 - [ ] Turning a tilt on changes amounts with no code change.
+
+## Redesign: Yardstick
+
+The whole app on one idea: **is this doing better than its yardstick?** What each part looks like and why is in [design/yardstick.md](design/yardstick.md), with links to the drawings in [design/README.md](design/README.md). This section only gives the order of building.
+
+**Provisionally approved** by the owner on 1 Jan 2027. So after each step the owner looks at it with real data, and what has to change is changed in `yardstick.md` first, then in the app.
+
+**When.** Before Phases 7 and 8 and the rest of Phase 10, because those add screens that would otherwise be built twice. Checks still open in Phases 1 to 6 go on beside it. Every step leaves an app that works completely: an old screen goes only when its replacement does all it did.
+
+| Step | Builds | Needs first |
+| --- | --- | --- |
+| 1. Colours, font, parts | The Sky colours and sizes as the one list of tokens, Anek Latin in the build, and the shared parts: gap, small gap, row, check, buttons, field, choice, missing states. The old screens take the new colours and font at once | — |
+| 2. The sums | In `src/domain`, no screens: the daily value of your holdings, the same rupees in the Nifty 500, points ahead or behind, and "left alone". Sales, splits and new money included | — |
+| 3. Structure | Mine, Watching, Market, Strategies and search; settings behind its icon; back to where you were. The bar and the To do sheet, fed by a registry: a stop, a split, an open entry, a target, gold and silver, an account to check. The old pages move under the new lists | 1 |
+| 4. Mine | The list, the quiet day, the first opening, adding something you own, and a quick way to give missing purchase dates | 2, 3 |
+| 5. The page | One page for a trade, a long-term stock, an ETF and an index, and the full chart | 2, 3 |
+| 6. Deciding | At a stop, before buying, recording, What if I sell, Ask me again tomorrow. Stores your sentence when buying and your reason for keeping | 5 |
+| 7. Watching and Market | The price you wait for, sectors, scans and their sentences, biggest moves closed until asked for | 5 |
+| 8. Strategies and Your decisions | A strategy's page and a past test; what helped and hurt, and whether plans were kept | 2, 6 |
+| 9. Settings and upkeep | Settings, limits (loosening starts the next day), prices and data, accounts, importing, tax, gold and silver, splits, sign-in | 3 |
+| 10. Desktop and finish | Three columns from 1,024 wide, two from 700; the keyboard; large text; speed. The old parts, colours and font removed; the spec and `design/README.md` rewritten for the new look | 4 to 9 |
+
+**Left out until its phase**, absent and not greyed out:
+
+| Part | Comes with |
+| --- | --- |
+| An ETF's price against its worth | Phase 6, premium. Until then an ETF is compared with the Nifty 500 |
+| Business health and price checks on a long-term stock | Phases 7 and 8. Until then: trend, size and sector |
+| Paper results, "The app is doing" | Phase 10, paper mode, and live orders in Later |
+| Mutual funds and SIPs | SIP assessment in Later |
+
+**Done when**
+
+- [ ] On a made-up set of holdings with a sale, a split and money added later, the yearly result and the same money in the Nifty 500 match sums done by hand.
+- [ ] Holdings without a purchase date are left out of the comparison and named, and a date can be given from there.
+- [ ] Everything that could be done before the redesign can still be done: gone through with the spec, page by page.
+- [ ] A trade under its stop is visible on all four lists, and is two taps from being recorded as sold.
+- [ ] No colour or text size outside the tokens, checked in CI; text contrast at least 4.5 to 1 in light and dark.
+- [ ] The speed targets hold on a phone: a screen with stored data under 1 second, a chart under 2.
+- [ ] Every main task works at 200% text, with a keyboard alone and with a screen reader.
+- [ ] The owner has used it for a week and approved it.
 
 ## Phase 7: Fundamentals
 

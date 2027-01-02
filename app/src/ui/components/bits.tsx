@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { isMarketOpen, nextOpen, type Phase } from '../../domain/time'
+import { STRATEGIES } from '../../domain/trade'
+import { testedWords } from '../../domain/words'
 import { setSource, star, unstar } from '../../stores/app'
 import { useCurrentEntry } from '../../stores/connection'
 import { loadMarket, useLive } from '../../stores/live'
@@ -212,7 +214,7 @@ export const Facts = ({ items }: { items: (readonly [name: string, value: string
 /** `test`: on the page that shows a test on past data. */
 export const Disclaimer = ({ test }: { test?: boolean }) => (
   <p className="px-1.5 pt-4 text-xs leading-relaxed text-mute">
-    {test ? 'What worked on past data may not work again. This is not investment advice.' : 'Suggestions from fixed rules that have not been tested on past data, not investment advice.'} A stop does not guarantee the price you get out at. Charts by TradingView.
+    {test ? 'What worked on past data may not work again. This is not investment advice.' : `Suggestions from fixed rules, not investment advice. ${testedWords(STRATEGIES)}`} A stop does not guarantee the price you get out at. Charts by TradingView.
   </p>
 )
 

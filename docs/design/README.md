@@ -8,7 +8,7 @@ How Advofin looks, and the files to carry on designing from any computer. Every 
 ## See it
 
 - Open any file in `canvas/` in a browser. It works on its own (fonts need a connection).
-- Or open the canvas [Advofin design options](https://claude.ai/artifact/9SMiMK8RsdwVVkB9uxvUJv), page "Final", signed in to the owner's Claude account. It also still has the styles that were not chosen.
+- Or open the canvas [Advofin design](https://claude.ai/artifact/RSmue94umDK1okKFeWZgmu), signed in to the owner's Claude account: page "Final" has the screens below, page "Proposed" the new structure. An earlier canvas, "Advofin design options", also had the styles that were not chosen; on 1 Jan 2027 its link no longer opened.
 
 | Screen | Light | Dark |
 | --- | --- | --- |
@@ -17,6 +17,53 @@ How Advofin looks, and the files to carry on designing from any computer. Every 
 | Swing | [FinalSwing2](canvas/FinalSwing2.dc.html) | [FinalDarkSwing2](canvas/FinalDarkSwing2.dc.html) |
 | More | [FinalMore2](canvas/FinalMore2.dc.html) | [FinalDarkMore2](canvas/FinalDarkMore2.dc.html) |
 | Desktop | [FinalDesktop2](canvas/FinalDesktop2.dc.html) | [FinalDarkDesktop2](canvas/FinalDarkDesktop2.dc.html) |
+
+## Yardstick, the chosen direction, in the Sky colours
+
+Everything is one line against its yardstick. **[yardstick.md](yardstick.md) has every rule and its reason**: the investor, structure, taps, colour, type, parts, words, states. Canvas page "Yardstick"; `tools/draw_yard.py` draws it and runs the other two scripts first. Provisionally approved on 1 Jan 2027; the [plan](../plan.md#redesign-yardstick) has the order of building. **New UI work follows it.** The style and rules below describe the screens not yet rebuilt.
+
+- Explained: [Mine](canvas/YardMineWhy.dc.html), [a stock](canvas/YardStockWhy.dc.html), [the parts](canvas/YardParts.dc.html)
+- Lists: [Mine](canvas/YardMine.dc.html), [quiet day](canvas/YardQuiet.dc.html), [Watching](canvas/YardWatching.dc.html), [Market](canvas/YardMarket.dc.html), [Strategies](canvas/YardStrategies.dc.html), [Search](canvas/YardSearch.dc.html)
+- Deciding: [To do](canvas/YardTodo.dc.html), [at a stop](canvas/YardStop.dc.html), [before buying](canvas/YardBuy.dc.html), [recording a purchase](canvas/YardAdd.dc.html), [your decisions](canvas/YardYou.dc.html)
+- Pages: [a trade](canvas/YardStock.dc.html), [long-term stock](canvas/YardLong.dc.html), [strategy](canvas/YardStrategy.dc.html), [mutual fund](canvas/YardFund.dc.html), [ETF](canvas/YardEtf.dc.html), [full chart](canvas/YardChart.dc.html)
+- Finding: [a scan](canvas/YardScan.dc.html), [your own scan](canvas/YardScanEdit.dc.html), [a past test](canvas/YardTest.dc.html)
+- More deciding: [what if I sell](canvas/YardSell.dc.html), [gold and silver](canvas/YardMetals.dc.html), [a split or bonus](canvas/YardSplit.dc.html)
+- Settings and first use: [settings](canvas/YardSettings.dc.html), [accounts](canvas/YardAccounts.dc.html), [importing](canvas/YardImport.dc.html), [tax](canvas/YardTax.dc.html), [limits](canvas/YardLimits.dc.html), [prices and data](canvas/YardData.dc.html), [first opening](canvas/YardFirst.dc.html), [sign-in](canvas/YardCode.dc.html)
+- [Desktop](canvas/YardDesktop.dc.html). Every phone screen also has a dark one: the same name ending in `Dark`, on the canvas page "Yardstick, dark"
+
+## Three directions from scratch, not chosen
+
+Drawn on 1 Jan 2027 because the proposed structure below kept too much of the old design. Each has its own structure, navigation and look. Canvas page "From scratch"; `tools/draw_new.py` draws them (run it after `draw_next.py`).
+
+| Direction | Idea | Opening screen | A stock you own |
+|---|---|---|---|
+| Signal | One decision at a time; every stock drawn as a price between two others | [SignalNow](canvas/SignalNow.dc.html) | [SignalStock](canvas/SignalStock.dc.html) |
+| Agenda | A to-do list with dates | [AgendaDay](canvas/AgendaDay.dc.html) | [AgendaStock](canvas/AgendaStock.dc.html) |
+| Map | All you own in one picture, no tabs | [MapHome](canvas/MapHome.dc.html) | [MapStock](canvas/MapStock.dc.html) |
+
+Signal was developed furthest (canvas page "Signal"). Tabs: Now, Own, Markets, Strategies; search is at the top of each. Red is only for what needs the owner, dark for what the app does by itself, a dotted line and hollow dot for paper.
+
+| Signal screen | File | Needs |
+|---|---|---|
+| Markets | [SignalMarkets](canvas/SignalMarkets.dc.html) | Built, except the sector bars |
+| Now, with automatic and paper trades | [SignalMixed](canvas/SignalMixed.dc.html) | Phase 10, live orders, SIP assessment |
+| Own: stocks, funds, gold and silver | [SignalOwn](canvas/SignalOwn.dc.html) | Phase 8, SIP assessment |
+| A strategy: test, paper, real money | [SignalStrategy](canvas/SignalStrategy.dc.html) | Phase 10, live orders |
+| A mutual fund with a SIP | [SignalFund](canvas/SignalFund.dc.html) | SIP assessment |
+| An ETF, evaluated | [SignalEtf](canvas/SignalEtf.dc.html) | ETF worth and yearly cost |
+
+## Proposed structure, not chosen yet
+
+Drawn on 1 Jan 2027, when the features had outgrown the screens above. The style and rules stay; the navigation would become Today, Portfolio, Swing and Markets, with settings behind an icon at the top. `tools/draw_next.py` draws them.
+
+| Screen | Light | Dark |
+| --- | --- | --- |
+| Today, with things to do | [NextToday](canvas/NextToday.dc.html) | [NextDarkToday](canvas/NextDarkToday.dc.html) |
+| Today, when nothing needs you | [NextQuiet](canvas/NextQuiet.dc.html) | [NextDarkQuiet](canvas/NextDarkQuiet.dc.html) |
+| Portfolio | [NextPortfolio](canvas/NextPortfolio.dc.html) | [NextDarkPortfolio](canvas/NextDarkPortfolio.dc.html) |
+| Swing | [NextSwing](canvas/NextSwing.dc.html) | [NextDarkSwing](canvas/NextDarkSwing.dc.html) |
+| A stock you are in | [NextStock](canvas/NextStock.dc.html) | [NextDarkStock](canvas/NextDarkStock.dc.html) |
+| Markets | [NextMarkets](canvas/NextMarkets.dc.html) | [NextDarkMarkets](canvas/NextDarkMarkets.dc.html) |
 
 ## Style
 

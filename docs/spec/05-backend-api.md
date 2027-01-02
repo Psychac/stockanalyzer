@@ -17,7 +17,7 @@ Vercel functions under `app/api`. Public market data is in Vercel Blob. Private 
 | `GET /api/config`, `?id=` | Signed in | The latest version and the history, or one version |
 | `POST /api/config` | Signed in | Body `{base, note, change}`, with `{yaml}`, `{section, values}` or `{restore: id}` as the change. Saves a new version |
 | `POST /api/breeze/session`, `GET /api/breeze/history` | Signed in | Pass ICICI's login and daily history on |
-| `GET /api/breeze/holdings` | Signed in, with `TOTP_SECRET` and `BREEZE_SECRET_KEY` set | Signs and sends ICICI's `dematholdings` and `portfolioholdings`. Takes no parameters |
+| `GET /api/breeze/holdings` | Signed in, with `TOTP_SECRET` and `BREEZE_SECRET_KEY` set | Signs and sends ICICI's `dematholdings` and `portfolioholdings`. With `exchange` (NSE or BSE), `from` and `to`: its `trades` of those days instead. Takes nothing else |
 | `GET /api/breeze/ping` | The app itself | Says that the relay is there |
 | `/api/breeze/callback` | Anyone | Where ICICI returns to. Sends the browser into the app |
 

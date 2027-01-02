@@ -10,12 +10,13 @@ import { watchWords } from '../../domain/surveillance'
 import { sessionOpen } from '../../domain/time'
 import { isIntraday, rangesFor } from '../../domain/timeframes'
 import type { CandleSet } from '../../domain/types'
-import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords } from '../../domain/words'
+import { bestPlan, company, deliveryWords, entryOpen, planHeadline, planWords, testWords } from '../../domain/words'
 import { indexStats, isGauge } from '../../indices'
 import { averageOf } from '../../domain/holdings'
 import { followsOf, tradedADay } from '../../domain/funds'
 import { resultOf } from '../../domain/journal'
 import { kindOf } from '../../domain/tax'
+import { STRATEGIES } from '../../domain/trade'
 import { useConfig } from '../../stores/config'
 import { useHoldings } from '../../stores/holdings'
 import { useJournal } from '../../stores/journal'
@@ -249,6 +250,7 @@ function StockView({ set }: { set: CandleSet }) {
                   {words.first && `${words.first} `}{words.buy} Get out below <span className="text-down">{words.stop}</span>. Aim for <span className="text-up">{words.targets[0]}</span>{words.targets[1] ? `, then ${words.targets[1]}` : ''}.
                 </p>
                 <p className="mt-2.5 text-mute">{words.cost ?? `Your risk and position limits are too small for one ${lot ? `lot of ${lot.toLocaleString('en-IN')} shares` : 'share'} with this stop.`}{isSme(board) && !lot && ' Change the number of shares to whole lots before you order.'}</p>
+                <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{testWords(STRATEGIES.find(s => s.id === plan.strategyId)!)}</p>
                 {gap && <p className="mt-2 text-mute">A price can jump past the stop. Its worst opening in the last {rules.sizing.gapDays} sessions was {Math.abs(gap.pct).toFixed(1)}% down; that far below your stop, you would lose about {rupees(gap.lossPaise / 100)} with charges.</p>}
                 {high !== null && sizing!.shares > 0 && <Order plan={plan} id={id} high={high} shares={sizing!.shares} now={now} />}
                 {regime?.mood === 'caution' && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">The market is in Caution, so this plan risks {riskPct}% of your capital instead of {rules.sizing.riskPct}%.</p>}

@@ -68,7 +68,7 @@ Breeze needs this project's functions, so it works in dev and on Vercel, not on 
 
 ### Importing holdings from ICICI Direct
 
-ICICI only gives holdings to requests signed with the secret key of your Breeze app. That key could also sign orders, so it stays on the server, which uses it for two requests that read holdings.
+ICICI only gives holdings and trades to requests signed with the secret key of your Breeze app. That key could also sign orders, so it stays on the server, which uses it for three requests that only read: holdings, their cost, and your trades.
 
 1. Turn on the 6-digit code.
 2. Add `BREEZE_SECRET_KEY` to Vercel, mark it as sensitive, and deploy again.

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Candle } from './types'
 import type { TradePlan } from './trade'
-import { sizePosition } from './trade'
-import { bestPlan, breadthWords, company, entryOpen, holdOff, marketWords, planHeadline, planWords, say, stockNote } from './words'
+import { STRATEGIES, sizePosition } from './trade'
+import { bestPlan, breadthWords, company, entryOpen, holdOff, marketWords, planHeadline, planWords, say, stockNote, testWords, testedWords, watchRank } from './words'
 
 const DAY = 86_400_000
 const NOW = Date.parse('2026-12-24T18:00:00+05:30')
@@ -103,4 +103,28 @@ describe('plan in words', () => {
     expect(planWords(plan({ state: 'missed_entry' }), size(500_000), 1, 391, NOW)).toBeNull()
   })
   it('writes prices simply', () => expect([say(391.96), say(1420.4), say(374)]).toEqual(['₹392', '₹1,420', '₹374']))
+})
+
+describe('how a strategy did on past prices', () => {
+  const lost = { kind: 'Breakout', version: 1, tested: { version: 1, on: '2027-01-01', yearPct: -3.2, indexPct: 12 } }
+  const won = { kind: 'Rotation', version: 1, tested: { version: 1, on: '2027-01-01', yearPct: 14, indexPct: 12 } }
+  it('warns against real money only when it lost', () => {
+    expect(testWords(lost)).toBe('On past prices, Breakout plans lost 3.2% a year, while the Nifty 500 made 12.0%. Do not use them with real money.')
+    expect(testWords(won)).toBe('On past prices, Rotation plans made 14.0% a year, while the Nifty 500 made 12.0%.')
+  })
+  it('does not count for a later version', () => {
+    expect(testWords({ ...lost, version: 2 })).toBe('Breakout plans have not been tested on past prices.')
+    expect(testedWords([lost, { ...lost, kind: 'Pullback', version: 2 }, won])).toBe('Tested on past prices, Breakout plans lost money. Pullback plans have not been tested on past prices.')
+  })
+  it('is known for the strategies in use', () => {
+    expect(testedWords(STRATEGIES)).toBe('Tested on past prices, Breakout and Pullback plans lost money.')
+  })
+})
+
+describe('the order of followed stocks', () => {
+  it('puts an open entry your limits refuse before one that is forming, and rejected ones last', () => {
+    const r = { rejected: false, needsYou: false, open: false, forming: false }
+    const list = [{ ...r, rejected: true, open: true }, r, { ...r, forming: true }, { ...r, open: true }, { ...r, open: true, needsYou: true }]
+    expect(list.map(watchRank)).toEqual([4, 3, 2, 1, 0])
+  })
 })

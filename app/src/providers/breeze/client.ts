@@ -5,7 +5,7 @@ import { HELPER, HELPER_MISSING, helperHeaders, relayRefusal, type BreezeSession
 type FetchFn = (input: string, init?: RequestInit) => Promise<Response>
 
 /** Breeze allows 100 calls a minute and 5,000 a day; leave headroom on both. */
-const limiter = new RateLimiter(4, 80)
+export const limiter = new RateLimiter(4, 80)
 
 export interface BreezeRow {
   datetime: string

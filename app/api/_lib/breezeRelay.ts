@@ -9,18 +9,22 @@ import { hasSession, holdingsAllowed } from './auth.js'
  * so what is tested locally is what is deployed.
  *
  * It is stateless: the caller's own app key and session token pass through to ICICI and are never stored or logged. Because a
- * deployed copy is a public URL, it is deliberately narrow: four fixed ICICI endpoints that only read, whitelisted parameters,
+ * deployed copy is a public URL, it is deliberately narrow: five fixed ICICI endpoints that only read, whitelisted parameters,
  * same-origin callers only, and a sign-in (see auth.ts) when deployed.
  *
- * Reading holdings has to be signed with the secret key of the Breeze app (BREEZE_SECRET_KEY). That key could also sign orders, so
- * it stays here, is never sent or shown, and signs only the two requests written out below: nothing from the caller is in them.
+ * Reading holdings and trades has to be signed with the secret key of the Breeze app (BREEZE_SECRET_KEY). That key could also sign
+ * orders, so it stays here, is never sent or shown, and signs only the three requests written out below, each to a fixed address that
+ * only reads. All the caller can choose is the exchange and the days of the trade list, both checked.
  *
  * The underscore folder keeps Vercel from exposing this file as a route.
  */
 const SESSION = { hostname: 'api.icicidirect.com', path: '/breezeapi/api/v1/customerdetails' }
 const DATA = { hostname: 'breezeapi.icicidirect.com', path: '/api/v2/historicalcharts' }
 
-const HOLDINGS = { hostname: 'api.icicidirect.com', demat: '/breezeapi/api/v1/dematholdings', portfolio: '/breezeapi/api/v1/portfolioholdings' }
+const HOLDINGS = { hostname: 'api.icicidirect.com', demat: '/breezeapi/api/v1/dematholdings', portfolio: '/breezeapi/api/v1/portfolioholdings', trades: '/breezeapi/api/v1/trades' }
+
+/** A real day, as 2026-12-31. */
+const isDay = (v: string) => /^20\d\d-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v)
 
 /** Vercel's default function limit is 10 s; stay under it so errors come from us, not a platform timeout. */
 const TIMEOUT_MS = 9000
@@ -195,14 +199,14 @@ export function createRelay(o: RelayOptions = {}) {
     await forward(res, { hostname: DATA.hostname, path: `${DATA.path}?${out}`, method: 'GET', headers: { 'Content-Type': 'application/json', 'X-SessionToken': who.token, apikey: who.apikey } })
   }
 
-  /** What is in the demat account and what it cost. Takes no parameters. */
-  const holdings: Handler = async (req, res) => {
-    if (req.method !== 'GET') return refuse(res, 405, 'method', 'Use GET.')
-    if (!allowed(req, res, true)) return
+  /** Checks the caller, then gives what signs a request. Null when it was refused. */
+  function signer(req: IncomingMessage, res: ServerResponse) {
+    if (req.method !== 'GET') return refuse(res, 405, 'method', 'Use GET.'), null
+    if (!allowed(req, res, true)) return null
     const setup = o.holdings ?? { why: 'Holdings are only read on your own deployment, not in a local run.' }
-    if ('why' in setup) return refuse(res, 403, 'setup', setup.why)
+    if ('why' in setup) return refuse(res, 403, 'setup', setup.why), null
     const who = login(req)
-    if (!who) return refuse(res, 400, 'request', 'Session headers are required.')
+    if (!who) return refuse(res, 400, 'request', 'Session headers are required.'), null
     const timestamp = `${new Date(o.now?.() ?? Date.now()).toISOString().slice(0, 19)}.000Z`
     const signed = async (path: string, fields: object) => {
       const body = JSON.stringify(fields)
@@ -210,8 +214,27 @@ export function createRelay(o: RelayOptions = {}) {
       const { text } = await ask({ hostname: HOLDINGS.hostname, path, method: 'GET', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'X-Checksum': `token ${checksum}`, 'X-Timestamp': timestamp, 'X-AppKey': who.apikey, 'X-SessionToken': who.token } }, body)
       try { return JSON.parse(text) as unknown } catch { return { Success: null, Error: 'ICICI gave an answer that cannot be read.' } }
     }
+    return { signed, timestamp }
+  }
+
+  /** What is in the demat account and what it cost. With an exchange: what was bought and sold there. One address for both, as Vercel allows 12 functions. */
+  const holdings: Handler = async (req, res) => {
+    if (new URL(req.url ?? '', 'http://relay').searchParams.has('exchange')) return trades(req, res)
+    const s = signer(req, res)
+    if (!s) return
+    const { signed, timestamp } = s
     const [demat, portfolio] = await Promise.all([signed(HOLDINGS.demat, {}), signed(HOLDINGS.portfolio, { exchange_code: 'NSE', from_date: '2000-01-01T06:00:00.000Z', to_date: timestamp })])
     send(res, 200, { demat, portfolio })
+  }
+
+  /** What was bought and sold from one day to another on one exchange. */
+  const trades: Handler = async (req, res) => {
+    const s = signer(req, res)
+    if (!s) return
+    const q = new URL(req.url ?? '', 'http://relay').searchParams
+    const exchange = q.get('exchange') ?? '', from = q.get('from') ?? '', to = q.get('to') ?? ''
+    if ([...q.keys()].length !== 3 || !['NSE', 'BSE'].includes(exchange) || !isDay(from) || !isDay(to) || from > to) return refuse(res, 400, 'request', 'Give exchange (NSE or BSE), from and to.')
+    send(res, 200, await s.signed(HOLDINGS.trades, { from_date: `${from}T06:00:00.000Z`, to_date: `${to}T06:00:00.000Z`, exchange_code: exchange, product_type: '', action: '', stock_code: '' }))
   }
 
   /**

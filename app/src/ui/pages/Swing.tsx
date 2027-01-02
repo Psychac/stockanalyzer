@@ -21,7 +21,7 @@ import { Change, Disclaimer, Icon, PageTitle, Pass, Progress, Score, Segmented, 
 import { MoodCard } from '../components/MoodCard'
 import { ScannerBuilder } from '../components/ScannerBuilder'
 import { dateTime, dayLong, price } from '../format'
-import { useWide } from '../hooks'
+import { usePrices, useTradeAlerts, useWide } from '../hooks'
 
 type Universe = 'watchlist' | 'NSE' | 'BSE' | 'ALL'
 const recall = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
@@ -31,9 +31,11 @@ const remember = (key: string, v: string) => { try { localStorage.setItem(key, v
 function JournalLink() {
   const trades = useJournal(s => s.trades)
   const open = trades.filter(t => resultOf(t).left > 0).length
+  const stops = useTradeAlerts().filter(a => a.kind === 'stop').length
+  usePrices()
   return (
     <button className="card mt-3 flex w-full items-center gap-3 text-left" onClick={() => go('swing', 'journal')}>
-      <span className="min-w-0 flex-1"><span className="card-title block">Your trades</span><span className="note block">{trades.length ? `${open} open, ${trades.length - open} finished` : 'Keep a record of what you take, and see if it works'}</span></span>
+      <span className="min-w-0 flex-1"><span className="card-title block">Your trades</span><span className="note block">{trades.length ? `${open} open, ${trades.length - open} finished` : 'Keep a record of what you take, and see if it works'}</span>{stops > 0 && <span className="mt-0.5 block text-sm font-semibold text-warn">{stops} at or below {stops === 1 ? 'its stop' : 'their stops'}</span>}</span>
       <Icon name="next" className="size-5 text-mute" />
     </button>
   )

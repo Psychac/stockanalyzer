@@ -9,7 +9,7 @@ import { istDate } from '../domain/time'
 import { marketRegime, type Regime } from '../domain/regime'
 import { worstOpening } from '../domain/buying'
 import type { Bet } from '../domain/bets'
-import { bookOf, type Book } from '../domain/journal'
+import { bookOf, resultOf, tradeAlert, type Book } from '../domain/journal'
 import { holdingDue, tradeDue, type Due } from '../domain/ownSplits'
 import type { Position } from '../domain/holdings'
 import type { Trade } from '../../api/_lib/private/records'
@@ -20,7 +20,7 @@ import { followsOf, tradedADay, type Fund } from '../domain/funds'
 import { isFund, isListedFund } from '../domain/isFund'
 import { applyRules, type RuleInput, type Ruled } from '../domain/rules'
 import { circuitLock } from '../domain/circuit'
-import { bestPlan, entryOpen, holdOff, stockNote } from '../domain/words'
+import { bestPlan, entryOpen, holdOff, stockNote, watchRank } from '../domain/words'
 import { useConfig } from '../stores/config'
 import { followedExchanges, useHoldings } from '../stores/holdings'
 import { useJournal } from '../stores/journal'
@@ -117,6 +117,26 @@ export function useTrends(): Trending[] {
 /** A split or bonus this holding, or open trade, does not follow yet. The published prices know of them; those of a broker do not. */
 export const splitOf = (p: Position): Due | null => holdingDue(p, marketSet(p.instrumentId)?.events, useConfig.getState().values.bets.splitPct)
 export const tradeSplitOf = (t: Trade): Due | null => tradeDue(t, marketSet(t.instrumentId)?.events, useConfig.getState().values.bets.splitPct)
+export interface TradeAlert { t: Trade; kind: 'stop' | 'target'; last: number; at: number }
+/** Open trades whose latest price calls for something: stops before targets, real money before paper. Real prices only. */
+export function useTradeAlerts(): TradeAlert[] {
+  const trades = useJournal(s => s.trades)
+  // What heldSet and tradeSplitOf read.
+  const sets = useLive(s => s.sets)
+  const extras = useLive(s => s.extras)
+  const counts = useMarket(s => s.market.counts)
+  return useMemo(() => {
+    const found = trades.flatMap((t): TradeAlert[] => {
+      const last = resultOf(t).left > 0 ? heldSet(t.instrumentId)?.candles.at(-1) : undefined
+      // Until it follows a split, its stop is one for the old shares.
+      const kind = last && !tradeSplitOf(t) ? tradeAlert(t, last.c, istDate(last.t)) : null
+      return last && kind ? [{ t, kind, last: last.c, at: last.t }] : []
+    })
+    const rank = (a: TradeAlert) => (a.kind === 'stop' ? 0 : 2) + (a.t.account === 'real' ? 0 : 1)
+    return found.sort((a, b) => rank(a) - rank(b))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trades, sets, extras, counts])
+}
 /** The holdings and open trades that wait for an answer about one. */
 export function useSplitsDue(): { id: string; name: string; due: Due }[] {
   const positions = useHoldings(s => s.positions)
@@ -285,7 +305,7 @@ export function useWatchRows(): WatchRow[] {
         note: `${stockNote(plan, plan?.kind ?? '', c, now)}${wait ? `, but ${wait}` : ''}`, needsYou: open && !wait && item.status !== 'rejected',
       }
     })
-    const rank = (r: WatchRow) => (r.item.status === 'rejected' ? 3 : r.needsYou ? 0 : r.plan?.state === 'setup_forming' ? 1 : 2)
+    const rank = (r: WatchRow) => watchRank({ rejected: r.item.status === 'rejected', needsYou: r.needsYou, open: !!r.plan && entryOpen(r.plan, now), forming: r.plan?.state === 'setup_forming' })
     return rows.sort((a, b) => rank(a) - rank(b))
     // sets, extras and counts are what setFor reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
