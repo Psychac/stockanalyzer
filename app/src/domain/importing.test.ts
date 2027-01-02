@@ -52,7 +52,15 @@ describe('importing holdings', () => {
       expect(c.old).toHaveLength(1)
       expect(kinds([row('A', 6)], trades, trades)).toEqual([['A', 'same', 6, true]])
       // Also when the trades cannot be read the next time, and the broker's average differs.
-      expect(kinds([row('A', 6, 99)], [], trades)).toEqual([['A', 'same', 6, false]])
+      expect(kinds([row('A', 6, 9_900)], [], trades)).toEqual([['A', 'same', 6, false]])
+    })
+    it('corrects an earlier import whose cost was wrong, and never takes trades far from the average of the broker', () => {
+      const wrong = [buy('A', 5, { amountPaise: 250_000 })], right = [buy('A', 5)]
+      expect(withTrades([row('A', 5)], right, wrong)).toMatchObject([{ kind: 'dated', amountPaise: 50_000 }])
+      expect(kinds([row('A', 5)], wrong)).toEqual([['A', 'new', 5, false]])
+      expect(withTrades([row('A', 5)], wrong, wrong)).toMatchObject([{ kind: 'changed', amountPaise: 50_000 }])
+      // After a demerger the broker may still show the old cost.
+      expect(kinds([row('A', 5, 32_000)], [buy('A', 5, { id: 'breeze:A:2025-10-14:from:0' })])).toEqual([['A', 'new', 5, true]])
     })
     it('keeps what was entered by hand while the number of shares agrees', () => {
       expect(kinds([row('A', 10)], [buy('A', 10)], [entry('A', 'buy', 10, 5)])).toEqual([['A', 'same', 10, true]])

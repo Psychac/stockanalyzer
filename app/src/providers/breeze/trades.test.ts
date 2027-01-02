@@ -9,9 +9,9 @@ const ROW = { book_type: 'Trade-Book', trade_date: '05-Feb-2025', stock_code: 'I
 const session: BreezeSession = { appKey: 'KEY', sessionToken: 'T', userId: 'U', streamToken: 'S', obtainedAt: 0, expiresAt: Number.MAX_SAFE_INTEGER }
 
 describe('the trade list', () => {
-  it('reads a row, leaves out options and counts what it cannot read', () => {
-    expect(parseTrades([ROW, { ...ROW, action: 'Sell', quantity: '1,200' }, { ...ROW, expiry_date: '27-Feb-2025' }, { ...ROW, trade_date: 'soon' }, { ...ROW, quantity: '0' }])).toEqual({
-      trades: [{ code: 'ITC', side: 'buy', date: '2025-02-05', quantity: 1, amountPaise: 45_220, chargesPaise: 175 }, { code: 'ITC', side: 'sell', date: '2025-02-05', quantity: 1200, amountPaise: 54_264_000, chargesPaise: 175 }],
+  it('reads a row, whose cost is for all its shares, leaves out options and counts what it cannot read', () => {
+    expect(parseTrades([ROW, { ...ROW, action: 'Sell', quantity: '5', average_cost: '7,900.00' }, { ...ROW, expiry_date: '27-Feb-2025' }, { ...ROW, trade_date: 'soon' }, { ...ROW, quantity: '0' }])).toEqual({
+      trades: [{ code: 'ITC', side: 'buy', date: '2025-02-05', quantity: 1, amountPaise: 45_220, chargesPaise: 175 }, { code: 'ITC', side: 'sell', date: '2025-02-05', quantity: 5, amountPaise: 790_000, chargesPaise: 175 }],
       unread: 2,
     })
   })

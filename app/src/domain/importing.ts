@@ -1,5 +1,6 @@
 import type { Entry } from '../../api/_lib/private/records.js'
 import type { Position } from './holdings.js'
+import { hasParted } from './tradeHistory.js'
 
 /** One holding as a broker reports it. */
 export interface BrokerRow {
@@ -30,6 +31,13 @@ export interface ImportChange extends Stock {
   history?: Position
 }
 
+/** Trades whose average is not even near the broker's own are misread. Smaller differences are normal: sales, charges and demergers are counted in several ways. */
+const farOff = (p: Position, averagePaise: number | null) => {
+  if (averagePaise === null || !p.quantity || hasParted(p)) return false
+  const ratio = p.costPaise / p.quantity / averagePaise
+  return ratio > 2 || ratio < 0.5
+}
+
 /** The same things done, whenever they were written down. */
 function alike(a: Entry[], b: Entry[]) {
   const facts = (list: Entry[]) => list.map(e => [e.id, e.side, e.date, e.quantity, e.per, e.costPct, e.amountPaise, e.chargesPaise].join()).sort().join(';')
@@ -52,7 +60,7 @@ function merged(rows: MatchedRow[]): MatchedRow[] {
 /**
  * What importing would change in one account. Entries made by hand know the dates, which brokers leave out, so they are kept as
  * long as they add up to the same number of shares. `source` is what marks the entries of earlier imports. `histories` are the stocks as the
- * broker's trades have them (tradeHistory.ts). One is only used when it leads to exactly the shares that are there.
+ * broker's trades have them (tradeHistory.ts). One is only used when it leads to exactly the shares that are there, at a cost that can be right.
  */
 export function planImport(rows: MatchedRow[], held: Position[], source: string, histories: Map<string, Position> = new Map()): ImportChange[] {
   const byHand = (p: Position) => p.entries.some(e => e.source !== source && e.source !== 'split' && e.source !== 'bonus')
@@ -60,7 +68,7 @@ export function planImport(rows: MatchedRow[], held: Position[], source: string,
   const out = merged(rows).map(({ instrumentId, name, isin, quantity, averagePaise }): ImportChange => {
     const p = before.get(instrumentId), h = histories.get(instrumentId)
     before.delete(instrumentId)
-    if (h && h.quantity === quantity && !h.short) {
+    if (h && h.quantity === quantity && !h.short && !farOff(h, averagePaise)) {
       const agrees = !!p && p.quantity === quantity && !p.short
       const kind = !p ? 'new' : !agrees ? 'changed' : byHand(p) || alike(p.entries, h.entries) ? 'same' : 'dated'
       return { kind, instrumentId, name, isin, quantity, amountPaise: h.costPaise, was: p?.quantity ?? 0, old: p?.entries ?? [], history: h }
@@ -72,7 +80,8 @@ export function planImport(rows: MatchedRow[], held: Position[], source: string,
     if (p.quantity !== quantity || p.short > 0) return { ...base, kind: 'changed' }
     // Trades imported before know more than the average does.
     const imported = p.entries.every(e => e.source === source && e.side === 'held')
-    return { ...base, kind: imported && amountPaise !== null && amountPaise !== p.costPaise ? 'changed' : 'same' }
+    const wrong = imported ? amountPaise !== null && amountPaise !== p.costPaise : !byHand(p) && farOff(p, averagePaise)
+    return { ...base, kind: wrong ? 'changed' : 'same' }
   })
   const listed = new Set(rows.map(r => r.instrumentId))
   for (const h of histories.values()) {
