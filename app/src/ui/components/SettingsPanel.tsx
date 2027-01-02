@@ -34,7 +34,7 @@ function Scanners() {
           <h3 className="font-semibold">Which stocks</h3>
           <p className="note mt-0.5">For every scan, your own scanners included. SME stocks trade in fixed lots, often with few buyers. Trade-for-trade stocks cannot be sold on the day you buy them. A stock that closed at its price limit may have nobody on the other side. Stocks under surveillance (ASM, GSM or ESM) are ones an exchange warns about. The list is NSE&rsquo;s, so for a stock only on BSE the status is not known.</p>
           {(['includeSme', 'includeWatched', 'includeUnchecked', 'skipT2t', 'skipLocked'] as const).map(k => (
-            <label key={k} className="flex min-h-11 items-center gap-2.5 text-sm">
+            <label key={k} className="flex min-h-11 items-center gap-2.5 text-small">
               <input type="checkbox" className="size-5 accent-ink" checked={draft[k]} onChange={e => patch({ [k]: e.target.checked })} />
               {NAMES[k]}
             </label>
@@ -46,7 +46,7 @@ function Scanners() {
           <div className="grid gap-x-4 sm:grid-cols-2">
             {RANKING.map(k => (
               <label key={k} className="block">
-                <span className="flex justify-between text-[13px]"><span>{NAMES[k]}</span><span>{draft.ranking[k]}</span></span>
+                <span className="flex justify-between text-small"><span>{NAMES[k]}</span><span>{draft.ranking[k]}</span></span>
                 <input type="range" min={0} max={5} step={1} value={draft.ranking[k]} className="h-11 w-full accent-ink" onChange={e => patch({ ranking: { ...draft.ranking, [k]: Number(e.target.value) } })} />
               </label>
             ))}
@@ -85,12 +85,12 @@ function Indices() {
   const swap = (i: number) => set(indices.map((x, n) => (n === i ? indices[i - 1] : n === i - 1 ? indices[i] : x)))
   return (
     <section className="card mt-3 space-y-4">
-      <div><h2 className="card-title">Indices</h2><p className="note mt-1">Shown on Markets in this order. A new one appears after the next update of the market data.</p></div>
+      <div><h2 className="card-title">Indices</h2><p className="note mt-1">Shown under Market in this order. A new one appears after the next update of the market data.</p></div>
       <DraftForm form={form}>
         <ul>
           {indices.map((ix, i) => (
             <li key={ix.id} className="flex min-h-12 items-center gap-1">
-              <span className="min-w-0 flex-1"><span className="font-semibold">{ix.name}</span> <span className="text-[13px] text-mute">{ix.id.slice(0, 3)}{NEEDED.has(ix.id) && ', always kept'}</span></span>
+              <span className="min-w-0 flex-1"><span className="font-semibold">{ix.name}</span> <span className="text-small text-quiet">{ix.id.slice(0, 3)}{NEEDED.has(ix.id) && ', always kept'}</span></span>
               {i > 0 && <button type="button" className="btn-text px-2" aria-label={`Move ${ix.name} up`} onClick={() => swap(i)}>Up</button>}
               {!NEEDED.has(ix.id) && <button type="button" className="btn-text px-2" aria-label={`Remove ${ix.name}`} onClick={() => set(indices.filter(x => x !== ix))}>Remove</button>}
             </li>
@@ -151,13 +151,13 @@ function History() {
   return (
     <section className="card mt-3 space-y-3">
       <div><h2 className="card-title">Earlier versions</h2><p className="note mt-1">Every save is kept, for all your devices. Restoring one brings back all its settings.</p></div>
-      {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-up' : 'text-down'}`}>{msg.text}</p>}
+      {msg && <p role="status" className={`text-small ${msg.ok ? 'text-ink' : 'font-semibold text-ink'}`}>{msg.text}</p>}
       {versions?.length === 0 && <p className="note">Nothing saved yet. The app is using its built-in values.</p>}
       <ul className="max-h-96 space-y-2 overflow-y-auto">
         {versions?.map(v => (
           <li key={v.id} className="inset flex items-center gap-3">
-            <div className="min-w-0 flex-1 text-[13px]"><p className="font-semibold break-words">{v.note || 'Settings changed'}</p><p className="text-mute">Version {v.id}, {dateTime(Date.parse(v.createdAt))}</p></div>
-            {v.id === version ? <span className="text-[13px] text-up">In use</span> : <button className="btn-text" disabled={busy} onClick={() => void restore(v.id)}>Restore</button>}
+            <div className="min-w-0 flex-1 text-small"><p className="font-semibold break-words">{v.note || 'Settings changed'}</p><p className="text-quiet">Version {v.id}, {dateTime(Date.parse(v.createdAt))}</p></div>
+            {v.id === version ? <span className="text-small font-semibold">In use</span> : <button className="btn-text" disabled={busy} onClick={() => void restore(v.id)}>Restore</button>}
           </li>
         ))}
       </ul>

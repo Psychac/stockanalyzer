@@ -40,6 +40,7 @@ export async function openDb(url: string, authToken?: string): Promise<Client> {
   // Added on 31 Dec 2026. Older databases have the table without it.
   const { rows } = await db.execute('PRAGMA table_info(entries)')
   if (!rows.some(r => r.name === 'per')) await db.execute('ALTER TABLE entries ADD COLUMN per INTEGER')
+  if (!rows.some(r => r.name === 'cost_pct')) await db.execute('ALTER TABLE entries ADD COLUMN cost_pct REAL')
   return db
 }
 

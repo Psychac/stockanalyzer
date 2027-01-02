@@ -1,20 +1,59 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist/index.css";
+@import "@fontsource/anek-latin/400.css";
+@import "@fontsource/anek-latin/600.css";
 
-/* The look is described in docs/design/README.md. Each colour is light, then dark; `color-scheme` on the root picks one. */
+/*
+ * Every colour, size, weight and corner of the app, by meaning. What each one means and why: docs/design/yardstick.md, sections 6 to 8.
+ * Tailwind's own lists are emptied first, so a class outside this one does nothing; src/ui/tokens.test.ts says so.
+ * Each colour is light, then dark; `color-scheme` on the root picks one.
+ */
 @theme {
-  --color-bg: light-dark(#f5f5f3, #0f1012);
-  --color-panel: light-dark(#ffffff, #1a1c1f);
-  --color-soft: light-dark(#ebebe7, #26292d);
-  --color-line: light-dark(#e3e3df, #2c2f33);
-  --color-ink: light-dark(#15171a, #f3f3f0);
-  --color-on-ink: light-dark(#ffffff, #0f1012);
-  --color-mute: light-dark(#5b6068, #a0a4aa);
-  --color-up: light-dark(#0a7544, #3fd08f);
-  --color-down: light-dark(#b93329, #ff8080);
-  --color-hint: light-dark(#fbf4dd, #26231b);
-  --color-warn: light-dark(#7d5600, #e9c46a);
-  --font-sans: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-*: initial;
+  --color-page: light-dark(#fbfcfd, #0f161d);
+  --color-chart: light-dark(#e0eaf3, #182330);
+  --color-soft: light-dark(#ebf1f6, #1f2c3a);
+  --color-line: light-dark(#d5dfe8, #2a3948);
+  --color-under: light-dark(#d0dde8, #121b25);
+  --color-ink: light-dark(#14212e, #e5edf4);
+  --color-on-ink: light-dark(#fbfcfd, #0f161d);
+  --color-quiet: light-dark(#4a5967, #a0b0bf);
+  /* Ahead of the yardstick, and behind it. Also a rise and a fall, a check passed and failed. Never a button, link or message. */
+  --color-ahead: light-dark(#1d5c94, #85bdf0);
+  --color-behind: light-dark(#8c4c12, #eeb072);
+  --color-ahead-fill: light-dark(#9cc6ea, #35699a);
+  --color-behind-fill: light-dark(#f3c898, #9c6731);
+  --color-yard: light-dark(#687a8b, #7d90a2);
+  /* A stop was hit. Nothing else is red. */
+  --color-stop: light-dark(#b8322a, #ae332b);
+  --color-on-stop: #ffffff;
+  --color-stop-text: light-dark(#b8322a, #f2968a);
+
+  /* Over the page, behind a sheet. */
+  --color-veil: light-dark(rgb(20 33 46 / 0.45), rgb(0 0 0 / 0.6));
+
+  /* In rem, so they follow the text size set on the phone. */
+  --text-*: initial;
+  --text-big: min(2.625rem, 20vw); /* 42/44. Very large text stays inside the page. */
+  --text-big--line-height: 1.05;
+  --text-big--letter-spacing: -0.02em;
+  --text-do: 1.75rem; /* 28/32 */
+  --text-do--line-height: 2rem;
+  --text-do--letter-spacing: -0.01em;
+  --text-say: 1.3125rem; /* 21/28 */
+  --text-say--line-height: 1.75rem;
+  --text-read: 1.0625rem; /* 17/24 */
+  --text-read--line-height: 1.5rem;
+  --text-small: 0.9375rem; /* 15/20 */
+  --text-small--line-height: 1.25rem;
+
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
+  --radius-*: initial;
+  --radius-xl: 12px;
+  --shadow-*: initial;
+  --animate-*: initial;
+  --font-sans: "Anek Latin", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
   --breakpoint-wide: 64rem;
 }
@@ -26,12 +65,11 @@
 html, body, #root { height: 100%; }
 body {
   margin: 0;
-  background: var(--color-bg);
+  background: var(--color-page);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.4;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--text-read);
+  line-height: var(--text-read--line-height);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
@@ -42,32 +80,39 @@ button, summary, select, [type="checkbox"] { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 
 @layer components {
-  .card { @apply min-w-0 rounded-[18px] bg-panel p-[18px]; }
-  .card-title { @apply text-lg font-semibold leading-tight; }
+  /* A part of a page. No box: space divides. */
+  .card { @apply min-w-0 py-3; }
+  .card-title { @apply text-say font-semibold; }
   .inset { @apply rounded-xl bg-soft p-3; }
-  .btn { @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-soft px-4 text-sm font-semibold text-ink transition active:scale-[0.98] disabled:opacity-45; }
+  /* Something to know before you go on. */
+  .notice { @apply rounded-xl bg-soft px-4 py-3; }
+  .btn { @apply inline-flex min-h-13 items-center justify-center gap-2 rounded-xl bg-soft px-4 text-read font-semibold text-ink disabled:opacity-45; }
+  /* On a quiet box, a quiet button takes the colour of the page. */
+  :is(.notice, .inset, .bg-soft) .btn:not(.btn-primary, .btn-stop) { @apply bg-page; }
+  /* The dark one: at most one on a screen. */
   .btn-primary { @apply bg-ink text-on-ink; }
-  .btn-text { @apply inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4; }
-  .icon-btn { @apply grid size-11 shrink-0 place-items-center rounded-full; }
-  /* Drawn small, but the area that takes the tap is 44 px high. */
-  .pill { @apply inline-flex min-h-11 shrink-0 items-center text-[13px] font-semibold whitespace-nowrap; }
-  .pill > span { @apply rounded-full bg-soft px-[11px] py-[7px] text-mute transition-colors; }
-  .pill[aria-pressed="true"] > span { @apply bg-ink text-on-ink; }
-  .tag { @apply inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-0.5 text-[13px] text-mute; }
-  .field { @apply min-h-11 w-full rounded-xl border border-mute/70 bg-panel px-3 text-base text-ink outline-none focus:border-ink sm:text-sm; }
-  textarea.field { @apply py-2.5; }
-  .label { @apply text-[13px] text-mute; }
-  .row { @apply flex w-full min-h-16 items-center gap-3 text-left; }
-  .note { @apply text-[13px] leading-snug text-mute; }
+  .btn-stop { @apply bg-stop text-on-stop; }
+  .btn-text { @apply inline-flex min-h-11 items-center font-semibold underline decoration-2 underline-offset-4; }
+  .icon-btn { @apply grid size-11 shrink-0 place-items-center rounded-xl; }
+  .pill { @apply inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-soft px-3 text-small whitespace-nowrap; }
+  /* One that is on or off has its fill only when on. */
+  .pill[aria-pressed="true"] { @apply font-semibold; }
+  .pill[aria-pressed="false"] { @apply bg-transparent; }
+  .tag { @apply inline-flex items-center gap-1 rounded-xl bg-soft px-3 py-1 text-small; }
+  .field { @apply min-h-13 w-full rounded-xl border-2 border-yard bg-page px-3 text-read text-ink outline-none focus:border-ink; }
+  textarea.field { @apply py-3; }
+  .label { @apply block text-small text-quiet; }
+  .row { @apply flex w-full min-h-15 items-center gap-3 text-left; }
+  .note { @apply text-small text-quiet; }
 }
 
 .no-bar { scrollbar-width: none; }
 .no-bar::-webkit-scrollbar { display: none; }
 
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.rise { animation: rise 0.25s ease both; }
-@keyframes breathe { 50% { opacity: 0.55; } }
-.skeleton { background: var(--color-soft); border-radius: 18px; animation: breathe 1.6s infinite ease-in-out; }
+/* Only what comes over the page moves. */
+@keyframes rise { from { transform: translateY(100%); } to { transform: none; } }
+.rise { animation: rise 0.2s ease-out both; }
+.skeleton { background: var(--color-line); border-radius: 12px; }
 
 .safe-b { padding-bottom: max(env(safe-area-inset-bottom), 10px); }
 

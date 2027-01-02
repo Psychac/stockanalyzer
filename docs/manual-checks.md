@@ -34,7 +34,7 @@ Touch, swipe, Back, smooth scrolling, light and dark, and sync between two devic
 ## C. Groww and ICICI apps
 
 - [ ] **[Claude]** **ICICI import.** Before you save, compare every stock, its shares and its average price with the ICICI app. Any stock it did not recognise: ______
-- [ ] **Purchase dates check.** Log in to Breeze, then More → Price source → **Run check** under Purchase dates check. It takes a few minutes and saves nothing. Oldest trade: ______ Stocks explained: ____ of ____ Not explained: ______
+- [ ] **Dates from ICICI.** Mine → **Import from ICICI Direct**, and wait about two minutes. Open a few stocks in the preview and compare the trades with ICICI's transaction history. Tata Motors should show 38 shares with the dates of the old ones. Then save. Wrong or missing: ______
 - [ ] **[Claude]** **Import again.** Give an imported stock its purchase date, then import once more: nothing changes, and the date stays.
 - [ ] **[Claude]** **Add one Groww stock** by hand. Value and gain match the Groww app.
 - [ ] **[Claude]** **Paste a list** of your Groww holdings. Compare the preview with the Groww app before you save.
@@ -44,24 +44,24 @@ Touch, swipe, Back, smooth scrolling, light and dark, and sync between two devic
 
 ## D. Your own judgement
 
-- [ ] **Limits.** More → Risk and sizing: 5 open trades, 2% at risk, 3% lost in a month, a pause 10% below your best, 10% of your money in swing trades. The capital is what you really plan to trade with.
+- [ ] **Limits.** Settings → Risk and sizing: 5 open trades, 2% at risk, 3% lost in a month, a pause 10% below your best, 10% of your money in swing trades. The capital is what you really plan to trade with.
 - [ ] **Large holdings.** Warnings above 12% in a stock and 30% in a sector suit you.
-- [ ] **Groups.** Mark the stocks you hold as trades as Swing. Portfolio → Groups then shows how your money is divided, on both devices.
+- [ ] **Groups.** Mark the stocks you hold as trades as Swing. Mine → Groups then shows how your money is divided, on both devices.
 - [ ] **Sectors.** They make sense. A stock under "Sector not known" that matters to you: ______
 - [ ] **Gold and silver.** Enter what you usually buy each week. Every such fund is counted, and the amount goes down once you enter this week's purchase.
-- [ ] **Charges.** Compare the contract note of a delivery trade with More → Risk and sizing. The broker you will use for swing trades: ______
+- [ ] **Charges.** Compare the contract note of a delivery trade with Settings → Risk and sizing. The broker you will use for swing trades: ______
 
 ## E. On a trading day
 
 With ICICI Breeze connected:
 
 - [ ] **[Claude]** **Morning.** The chip at the top says Pre-open from 09:00 and Open from 09:15.
-- [ ] **[Claude]** **Live portfolio.** Portfolio says Live with the time, and the value and day's change match the ICICI app. BSE holdings stay at their last close, and the page says how many are live.
+- [ ] **[Claude]** **Live portfolio.** Mine says Live with the time, and the value and day's change match the ICICI app. BSE holdings stay at their last close, and the page says how many are live.
 
 ## F. Only when it happens
 
-- [ ] **A stock you own has a split or bonus.** Portfolio asks about it. Check the new number of shares with your broker before you say yes.
-- [ ] **A week without changes.** Portfolio asks whether the Groww account is still right. Tap Nothing changed: it goes away on the other device too.
+- [ ] **A stock you own has a split or bonus.** Mine asks about it. Check the new number of shares with your broker before you say yes.
+- [ ] **A week without changes.** Mine asks whether the Groww account is still right. Tap Nothing changed: it goes away on the other device too.
 - [ ] **A stock bought a year ago** becomes long-term the day after 12 full months.
 - [ ] **A weak holding is named.** Compare its close, 200-day average and 52-week high with another site. *(None on 1 Jan 2027.)*
 - [ ] **Two or more real trades are open.** The number of separate bets makes sense, for example for two banks.

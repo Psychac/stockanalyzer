@@ -4,38 +4,64 @@ A personal, mobile-first app for Indian shares on NSE and BSE, for one user. **I
 
 ## 1.1 Navigation
 
-Four destinations, in a bar at the bottom on a phone and at the top on a wide screen (from 64rem).
+Four lists, from your money outwards, in a bar at the bottom on a phone and at the top on a wide screen (from 64rem).
 
 | Address | Page |
 | --- | --- |
-| `#/markets` | The day, your stocks, the whole market |
-| `#/markets/funds` | Every ETF in the NSE data, by kind |
+| `#/mine` | What you hold, and how it is divided. The app opens here |
+| `#/mine/trades` | Your trades with real money |
+| `#/mine/metals` | Gold and silver: what to buy this week |
+| `#/watching` | The stocks and indices you follow |
+| `#/market` | The day, the mood, the whole market |
+| `#/market/scans` | Scanners and their results |
+| `#/market/funds` | Every ETF in the NSE data, by kind |
+| `#/strategies` | Each strategy's result on past prices |
+| `#/strategies/test` | Test the strategies |
+| `#/strategies/paper` | Your trades on paper |
 | `#/stock/NSE:RELIANCE` | The one page for any stock, ETF or index |
-| `#/portfolio` | What you hold, and how it is divided |
-| `#/portfolio/metals` | Gold and silver: what to buy this week |
-| `#/swing` | Scanners and their results |
-| `#/swing/journal` | Your trades |
-| `#/swing/test` | Test the strategies |
-| `#/more`, `#/more/<section>` | `devices`, `tax`, `data`, `source`, `sizing`, `config`, `appearance`, `backup` |
+| `#/settings`, `#/settings/<section>` | `devices`, `tax`, `data`, `source`, `sizing`, `config`, `appearance`, `backup` |
 
-- On a phone, search opens from the icon at the top. On a wide screen it is always there, and Markets shows the list on the left with the chosen stock on the right.
-- Back returns to the page you came from, at the place you left it.
-- Old addresses still open: `dashboard`, `shortlist` and `charts` go to Markets, `discover` to Swing, `settings` to More.
+- **Search** is beside the lists on a phone and opens over the page. On a wide screen it is always there, at the top.
+- **Settings** is the icon at the top right of Mine; on a wide screen it is always there.
+- A list opens where you left it. Tapping it again goes to its top. Back returns to the page you came from, at the place you left it.
+- A stock belongs to the list it was opened from. On a wide screen that list stays on the left, with the stock on the right.
+- Old addresses still open their new page (`MOVED` in `src/stores/nav.ts`).
 - The top line always says which day the prices are from, or that they are live or demo.
 
-## 1.2 Markets
+### What needs you
+
+One line above the lists, on the four lists only: the most urgent thing and how many wait behind it. Red only for a stop that was hit. Nothing due: no line, and Mine says "Nothing needs you today." Tapping it opens all of them over the list: the first with its figures and buttons, the others as rows that lead to where each is decided.
+
+| In this order | When |
+| --- | --- |
+| Stop | The latest price of an open trade is at or below its stop. Real money before paper |
+| Split or bonus | A holding or open trade does not follow it yet |
+| Open entry | An entry your rules allow is open on a stock you follow |
+| Target | An open trade is at its next target |
+| Gold and silver | Something is left to buy this week |
+| Account | One kept by hand was last updated 7 days ago or more |
+
+Each is a file in `src/ui/todo/`, listed in its `index.ts`. They use real prices only, also while the rest of the app shows demo ones.
+
+## 1.2 Watching and Market
+
+### Watching
+
+- **First sentence.** On how many of the stocks you follow an entry is open.
+- **Open entries.** Only there when an entry your rules allow is open now on a stock you follow. Up to three, with the entry and stop. Never for a stock under surveillance or one that looks stuck at its upper limit; its line in the list says so instead.
+- **The list.** The stocks and indices you follow, open entries first (those your rules allow before those they refuse), then setups that are forming, filtered by group: Watching, Researching, Ready to plan, Rejected. Each row has a plain note, a 30-day line, the price and the day's change. Swiping a row left removes it, with Undo for 8 seconds.
+
+### Market
 
 - **Headline.** The day in one sentence, from fixed rules (`src/domain/words.ts`). An index older than the stocks is named with its date.
 - **Indices.** Nifty 50 with a line of its recent closes, then the others in the order of the config. Each shows its date, or `live`, when it differs. India VIX has no colour, because its rise is neither good nor bad.
-- **Your trades at a stop or target.** Only there when the latest price of an open trade is at or below its stop, or at its next target. All of them, stops first, real money before paper, each opening its stock. Left out beside demo prices.
-- **Needs you.** Only there when an entry your rules allow is open now on a stock you follow. Up to three, with the entry and stop. Never for a stock under surveillance or one that looks stuck at its upper limit; its line under Your stocks says so instead.
-- **Market mood.** Risk-on, Caution or Risk-off, since when, what it means for new trades, and the figures behind it ([4.9](04-scanner-and-strategies.md#49-market-mood)). Also on Swing.
-- **Your stocks.** The stocks and indices you follow, open entries first (those your rules allow before those they refuse), then setups that are forming, filtered by group: Watching, Researching, Ready to plan, Rejected. Each row has a plain note, a 30-day line, the price and the day's change. Swiping a row left removes it, with Undo for 8 seconds.
+- **Market mood.** Risk-on, Caution or Risk-off, since when, what it means for new trades, and the figures behind it ([4.9](04-scanner-and-strategies.md#49-market-mood)).
+- **Scans** and **ETFs** lead to their own pages.
 - **The whole market**, per exchange: how many companies rose, highs and lows, and the biggest moves among liquid stocks. ETFs are not counted.
 
-## 1.3 Portfolio
+## 1.3 Mine
 
-Only on a deployment with the 6-digit code; otherwise the tab says what to do. Prices are always real, also in demo mode. Holdings leave the device when you sign out.
+Only on a deployment with the 6-digit code; otherwise the page says what to do. Prices are always real, also in demo mode. Holdings leave the device when you sign out.
 
 ### Overview
 
@@ -59,7 +85,7 @@ Only on a deployment with the 6-digit code; otherwise the tab says what to do. P
 ### Adding holdings
 
 - **Add a stock you own**: bought, sold or already held, with shares, price, date, charges if known, and the account. The date may be left out for shares already held. Selling more than was held on that day is refused.
-- **Import from ICICI Direct**, after the day's Breeze login. It shows what is new, changed, gone and the same, and saves only after you confirm. Entries made by hand are kept while the number of shares agrees; otherwise one undated entry takes their place, and the sheet says so. Stocks it does not recognise can be chosen by hand.
+- **Import from ICICI Direct**, after the day's Breeze login. It shows what is new, changed, gone and the same, and saves only after you confirm. Entries made by hand are kept while the number of shares agrees; otherwise one undated entry takes their place, and the sheet says so. Stocks it does not recognise can be chosen by hand. It also reads your past trades (about two minutes, or go on without). A stock whose trades, with splits, bonuses and demergers followed, lead to exactly the shares held gets every purchase and sale with its date and charges, to look at before saving; one sold completely is added for the tax report. The others get one undated entry.
 - **Paste a list** (`src/domain/pasting.ts`): a stock on each line with its shares and average price, typed or from a spreadsheet. It is read on the device. Unclear lines are listed with the reason, and the same preview follows. Stocks not in the list stay, unless you say it is the whole account.
 
 ### Gold and silver
@@ -101,26 +127,27 @@ What was bought since Monday is taken off. Your usual amounts start empty and ar
 - Splits and bonuses have a mark on their day. **Prices as traded**, only on such stocks, shows the prices of the time.
 - Entry, stop and targets are drawn on the daily chart, and only when there is a plan.
 
-## 1.5 Swing
+## 1.5 Scans and strategies
 
 - **Scanners.** Seven built in, plus your own. "Change a copy" makes a built-in one yours. Import and export as JSON. Two need data the app lacks (Intraday VWAP momentum, Quality at a reasonable price); they are listed but blocked, with the reason.
 - **Making one.** Name, timeframe, nested All and Any groups of conditions, which stocks to look at, and four ranking weights. An invalid condition blocks saving and says why.
 - **Where to look.** My stocks, NSE, BSE or Both. Both can show a company listed on both exchanges only once.
 - **Running.** A whole exchange is downloaded once (about 6 MB), then checked in pieces with progress. These scans keep matches only. My stocks keeps everything, so you can see what did not match and why.
 - **Results.** Ranked by score, each with its main reason. Opening one shows every rule and the score's four parts. The last run of each scanner is kept and shown offline.
-- **Your trades.** The link says how many are at or below their stop. Open and finished, real money and paper apart, with how much of your limits is used and how many separate bets your trades are ([4.11](04-scanner-and-strategies.md#411-trade-journal)). Add one there, or with "I took this trade" on an open plan.
+- **Your trades.** Those with real money are under Mine, where the link says how many are at or below their stop; those on paper are under Strategies. Open and finished, with how much of your limits is used and how many separate bets your trades are ([4.11](04-scanner-and-strategies.md#411-trade-journal)). Add one there, or with "I took this trade" on an open plan.
+- **Strategies.** What each made a year on past prices, and by how many points that was ahead of or behind the Nifty 500.
 - **Test the strategies.** A replay of past days with your own rules ([4.13](04-scanner-and-strategies.md#413-backtest)).
 
 ## 1.6 Search
 
 Every liquid NSE and BSE stock, and ETFs, from a small list, without downloading prices. With Breeze connected, also NSE stocks missing from it; these are fetched on demand and never scanned. Opening a stock loads that exchange's data once. A company on both exchanges appears twice.
 
-## 1.7 More
+## 1.7 Settings
 
 - **Your devices.** What is shared, what waits to be sent, and the sign-in.
 - **Tax report.** See 1.8.
 - **Data and jobs.** What is downloaded, when each source last worked and what is wrong if it does not, every job with its buttons and latest runs, and the coming holidays. **Fetch again** reads the files from a chosen day up to the latest once more.
-- **Price source.** End of day (default), FYERS, ICICI Breeze or Demo, each with its login. Breeze has a **Run test**, and a **Purchase dates check** that reads your past trades and shows which holdings they explain, without saving anything.
+- **Price source.** End of day (default), FYERS, ICICI Breeze or Demo, each with its login. Breeze has a **Run test**.
 - **Risk and sizing.** Capital, risk per trade, most in one stock, targets and least reward after charges; the limits on all trades together and on holdings; whose charges plans use, with what three sizes of trade cost.
 - **Scanners and market.** What the built-in scanners start from, the turnover at which a stock joins or is set aside, and the indices. Below them every saved version of the config, with Restore.
 - **Appearance.** Follow the phone, light or dark. Kept per device.

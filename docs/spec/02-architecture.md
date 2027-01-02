@@ -14,7 +14,7 @@ TypeScript, React 19, Vite 8, Tailwind 4, Zustand (state), Dexie over IndexedDB 
 | Config | `src/config` | The Zod schema of the config, its built-in values and their YAML text. Runs in the app and on the server; only the server parses YAML. |
 | Persistence | `src/db` | Dexie schema, the queue of unsent changes, settings, candle cache, market cache, credentials, export/import. |
 | State | `src/stores/` | One small Zustand store per area: `nav`, `config` (position sizing included), `sync`, `jobs`, `connection` (price source and broker logins), `market` (shared end-of-day data), `older` (older years), `live`, `watchlist`, `stocks` (what is being looked at), `scanners`, `layouts`, `holdings`, `journal`, `backtest`, `problems` (failed background loads), `theme`. Actions are plain functions beside each store; those spanning several are in `app.ts`. Every load takes a token, and results from an older token are dropped. |
-| UI | `src/ui` | Pages (`pages/`), components (`components/`) and shared hooks (`hooks.ts`). Colours are `light-dark()` tokens in `index.css`; the chart reads them from there. The Geist font is part of the build, so no other site is asked for it. |
+| UI | `src/ui` | Pages (`pages/`), components (`components/`) and shared hooks (`hooks.ts`). Colours are `light-dark()` tokens in `index.css`; the chart reads them from there. Sizes, weights and corners are there too, and `tokens.test.ts` fails on any other. The shared parts are in `components/parts.tsx`. The Anek Latin font is part of the build, so no other site is asked for it. |
 | Backend | `api/` | Vercel functions. `api/_lib` holds shared modules (underscore keeps Vercel from routing them). |
 | Vite plugins | `vite/` | `registries.ts` writes the registry indexes (2.3). `breezeHelper.ts` serves the same Breeze relay inside `vite dev` and `vite preview`. `privateApi.ts` serves `/api/sync`, `/api/config` and `/api/jobs` there from a local SQLite file. |
 
@@ -51,7 +51,7 @@ The private database (Turso) holds the watchlist, scanners, chart layouts, holdi
 1. A change is saved on the device and added to its `outbox` in one transaction, so the app never waits for the network.
 2. A sync (`src/stores/sync.ts`) posts up to 100 queued changes and gets back everything. The device replaces its copy with that, then puts any changes made meanwhile back on top. It runs at start, after each change, on sign-in, when the app is looked at or comes online, and every minute while visible.
 3. The server applies changes in the order they arrive, so the last to arrive wins. `add` never replaces: if two devices starred the same stock, both notes are kept.
-4. A change the server refuses stays on the device and is listed as a problem in More.
+4. A change the server refuses stays on the device and is listed as a problem in Settings.
 5. The first device to connect also brings its position sizing; after that the server's config wins.
 
 The config is saved online only, as a new version. A save names the version it started from, and is refused if another device saved in between.

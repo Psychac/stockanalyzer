@@ -23,6 +23,7 @@ import { loadConfig, setSettings, useConfig } from './config'
 import { deleteLayout, layoutsFor, loadLayouts, ownLayout, sameSetup, saveLayout, useLayouts } from './layouts'
 import { defaultItems } from '../domain/chartItems'
 import { planImport } from '../domain/importing'
+import { historyOf } from '../domain/tradeHistory'
 import { holdingDue, tradeDue } from '../domain/ownSplits'
 import { addEntry, answerSplit, applyImport, confirmAccount, forgetHoldings, loadHoldings, PASTED, removeEntry, setPool, useHoldings } from './holdings'
 import { addExit, addReview, addTrade, answerTradeSplit, loadJournal, noteTrade, removeTrade, undoExit, useJournal } from './journal'
@@ -286,6 +287,21 @@ describe('holdings', () => {
     await sent()
     expect(useHoldings.getState().positions).toMatchObject([{ quantity: 15, costPaise: 1500 }])
     expect(await kept()).toHaveLength(1)
+  })
+  it('imported with their trades keep dates and a demerger on the server, also from two devices', async () => {
+    open()
+    const trades = historyOf([{ code: 'T', side: 'buy', date: '2024-12-19', quantity: 10, amountPaise: 100_000, chargesPaise: 50 }], () => ({ instrumentId: 'NSE:TMPV', name: 'Tata', isin: 'INE1' }), {
+      account: 'Groww', source: 'breeze', addedAt: 1, eventsOf: () => undefined, jumpPct: 25, demergers: [{ from: 'NSE:TMPV', to: 'NSE:TMCV', toName: 'Tata Motors', date: '2025-10-14', get: 1, per: 1, costPct: 30 }] })
+    const rows = ['TMPV', 'TMCV'].map(s => ({ code: s, isin: null, instrumentId: `NSE:${s}`, name: s, quantity: 10, averagePaise: 1 }))
+    const load = () => applyImport('Groww', 'breeze', planImport(rows, useHoldings.getState().positions, 'breeze', trades).filter(c => c.kind !== 'same'))
+    await load()
+    await sent()
+    await db.entries.clear()
+    await loadHoldings()
+    await load()
+    await sent()
+    expect(await kept()).toHaveLength(3)
+    expect(useHoldings.getState().positions.map(p => [p.instrumentId, p.quantity, p.costPaise, p.lots[0].date]).sort()).toEqual([['NSE:TMCV', 10, 30_000, '2024-12-19'], ['NSE:TMPV', 10, 70_000, '2024-12-19']])
   })
   it('pasted into two accounts are kept apart, and pasted again replace only their own', async () => {
     open()

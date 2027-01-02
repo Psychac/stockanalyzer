@@ -14,7 +14,7 @@
     "backfill": "node scripts/backfill.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource/anek-latin": "^6.0.3",
     "@libsql/client": "^0.18.0",
     "@vercel/blob": "^3.0.1",
     "dexie": "^4.4.7",

@@ -37,7 +37,7 @@ export function useTimeframeData(set: CandleSet | undefined, tf: Timeframe): Tim
     if (!set || !wantsIntraday || !intradayAvailable(tf)) return
     // Demo prices are synthetic. Real intraday candles beside them would show two different prices for one stock.
     if (isSynthetic(set.source)) {
-      setState({ key, loading: false, error: 'Demo prices are synthetic, so real intraday candles are not shown with them. Choose a live source under More, Price source, or open the stock from search or a market-wide scan. Daily, weekly and monthly work.' })
+      setState({ key, loading: false, error: 'Demo prices are synthetic, so real intraday candles are not shown with them. Choose a live source under Settings, Price source, or open the stock from search or a market-wide scan. Daily, weekly and monthly work.' })
       return
     }
     const upstox = upstoxKey(set.instrument, isinFor(set.instrument.id), useConfig.getState().values.market.indices)
@@ -70,9 +70,9 @@ export function useTimeframeData(set: CandleSet | undefined, tf: Timeframe): Tim
 /** 1m 5m 15m 30m 1h 1D 1W 1M */
 export function TimeframeBar({ tf, onChange }: { tf: Timeframe; onChange: (t: Timeframe) => void }) {
   return (
-    <div className="flex" role="group" aria-label="Timeframe">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(2.25rem,1fr))]" role="group" aria-label="Timeframe">
       {CHART_TFS.map(t => (
-        <button key={t.key} onClick={() => onChange(t.key)} aria-pressed={tf === t.key} className={`min-h-11 min-w-0 flex-1 rounded-full text-sm font-semibold transition-colors ${tf === t.key ? 'bg-ink text-on-ink' : 'text-mute'}`}>{t.label}</button>
+        <button key={t.key} onClick={() => onChange(t.key)} aria-pressed={tf === t.key} className={`min-h-11 rounded-xl text-small ${tf === t.key ? 'bg-soft font-semibold' : 'text-quiet'}`}>{t.label}</button>
       ))}
     </div>
   )

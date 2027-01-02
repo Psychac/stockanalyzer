@@ -5,7 +5,7 @@ import type { Study, Unit } from '../../domain/indicator'
 import { makeContext } from '../../domain/scanner'
 import type { CandleSet } from '../../domain/types'
 import { compact, price } from '../format'
-import { Icon } from './bits'
+import { Icon } from './icon'
 import { plotCss } from './plotColors'
 import { Sheet } from './Sheet'
 
@@ -31,7 +31,7 @@ export function IndicatorChips({ items, set, at, onOpen }: { items: ChartItem[];
       {drawn.map(({ item, key, values }) => (
         <button key={key} className="pill max-w-full" aria-haspopup="dialog" onClick={() => onOpen(item)}>
           <span className="flex min-w-0 items-center gap-1.5">
-            {usesColor(studyOf(item)) && <i className="size-2 shrink-0 rounded-full" style={{ background: plotCss(item.color) }} />}
+            {usesColor(studyOf(item)) && <i className="size-2 shrink-0 rounded-xl" style={{ background: plotCss(item.color) }} />}
             <span className="text-ink">{itemLabel(item)}</span>
             <span className="truncate font-normal">{values ? values.map(v => show(v.series[i], v.unit)).join(' / ') : set && 'not shown'}</span>
           </span>
@@ -58,8 +58,8 @@ export function IndicatorSheet({ open, items, set, onChange, onClose }: { open: 
           return (
             <li key={s.id}>
               <button className="row py-2.5 disabled:opacity-45" disabled={on} onClick={() => pick(s)}>
-                <span className="min-w-0 flex-1"><span className="block font-semibold">{s.label}</span><span className="note block">{s.about}</span>{why && <span className="block text-[13px] text-warn">{why}</span>}</span>
-                {!on && <Icon name="next" className="size-5 text-mute" />}
+                <span className="min-w-0 flex-1"><span className="block font-semibold">{s.label}</span><span className="note block">{s.about}</span>{why && <span className="block text-small text-ink">{why}</span>}</span>
+                {!on && <Icon name="next" className="size-5 text-quiet" />}
               </button>
             </li>
           )
@@ -91,10 +91,10 @@ function StudyForm({ study, editing, items, set, onSave, onBack }: { study: Stud
           ))}
         </div>
       )}
-      <p role="status" className={`min-h-5 text-sm ${problem ? 'text-down' : 'text-warn'}`}>{problem ?? (why && `Not shown on this chart: ${why}`)}</p>
+      <p role="status" className={`min-h-5 text-small ${problem ? 'font-semibold text-ink' : 'text-ink'}`}>{problem ?? (why && `Not shown on this chart: ${why}`)}</p>
       <div className="flex flex-wrap gap-2">
         {defs.length > 0 && <button type="submit" className="btn btn-primary" disabled={!!problem}>{editing ? 'Save' : 'Add'}</button>}
-        {editing ? <button type="button" className="btn text-down" onClick={() => onSave(others)}>Remove</button> : <button type="button" className="btn" onClick={onBack}>Back</button>}
+        {editing ? <button type="button" className="btn" onClick={() => onSave(others)}>Remove</button> : <button type="button" className="btn" onClick={onBack}>Back</button>}
       </div>
     </form>
   )

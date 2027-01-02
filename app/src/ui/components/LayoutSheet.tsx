@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { itemLabel } from '../../domain/chartItems'
 import { deleteLayout, layoutsFor, namesake, sameSetup, saveLayout, useLayouts, type ChartSetup, type Layout } from '../../stores/layouts'
 import { errText } from '../../stores/problems'
-import { Icon, Segmented } from './bits'
+import { Icon } from './icon'
+import { Choice } from './parts'
 import { Sheet } from './Sheet'
 
 /** Use a saved chart setup, delete one, or save what is on the chart now. */
@@ -38,7 +39,7 @@ export function LayoutSheet({ id, setup, onUse, onSavedForOne, onClose }: { id: 
                   </span>
                   {on && <Icon name="pass" className="size-5" />}
                 </button>
-                <button className="btn-text shrink-0 pl-4 text-down" disabled={busy} aria-label={`Delete ${l.name}`} onClick={() => { if (confirm(`Delete the layout "${l.name}" on all your devices?`)) void attempt(() => deleteLayout(l.id)) }}>Delete</button>
+                <button className="btn-text shrink-0 pl-4" disabled={busy} aria-label={`Delete ${l.name}`} onClick={() => { if (confirm(`Delete the layout "${l.name}" on all your devices?`)) void attempt(() => deleteLayout(l.id)) }}>Delete</button>
               </li>
             )
           })}
@@ -47,9 +48,9 @@ export function LayoutSheet({ id, setup, onUse, onSavedForOne, onClose }: { id: 
       <form className="space-y-3 pt-3 pb-2" onSubmit={e => { e.preventDefault(); if (name.trim()) void attempt(() => saveLayout(name, target, setup), () => { if (target) onSavedForOne(); onClose() }) }}>
         <h3 className="font-semibold">Save this chart</h3>
         <label className="block"><span className="label">Name</span><input className="field mt-1" maxLength={60} autoComplete="off" value={name} onChange={e => setName(e.target.value)} /></label>
-        <Segmented label="For" value={scope} onPick={setScope} options={[{ key: 'all', label: 'All stocks' }, { key: 'one', label: `Only ${symbol}` }]} />
+        <Choice label="For" value={scope} onPick={setScope} options={[{ key: 'all', label: 'All stocks' }, { key: 'one', label: `Only ${symbol}` }]} />
         <p className="note">{scope === 'one' ? `${symbol} opens with this layout from now on.` : 'It can be picked on any stock or index.'}</p>
-        {error && <p role="status" className="text-sm text-down">Not done: {error}</p>}
+        {error && <p role="status" className="text-small font-semibold text-ink">Not done: {error}</p>}
         <button type="submit" className="btn btn-primary max-w-full" disabled={busy || !name.trim()}><span className="truncate">{old ? `Replace ${old.name}` : 'Save'}</span></button>
       </form>
     </Sheet>

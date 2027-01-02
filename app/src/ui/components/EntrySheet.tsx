@@ -6,7 +6,8 @@ import { addEntry, useHoldings } from '../../stores/holdings'
 import { errText } from '../../stores/problems'
 import { rupees } from '../format'
 import { AccountField } from './AccountField'
-import { Segmented, exchangeOf } from './bits'
+import { exchangeOf } from './bits'
+import { Choice } from './parts'
 import { SearchBox } from './SearchBox'
 import { Sheet } from './Sheet'
 
@@ -46,7 +47,7 @@ export function EntrySheet({ stock, account, onClose }: { stock?: { id: string; 
     <Sheet title={company(picked.name)} onClose={onClose}>
       <form className="space-y-3 pt-1 pb-3" onSubmit={e => { e.preventDefault(); void submit() }}>
         <p className="note">{exchangeOf(picked.id)}: {picked.id.slice(4)}</p>
-        <Segmented label="What happened" value={side} onPick={s => { setSide(s); setError(null) }} options={SIDES} />
+        <Choice label="What happened" value={side} onPick={s => { setSide(s); setError(null) }} options={SIDES} />
         <div className="grid grid-cols-2 items-end gap-3">
           <label className="block"><span className="label">Shares</span><input className="field mt-1" type="number" inputMode="numeric" min={1} max={1e9} step={1} required {...field('quantity')} /></label>
           <label className="block"><span className="label">{side === 'held' ? 'Average price, ₹' : 'Price, ₹'}</span><input className="field mt-1" type="number" inputMode="decimal" min={0} max={1e6} step="any" required {...field('price')} /></label>
@@ -55,7 +56,7 @@ export function EntrySheet({ stock, account, onClose }: { stock?: { id: string; 
         </div>
         <AccountField {...field('account')} />
         <p className="note">{HINT[side]}</p>
-        {error && <p role="status" className="text-sm text-down">Not saved: {error}</p>}
+        {error && <p role="status" className="text-small font-semibold text-ink">Not saved: {error}</p>}
         <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : amountPaise > 0 ? `Save, ${rupees(amountPaise / 100)}` : 'Save'}</button>
       </form>
     </Sheet>

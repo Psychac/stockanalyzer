@@ -89,7 +89,7 @@ Prices are stored as the exchange gave them, with each stock's splits and bonuse
 ### Published beside the prices
 
 - **Indices**, about 270 bars each, listed in the config (`market.indices`): Nifty 50, Sensex, Bank Nifty, Nifty IT, Fin Services, Bankex, Midcap Select, Nifty 500, BSE 500, India VIX. Each shows the date of its own close. Stocks are compared with the Nifty 500 or the BSE 500.
-- **Pulse**, a small daily summary for Markets: how many companies rose, highs and lows among stocks with about 6 months of history, and the biggest moves.
+- **Pulse**, a small daily summary for Market: how many companies rose, highs and lows among stocks with about 6 months of history, and the biggest moves.
 - **Search list**, about 65 KB: id, symbol, name, ISIN and sector of every stock.
 
 ### How a device keeps up

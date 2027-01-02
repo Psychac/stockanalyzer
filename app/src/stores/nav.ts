@@ -1,44 +1,56 @@
 import { create } from 'zustand'
 
-/** `sub` is the stock on the stock page (NSE:RELIANCE) and the section under More, Swing or Portfolio. */
-export type Route = 'markets' | 'portfolio' | 'stock' | 'swing' | 'more'
+/** The four lists, from your money outwards. */
+export const LISTS = ['mine', 'watching', 'market', 'strategies'] as const
+export type List = (typeof LISTS)[number]
+/** `sub` is the stock on the stock page (NSE:RELIANCE), and otherwise a page under a list or a section of Settings. */
+export type Route = List | 'settings' | 'stock'
 export interface Place { route: Route; sub: string | null }
-const ROUTES: Route[] = ['markets', 'portfolio', 'stock', 'swing', 'more']
+const ROUTES: Route[] = [...LISTS, 'settings', 'stock']
+const HOME: Place = { route: 'mine', sub: null }
 
 /** Addresses from before the app was reorganised, which may be bookmarked or in an installed copy. */
-const MOVED: Record<string, Place> = {
-  dashboard: { route: 'markets', sub: null }, shortlist: { route: 'markets', sub: null }, charts: { route: 'markets', sub: null },
-  discover: { route: 'swing', sub: null }, settings: { route: 'more', sub: null },
+const MOVED: Record<string, string> = {
+  dashboard: 'market', charts: 'market', shortlist: 'watching', discover: 'market/scans',
+  markets: 'market', portfolio: 'mine', swing: 'market/scans', 'swing/journal': 'mine/trades', 'swing/test': 'strategies/test', more: 'settings',
 }
 
 export function placeOf(hash: string): Place {
-  const [first = '', ...rest] = hash.replace(/^#\/?/, '').split('/')
-  if (MOVED[first]) return MOVED[first]
-  const route = ROUTES.find(r => r === first) ?? 'markets'
+  const path = hash.replace(/^#\/?/, '')
+  const [old, ...under] = path.split('/')
+  const [first, ...rest] = (Object.hasOwn(MOVED, path) ? MOVED[path] : Object.hasOwn(MOVED, old) ? [MOVED[old], ...under].join('/') : path).split('/')
+  const route = ROUTES.find(r => r === first)
+  if (!route) return HOME
   let sub: string | null = null
   try { sub = decodeURIComponent(rest.join('/')) || null } catch { /* a mangled address: just open the page */ }
-  return route === 'stock' && !sub ? { route: 'markets', sub: null } : { route, sub }
+  return route === 'stock' && !sub ? HOME : { route, sub }
 }
 export const hashOf = (route: Route, sub?: string | null) => `#/${route}${sub ? `/${encodeURIComponent(sub).replaceAll('%3A', ':')}` : ''}`
 
-export const useNav = create<Place & { /** Pages visited inside the app, so Back knows whether it would leave it. */ depth: number }>(() => ({ ...placeOf(location.hash), depth: 0 }))
+/** The list a page belongs to. A stock belongs to the one it was opened from, and Settings to Mine, where its icon is. */
+const listOf = (route: Route, from: List): List => (route === 'stock' ? from : route === 'settings' ? 'mine' : route)
+type Past = { depth?: number; list?: List } | null
+const start = placeOf(location.hash)
+export const useNav = create<Place & { /** Pages visited inside the app, so Back knows whether it would leave it. */ depth: number; list: List }>(() => ({ ...start, depth: 0, list: listOf(start.route, 'market') }))
 
 export function go(route: Route, sub?: string | null) {
   const hash = hashOf(route, sub)
   if (location.hash === hash) return
-  history.pushState({ depth: useNav.getState().depth + 1 }, '', hash)
+  const { depth, list } = useNav.getState()
+  history.pushState({ depth: depth + 1, list: listOf(route, list) } satisfies Past, '', hash)
   follow()
 }
 /** Back to where you came from, or to `fallback` when the app was opened on this page. */
 export function back(fallback: Route) {
   if (useNav.getState().depth > 0) history.back()
-  else { history.replaceState(null, '', hashOf(fallback)); follow() }
+  else { history.replaceState({ depth: 0 } satisfies Past, '', hashOf(fallback)); follow() }
 }
 
 function follow() {
   const next = placeOf(location.hash)
-  const depth = Number((history.state as { depth?: number } | null)?.depth ?? 0)
+  const past = history.state as Past
   const now = useNav.getState()
-  if (next.route !== now.route || next.sub !== now.sub || depth !== now.depth) useNav.setState({ ...next, depth })
+  const depth = Number(past?.depth ?? 0), list = listOf(next.route, past?.list ?? now.list)
+  if (next.route !== now.route || next.sub !== now.sub || depth !== now.depth || list !== now.list) useNav.setState({ ...next, depth, list })
 }
 export const followHash = () => { history.scrollRestoration = 'manual'; window.addEventListener('popstate', follow); window.addEventListener('hashchange', follow) }

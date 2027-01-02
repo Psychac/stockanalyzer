@@ -157,7 +157,6 @@ Each source is a module in the sources registry. Every source keeps to the site'
 | Where are the lot sizes of NSE's SME stocks published? | Phase 1 |
 | Do the Groww and ICICI Direct exports include buy dates? If not, which report does? | Phase 4 |
 | What is a free daily source for international gold and silver prices, and for the iNAV at the end of the day? | Phase 6 |
-| How far back does ICICI's trade list go, and how many holdings does it explain? If few, giving dates by hand moves ahead of the rest of step 4 | Phase 4, redesign |
 | Is a manual upload enough for 20 to 50 stocks, or is XBRL needed sooner? | Phase 7 |
 | Which holdings should count as one sector, for example all private banks? | Phase 8 |
 | How much to risk per trade: 1% of the swing capital as now, or the 0.5% this plan proposes? | Phase 9 |
@@ -255,13 +254,13 @@ BSE prices stay end-of-day and say so, as Breeze has no BSE.
 
 Every holding in one portfolio, from any broker. Entries made by hand count exactly like imported ones.
 
-**Built.** One table of entries, from which shares, averages and lots are worked out. Import from ICICI Direct through Breeze, used with a real login. Adding by hand. Pasting a list. Long-term and swing groups. The reminder for accounts kept by hand. The 6-digit code.
+**Built.** One table of entries, from which shares, averages and lots are worked out. Import from ICICI Direct through Breeze, used with a real login, with purchase dates, sales and charges from its trade list. Adding by hand. Pasting a list. Long-term and swing groups. The reminder for accounts kept by hand. The 6-digit code.
 
 **To do**
 
 - Read the export files of Groww and ICICI Direct as they are.
 - Price a holding that is not in the market files, which keep only liquid stocks. The price is stored with the private data, because adding the stock to a public file could reveal what is owned. With Breeze connected, its live price already fills the gap for NSE stocks.
-- Purchase dates, sales and charges from ICICI's trade list, for stocks where the trades lead to exactly the shares held. The check that shows how far back it goes is built, and is to be run once with a real login. If it is too short: a tradebook file. By hand dates can be added already.
+- Purchase dates for stocks the trade list does not explain: by hand for now, a tradebook file if it turns out to be needed.
 
 **Done when**
 
@@ -284,7 +283,7 @@ Every holding in one portfolio, from any broker. Entries made by hand count exac
 
 Each week's gold and silver purchase, from your targets, with a warning when a fund costs more than it is worth.
 
-**Built.** The weekly amounts, worked out on the device: [spec, Portfolio](spec/01-product.md#13-portfolio). Targets are gold 10% ± 3 points and silver 5% ± 2.
+**Built.** The weekly amounts, worked out on the device: [spec, Mine](spec/01-product.md#13-mine). Targets are gold 10% ± 3 points and silver 5% ± 2.
 
 **To do**
 
@@ -314,10 +313,10 @@ The whole app on one idea: **is this doing better than its yardstick?** What eac
 
 | Step | Builds | Needs first |
 | --- | --- | --- |
-| 1. Colours, font, parts | The Sky colours and sizes as the one list of tokens, Anek Latin in the build, and the shared parts: gap, small gap, row, check, buttons, field, choice, missing states. The old screens take the new colours and font at once | — |
-| 2. The sums | In `src/domain`, no screens: the daily value of your holdings, the same rupees in the Nifty 500, points ahead or behind, and "left alone". Sales, splits and new money included | — |
-| 3. Structure | Mine, Watching, Market, Strategies and search; settings behind its icon; back to where you were. The bar and the To do sheet, fed by a registry: a stop, a split, an open entry, a target, gold and silver, an account to check. The old pages move under the new lists | 1 |
-| 4. Mine | The list, the quiet day, the first opening, adding something you own, and a quick way to give missing purchase dates | 2, 3 |
+| 1. Colours, font, parts | The Sky colours and sizes as the one list of tokens, Anek Latin in the build, and the shared parts: gap, small gap, row, check, buttons, field, choice, missing states. The old screens take the new colours and font at once. **Built 2 Jan 2027**; the gap, small gap and row wait for their first screen | — |
+| 2. The sums | In `src/domain`, no screens: the daily value of your holdings, the same rupees in the Nifty 500, points ahead or behind, and "left alone". Sales, splits and new money included. **Built 2 Jan 2027** | — |
+| 3. Structure | Mine, Watching, Market, Strategies and search; settings behind its icon; back to where you were. The bar and the To do sheet, fed by a registry: a stop, a split, an open entry, a target, gold and silver, an account to check. The old pages move under the new lists. **Built 2 Jan 2027**; "Coming up" and what the app does by itself wait for what they show | 1 |
+| 4. Mine | The list, the quiet day, the first opening, adding something you own, and a quick way to give missing purchase dates. For purchases before the published year it reads the older prices and index levels | 2, 3 |
 | 5. The page | One page for a trade, a long-term stock, an ETF and an index, and the full chart | 2, 3 |
 | 6. Deciding | At a stop, before buying, recording, What if I sell, Ask me again tomorrow. Stores your sentence when buying and your reason for keeping | 5 |
 | 7. Watching and Market | The price you wait for, NSE and BSE side by side, one row for each company, the market as one config entry, sectors, scans and their sentences, biggest moves closed until asked for | 5 |
@@ -336,11 +335,11 @@ The whole app on one idea: **is this doing better than its yardstick?** What eac
 
 **Done when**
 
-- [ ] On a made-up set of holdings with a sale, a split and money added later, the yearly result and the same money in the Nifty 500 match sums done by hand.
+- [x] On a made-up set of holdings with a sale, a split and money added later, the yearly result and the same money in the Nifty 500 match sums done by hand.
 - [ ] Holdings without a purchase date are left out of the comparison and named, and a date can be given from there.
 - [ ] Everything that could be done before the redesign can still be done: gone through with the spec, page by page.
 - [ ] A trade under its stop is visible on all four lists, and is two taps from being recorded as sold.
-- [ ] No colour or text size outside the tokens, checked in CI; text contrast at least 4.5 to 1 in light and dark.
+- [x] No colour or text size outside the tokens, checked in CI; text contrast at least 4.5 to 1 in light and dark.
 - [ ] The speed targets hold on a phone: a screen with stored data under 1 second, a chart under 2.
 - [ ] Every main task works at 200% text, with a keyboard alone and with a screen reader.
 - [ ] The owner has used it for a week and approved it.

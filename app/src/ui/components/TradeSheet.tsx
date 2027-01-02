@@ -8,7 +8,8 @@ import { addExit, addTrade } from '../../stores/journal'
 import { errText } from '../../stores/problems'
 import { rupees } from '../format'
 import type { Judged } from '../hooks'
-import { Segmented, exchangeOf } from './bits'
+import { exchangeOf } from './bits'
+import { Choice } from './parts'
 import { SearchBox } from './SearchBox'
 import { Sheet } from './Sheet'
 
@@ -40,9 +41,9 @@ const money = { type: 'number', inputMode: 'decimal', min: 0.01, max: 1e6, step:
 const charge = { type: 'number', inputMode: 'decimal', min: 0, max: 1e9, step: 'any' } as const
 
 /** Record a trade you took. From a plan, its figures are filled in; without `stock`, it is picked first. */
-export function TradeSheet({ stock, plan, onClose }: { stock?: { id: string; name: string }; plan?: Judged; onClose: () => void }) {
+export function TradeSheet({ stock, plan, kind = 'real', onClose }: { kind?: Trade['account']; stock?: { id: string; name: string }; plan?: Judged; onClose: () => void }) {
   const [picked, setPicked] = useState(stock)
-  const [account, setAccount] = useState<Trade['account']>('real')
+  const [account, setAccount] = useState<Trade['account']>(kind)
   const rates = useConfig(s => s.values.charges)
   const today = istDate(Date.now())
   const id = picked?.id ?? ''
@@ -71,7 +72,7 @@ export function TradeSheet({ stock, plan, onClose }: { stock?: { id: string; nam
     <Sheet title={company(picked.name)} onClose={onClose}>
       <form className="space-y-3 pt-1 pb-3" onSubmit={e => { e.preventDefault(); void submit() }}>
         <p className="note">{exchangeOf(picked.id)}: {picked.id.slice(4)}. This only keeps a record: buy it at your broker yourself.</p>
-        <Segmented label="Kind of trade" value={account} onPick={setAccount} options={[{ key: 'real', label: 'Real money' }, { key: 'paper', label: 'On paper' }]} />
+        <Choice label="Kind of trade" value={account} onPick={setAccount} options={[{ key: 'real', label: 'Real money' }, { key: 'paper', label: 'On paper' }]} />
         <div className="grid grid-cols-2 items-end gap-3">
           <Field label="Shares" type="number" inputMode="numeric" min={1} max={1e9} step={1} required {...field('quantity')} />
           <Field label="Price you paid, ₹" {...money} required {...field('price')} />
@@ -83,7 +84,7 @@ export function TradeSheet({ stock, plan, onClose }: { stock?: { id: string; nam
         </div>
         <Field label="Note" maxLength={2000} placeholder="Why you took it" autoComplete="off" {...field('note')} />
         <p className="note">Left empty, charges are worked out from your broker&rsquo;s rates.{risks && ` Stopped out, this trade would lose about ${rupees(now.riskPaise / 100)}, charges included.`}</p>
-        {error && <p role="status" className="text-sm text-down">Not saved: {error}</p>}
+        {error && <p role="status" className="text-small font-semibold text-ink">Not saved: {error}</p>}
         <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save the trade'}</button>
       </form>
     </Sheet>
@@ -110,7 +111,7 @@ export function ExitSheet({ trade, onClose }: { trade: Trade; onClose: () => voi
           <Field label="Charges, ₹" {...charge} placeholder={amountPaise > 0 && form.date ? `About ${rupees(usualCharges({ side: 'sell', amountPaise, exchange: exchangeOf(trade.instrumentId), date: form.date }, rates) / 100)}` : ''} {...field('charges')} />
         </div>
         <p className="note">Left empty, charges are worked out from your broker&rsquo;s rates.</p>
-        {error && <p role="status" className="text-sm text-down">Not saved: {error}</p>}
+        {error && <p role="status" className="text-small font-semibold text-ink">Not saved: {error}</p>}
         <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save the sale'}</button>
       </form>
     </Sheet>

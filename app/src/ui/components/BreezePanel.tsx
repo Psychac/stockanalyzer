@@ -7,9 +7,8 @@ import { beginLogin, breezeRedirectUri, exchangeSession, helperInfo, type Breeze
 import { dateTime } from '../format'
 import { useAuth } from '../../market/auth'
 import { SignIn } from './SignIn'
-import { TradesCheck } from './TradesCheck'
 
-const dotClass = (s: DiagStep['status']) => (s === 'ok' ? 'bg-up/20 text-up' : s === 'fail' ? 'bg-down/15 text-down' : 'bg-warn/20 text-warn')
+const dotClass = (s: DiagStep['status']) => (s === 'ok' ? 'bg-soft text-ahead' : s === 'fail' ? 'bg-soft text-behind' : 'bg-soft text-ink')
 const dotGlyph = (s: DiagStep['status']) => (s === 'ok' ? '✓' : s === 'fail' ? '✗' : '!')
 
 async function connectWithCode(appKey: string, code: string) {
@@ -29,7 +28,7 @@ export default function BreezePanel() {
   const auth = useAuth()
   const session = login.session as BreezeSession | null
   const helper = !relay ? 'unknown' : relay.available ? 'ok' : 'missing'
-  const helperTone = helper === 'ok' ? 'bg-soft text-mute' : helper === 'missing' ? 'bg-hint text-down' : 'bg-soft text-mute'
+  const helperTone = helper === 'ok' ? 'bg-soft text-quiet' : helper === 'missing' ? 'bg-soft font-semibold text-ink' : 'bg-soft text-quiet'
   useEffect(() => { void helperInfo().then(setRelay) }, [auth.signedIn])
 
   async function diagnose() {
@@ -41,8 +40,8 @@ export default function BreezePanel() {
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="space-y-3">
-        <div className={`rounded-xl p-3 text-[13px] ${helperTone}`}>
-          <span className="font-medium text-ink">Breeze relay: {helper === 'ok' ? 'running' : helper === 'missing' ? 'not available' : 'checking…'}</span>
+        <div className={`rounded-xl p-3 text-small ${helperTone}`}>
+          <span className="font-semibold text-ink">Breeze relay: {helper === 'ok' ? 'running' : helper === 'missing' ? 'not available' : 'checking…'}</span>
           <p className="mt-1">
             {helper === 'missing'
               ? 'Breeze blocks browsers (no CORS, and its login call is a GET with a body), so it needs a small relay on the same server as this app: npm run dev locally, or the api/ folder deployed on Vercel. A plain static host cannot use Breeze.'
@@ -55,19 +54,19 @@ export default function BreezePanel() {
           </div>
         )}
 
-        <div className={`rounded-xl p-3 text-sm ${session ? 'bg-soft' : 'bg-soft'}`}>
+        <div className={`rounded-xl p-3 text-small ${session ? 'bg-soft' : 'bg-soft'}`}>
           <div className="flex items-center justify-between gap-2">
-            <span className="font-medium">{session ? 'Connected' : 'Not connected'}</span>
-            {session && <span className="tag !text-up">Session active</span>}
+            <span className="font-semibold">{session ? 'Connected' : 'Not connected'}</span>
+            {session && <span className="tag">Session active</span>}
           </div>
-          <p className="mt-1 text-[13px] text-mute">
+          <p className="mt-1 text-small text-quiet">
             {session
               ? `Signed in as ${session.userId}. Sessions are daily; this one is assumed to last until ${dateTime(session.expiresAt)}.`
               : 'Log in with ICICI to load NSE prices. Without a session the app shows data saved on this device.'}
           </p>
         </div>
-        {login.error && <p className="rounded-xl bg-hint p-2.5 text-[13px] text-down">{login.error}</p>}
-        {feed.message && <p className="text-[13px] text-warn">{feed.message}</p>}
+        {login.error && <p className="notice font-semibold text-ink">{login.error}</p>}
+        {feed.message && <p className="text-small text-ink">{feed.message}</p>}
 
         <label className="block">
           <span className="label">App key</span>
@@ -83,7 +82,7 @@ export default function BreezePanel() {
 
         <div className="inset">
           <div className="label mb-1">Or paste the session code</div>
-          <p className="mb-2 text-[13px] text-mute">
+          <p className="mb-2 text-small text-quiet">
             If ICICI does not return you here after login, copy the <code className="text-ink">API_Session</code> value from the address bar of the page it lands on. Each code works once.
           </p>
           <div className="flex gap-2">
@@ -99,10 +98,10 @@ export default function BreezePanel() {
         </div>
       </div>
 
-      <div className="space-y-3 text-[13px] text-mute">
+      <div className="space-y-3 text-small text-quiet">
         <div className="inset">
           <div className="label mb-1">Redirect URL for your Breeze app</div>
-          <code className="block break-all rounded-lg bg-soft p-2 text-[13px] text-ink">{breezeRedirectUri()}</code>
+          <code className="block break-all rounded-xl bg-soft p-2 text-small text-ink">{breezeRedirectUri()}</code>
           <p className="mt-2">Set this exact address as the redirect URL in the Breeze API portal. ICICI sends you back with a POST, which only this address accepts, so do not use the site root. No secret key is needed for prices. Importing your holdings needs it, on the server only (BREEZE_SECRET_KEY in Vercel): never enter it here. This app only reads and never places orders.</p>
         </div>
 
@@ -115,17 +114,15 @@ export default function BreezePanel() {
           <ul className="mt-2 space-y-2">
             {steps?.map(st => (
               <li key={st.label} className="flex gap-2">
-                <span className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-[13px] ${dotClass(st.status)}`}>{dotGlyph(st.status)}</span>
+                <span className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-xl text-small ${dotClass(st.status)}`}>{dotGlyph(st.status)}</span>
                 <div><div className="text-ink">{st.label}</div><div>{st.detail}</div></div>
               </li>
             ))}
           </ul>
         </div>
 
-        {session && <TradesCheck session={session} />}
-
         <p>Limits: 100 calls a minute and 5,000 a day. Requests are paced below that. History comes from daily bars; live prices come over ICICI's streaming socket and only flow while the market is open.</p>
-        <p className="text-warn">The live feed is the least certain part: the official client sends a User-Agent header that browsers cannot set. If the test reports it cannot connect, history still works and prices stay end-of-day.</p>
+        <p className="text-ink">The live feed is the least certain part: the official client sends a User-Agent header that browsers cannot set. If the test reports it cannot connect, history still works and prices stay end-of-day.</p>
       </div>
     </div>
   )

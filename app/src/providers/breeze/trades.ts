@@ -1,4 +1,6 @@
+import { istDate } from '../../domain/time'
 import type { BrokerTrade } from '../../domain/tradeHistory'
+import type { TradeList } from '../entry'
 import { ProviderError } from '../errors'
 import type { RateLimiter } from '../rateLimiter'
 import { limiter } from './client'
@@ -18,16 +20,19 @@ function dayOf(v: unknown): string | null {
 }
 const num = (v: unknown) => { const n = typeof v === 'string' && v.trim() ? Number(v.replace(/,/g, '')) : v; return typeof n === 'number' && Number.isFinite(n) ? n : null }
 
-/** Shares bought and sold. Futures and options are left out. */
+/**
+ * Shares bought and sold. Futures and options are left out. `average_cost` is, despite its name, what all the shares of the trade cost
+ * together: seen in a real account on 2 Jan 2027, where 1 share was 1,570 and 5 on the same day 7,900.
+ */
 export function parseTrades(rows: unknown[]): TradePage {
   const trades: BrokerTrade[] = []
   let unread = 0
   for (const r of rows as Record<string, unknown>[]) {
     if (r.expiry_date || r.strike_price || /^(futures|options)/i.test(String(r.product_type ?? ''))) continue
-    const code = typeof r.stock_code === 'string' ? r.stock_code.trim() : '', date = dayOf(r.trade_date), quantity = num(r.quantity), average = num(r.average_cost)
+    const code = typeof r.stock_code === 'string' ? r.stock_code.trim() : '', date = dayOf(r.trade_date), quantity = num(r.quantity), total = num(r.average_cost)
     const side = /^b/i.test(String(r.action ?? '')) ? 'buy' : /^s/i.test(String(r.action ?? '')) ? 'sell' : null
-    if (!code || !date || !side || average === null || average < 0 || quantity === null || quantity <= 0 || !Number.isInteger(quantity)) { unread++; continue }
-    trades.push({ code, side, date, quantity, amountPaise: Math.round(quantity * average * 100), chargesPaise: Math.round(((num(r.brokerage_amount) ?? 0) + (num(r.total_taxes) ?? 0)) * 100) })
+    if (!code || !date || !side || total === null || total < 0 || quantity === null || quantity <= 0 || !Number.isInteger(quantity)) { unread++; continue }
+    trades.push({ code, side, date, quantity, amountPaise: Math.round(total * 100), chargesPaise: Math.round(((num(r.brokerage_amount) ?? 0) + (num(r.total_taxes) ?? 0)) * 100) })
   }
   return { trades, unread }
 }
@@ -68,9 +73,9 @@ const MONTH = 30, SHORT = 10, QUIET_DAYS = 1096
 /**
  * All trades, newest first, a month at a time. ICICI does not say how far back they go or how many days one request may cover (its
  * order list takes 10), so a month that fails is asked for again in pieces of 10 days. It ends after three years without a trade, with one
- * request for everything before, or after three failures in a row.
+ * request for everything before, or after three failures in a row. `proven`: a month is known to work, so finding nothing means nothing is there.
  */
-export async function walkTrades(ask: (from: string, to: string) => Promise<TradePage>, today: string, onProgress: (from: string, found: number) => void = () => {}): Promise<TradeWalk> {
+export async function walkTrades(ask: (from: string, to: string) => Promise<TradePage>, today: string, onProgress: (from: string, found: number) => void = () => {}, proven = false): Promise<TradeWalk> {
   const walk = async (start: number, quietDays: number): Promise<TradeWalk> => {
     const w: TradeWalk = { trades: [], unread: 0, askedFrom: today, days: start, failed: [], stopped: false }
     const take = async (from: string, to: string): Promise<boolean> => {
@@ -114,7 +119,17 @@ export async function walkTrades(ask: (from: string, to: string) => Promise<Trad
   }
   const months = await walk(MONTH, QUIET_DAYS)
   // Nothing at all may also mean that a month is too long to ask for. A year in short pieces tells.
-  if (months.trades.length || months.unread || months.stopped || months.days === SHORT) return months
+  if (proven || months.trades.length || months.unread || months.stopped || months.days === SHORT) return months
   const pieces = await walk(SHORT, 365)
   return pieces.trades.length ? walk(SHORT, QUIET_DAYS) : months
+}
+
+/** Everything bought and sold on both exchanges. About a minute, as Breeze limits the requests. */
+export async function allTrades(s: BreezeSession, onProgress: (from: string, found: number) => void, ask: typeof fetchTrades = fetchTrades): Promise<TradeList> {
+  const today = istDate(Date.now())
+  const nse = await walkTrades((a, b) => ask(s, 'NSE', a, b), today, onProgress)
+  const bse = await walkTrades((a, b) => ask(s, 'BSE', a, b), today, (from, n) => onProgress(from, nse.trades.length + n), nse.trades.length > 0 && nse.days === MONTH)
+  const failed = [...nse.failed, ...bse.failed], unread = nse.unread + bse.unread
+  const note = [failed.length && `ICICI did not answer for some days before ${failed[0].to} (${failed[0].why}).`, unread && `${unread} of the trades could not be read.`].filter(Boolean).join(' ')
+  return { trades: [...nse.trades, ...bse.trades], note: note || null }
 }

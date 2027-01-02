@@ -30,7 +30,7 @@ export function SellSheet({ p, last, onClose }: { p: Position; last: number; onC
           <label className="block"><span className="label">Shares, of {p.quantity.toLocaleString('en-IN')}</span><input className="field mt-1" type="number" inputMode="numeric" min={1} max={p.quantity} step={1} value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
           <label className="block"><span className="label">Price, ₹</span><input className="field mt-1" type="number" inputMode="decimal" min={0} step="any" value={at} onChange={e => setAt(e.target.value)} /></label>
         </div>
-        {r ? <Result r={r} /> : <p role="status" className="mt-4 text-sm">{wrong}</p>}
+        {r ? <Result r={r} /> : <p role="status" className="mt-4 text-small">{wrong}</p>}
         <p className="note mt-4">
           Nothing is sold or saved. An estimate, not tax advice: it uses {broker ?? 'your broker'}&rsquo;s charges for a delivery trade and your tax slab of {cfg.tax.slabPct}%, and takes the shares you have had longest in {p.account} first.
         </p>
@@ -45,22 +45,22 @@ function Result({ r: { now, wait, uncounted } }: { r: Selling }) {
   return (
     <>
       <div aria-live="polite">
-        <p className="mt-4 text-[22px] font-semibold leading-tight">You keep about {money(kept)}{now.taxPaise === null && ' before tax'}</p>
+        <p className="mt-4 text-say font-semibold">You keep about {money(kept)}{now.taxPaise === null && ' before tax'}</p>
         <p className="note mt-1">Sold on {dateOnly(dateMs(now.day))}, after charges{now.taxPaise !== null && ' and tax'}</p>
         <Facts items={[
           ['Sale value', money(now.proceedsPaise)], ['Paid for them', money(now.costPaise)],
           ['Charges to sell', money(now.chargesPaise)], [now.gainPaise < 0 ? 'Loss after charges' : 'Gain after charges', money(now.gainPaise), tone(now.gainPaise)],
         ]} />
-        <p className="mt-3 text-sm">{taxWords(now)}</p>
+        <p className="mt-3 text-small">{taxWords(now)}</p>
         {wait && (
-          <div className="mt-3 rounded-xl bg-hint p-3 text-sm">
+          <div className="mt-3 notice">
             <p className="font-semibold">Wait until {dateOnly(dateMs(wait.outcome.day))} and pay about {money(wait.savedPaise)} less tax</p>
             <p className="mt-1">That is {wait.days} day{wait.days === 1 ? '' : 's'}, at the same price. A fall of about {((wait.savedPaise / now.proceedsPaise) * 100).toFixed(1)}% in the price would use up the saving.{wait.nextYear && ' It falls in the next tax year, so other sales in that year can change it.'}</p>
           </div>
         )}
       </div>
       {undated.map(s => <AskDate key={s.boughtBy} id={s.boughtBy!} question={`The tax depends on when you bought ${shares(s.quantity)} of these. When was that?`} />)}
-      {uncounted > 0 && <p className="note mt-3">{uncounted === 1 ? 'One sale you made' : `${uncounted} sales you made`} this tax year cannot be counted, because a purchase or its date is missing. See More, Tax report.</p>}
+      {uncounted > 0 && <p className="note mt-3">{uncounted === 1 ? 'One sale you made' : `${uncounted} sales you made`} this tax year cannot be counted, because a purchase or its date is missing. See Settings, Tax report.</p>}
     </>
   )
 }

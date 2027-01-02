@@ -3,7 +3,7 @@ import { create } from 'zustand'
 /** Light, dark, or whatever the phone is set to. Kept on this device: a laptop and a phone may want different ones. */
 export type Theme = 'system' | 'light' | 'dark'
 const KEY = 'theme'
-const PAGE = { light: '#f5f5f3', dark: '#0f1012' }
+const PAGE = { light: '#fbfcfd', dark: '#0f161d' }
 
 const phoneDark = matchMedia('(prefers-color-scheme: dark)')
 const read = (): Theme => { try { const v = localStorage.getItem(KEY); return v === 'light' || v === 'dark' ? v : 'system' } catch { return 'system' } }

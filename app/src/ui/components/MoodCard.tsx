@@ -15,7 +15,7 @@ export function MoodCard() {
     return (
       <section className="card mt-3" aria-label="Market mood">
         <h2 className="card-title">Market mood not known</h2>
-        <p className="mt-1 text-mute">It needs more than {cfg.slowDays} days of {name}. Until then, trade plans do not take it into account.</p>
+        <p className="mt-1 text-quiet">It needs more than {cfg.slowDays} days of {name}. Until then, trade plans do not take it into account.</p>
       </section>
     )
   }
@@ -24,10 +24,10 @@ export function MoodCard() {
   const stale = demo ? null : staleNote(daysAgo(Math.round((Date.now() - r.asOf) / 86_400_000)))
   return (
     <section className="card mt-3" aria-label="Market mood">
-      <div className="flex items-baseline justify-between gap-3"><h2 className="card-title">{MOOD_LABEL[r.mood]}</h2><span className="shrink-0 text-[13px] text-mute">since {r.sinceStart && 'at least '}{dayMonth(r.since)}</span></div>
+      <div className="flex items-baseline justify-between gap-3"><h2 className="card-title">{MOOD_LABEL[r.mood]}</h2><span className="shrink-0 text-small text-quiet">since {r.sinceStart && 'at least '}{dayMonth(r.since)}</span></div>
       <p className="mt-1">{moodAdvice(r.mood, cfg)}</p>
-      {waiting && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{waiting}</p>}
-      {stale && <p className="mt-2 text-sm text-warn">From the close of {dayLong(r.asOf)}, which is old.</p>}
+      {waiting && <p className="mt-2 notice">{waiting}</p>}
+      {stale && <p className="mt-2 text-small text-ink">From the close of {dayLong(r.asOf)}, which is old.</p>}
       <p className="note mt-2">{moodWords(r, name, cfg)}</p>
       <details>
         <summary className="btn-text list-none">How it is worked out</summary>

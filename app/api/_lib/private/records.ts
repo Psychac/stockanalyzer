@@ -41,6 +41,8 @@ export const entryRecord = z.object({
   quantity: z.number().int().positive(),
   /** Only for a split: every `per` shares became `quantity`. 1 and 1 says the entries were right already. */
   per: z.number().int().positive().optional(),
+  /** Only for a split that is a demerger: how much of the cost stays with these shares, in percent. */
+  costPct: z.number().positive().max(100).optional(),
   amountPaise: z.number().int().nonnegative(),
   chargesPaise: z.number().int().nonnegative().default(0),
   addedAt: z.number().int().nonnegative(),

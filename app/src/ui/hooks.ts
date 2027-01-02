@@ -14,7 +14,7 @@ import { holdingDue, tradeDue, type Due } from '../domain/ownSplits'
 import type { Position } from '../domain/holdings'
 import type { Trade } from '../../api/_lib/private/records'
 import { metalPlans, type MetalPlan } from '../domain/metals'
-import { poolOf, swingMoney, swingParts, type Held, type SwingMoney } from '../domain/portfolio'
+import { accountsKept, poolOf, swingMoney, swingParts, type Held, type Kept, type SwingMoney } from '../domain/portfolio'
 import { longTrend, type NotJudged, type Trend, type WeakRules } from '../domain/weak'
 import { followsOf, tradedADay, type Fund } from '../domain/funds'
 import { isFund, isListedFund } from '../domain/isFund'
@@ -26,7 +26,7 @@ import { followedExchanges, useHoldings } from '../stores/holdings'
 import { useJournal } from '../stores/journal'
 import { indexName, useLive } from '../stores/live'
 import { historyOf, isFundAt, listingFor, loadMarketData, marketSet, useMarket, watchFor } from '../stores/market'
-import { isSynthetic } from '../providers/registry'
+import { PROVIDERS, isSynthetic } from '../providers/registry'
 import { setFor } from '../stores/stocks'
 import { isIndex, useWatchlist } from '../stores/watchlist'
 import { useConnection } from '../stores/connection'
@@ -117,6 +117,13 @@ export function useTrends(): Trending[] {
 /** A split or bonus this holding, or open trade, does not follow yet. The published prices know of them; those of a broker do not. */
 export const splitOf = (p: Position): Due | null => holdingDue(p, marketSet(p.instrumentId)?.events, useConfig.getState().values.bets.splitPct)
 export const tradeSplitOf = (t: Trade): Due | null => tradeDue(t, marketSet(t.instrumentId)?.events, useConfig.getState().values.bets.splitPct)
+const imports = (source: string) => PROVIDERS.list.some(p => p.holdings && p.id === source)
+/** When each of your accounts was last brought up to date. */
+export function useKept(): Kept[] {
+  const { positions, checks } = useHoldings()
+  const today = istDate(Date.now())
+  return useMemo(() => accountsKept(positions, checks, today, imports), [positions, checks, today])
+}
 export interface TradeAlert { t: Trade; kind: 'stop' | 'target'; last: number; at: number }
 /** Open trades whose latest price calls for something: stops before targets, real money before paper. Real prices only. */
 export function useTradeAlerts(): TradeAlert[] {
