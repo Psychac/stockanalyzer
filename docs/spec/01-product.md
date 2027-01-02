@@ -120,7 +120,7 @@ Every liquid NSE and BSE stock, and ETFs, from a small list, without downloading
 - **Your devices.** What is shared, what waits to be sent, and the sign-in.
 - **Tax report.** See 1.8.
 - **Data and jobs.** What is downloaded, when each source last worked and what is wrong if it does not, every job with its buttons and latest runs, and the coming holidays. **Fetch again** reads the files from a chosen day up to the latest once more.
-- **Price source.** End of day (default), FYERS, ICICI Breeze or Demo, each with its login. Breeze has a **Run test**.
+- **Price source.** End of day (default), FYERS, ICICI Breeze or Demo, each with its login. Breeze has a **Run test**, and a **Purchase dates check** that reads your past trades and shows which holdings they explain, without saving anything.
 - **Risk and sizing.** Capital, risk per trade, most in one stock, targets and least reward after charges; the limits on all trades together and on holdings; whose charges plans use, with what three sizes of trade cost.
 - **Scanners and market.** What the built-in scanners start from, the turnover at which a stock joins or is set aside, and the indices. Below them every saved version of the config, with Restore.
 - **Appearance.** Follow the phone, light or dark. Kept per device.

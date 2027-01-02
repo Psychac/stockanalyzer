@@ -288,6 +288,23 @@ describe('relay: holdings', () => {
     })
     expect(JSON.stringify([r.text, r.headers, up.calls])).not.toContain('S3CRET')
   })
+  it('signs the trade list, where only the exchange and the days can be chosen', async () => {
+    const up = fakeUpstream({ body: '{"Success":[],"Status":200,"Error":null}' })
+    const { call } = await start(setup, up)
+    const r = await call('GET', '/api/breeze/holdings?exchange=NSE&from=2026-11-01&to=2026-11-30', sessionHeaders)
+    expect(r.json).toEqual({ Success: [], Status: 200, Error: null })
+    const body = '{"from_date":"2026-11-01T06:00:00.000Z","to_date":"2026-11-30T06:00:00.000Z","exchange_code":"NSE","product_type":"","action":"","stock_code":""}'
+    expect(up.calls.map(c => [c.options.method, c.options.hostname, c.options.path, c.body])).toEqual([['GET', 'api.icicidirect.com', '/breezeapi/api/v1/trades', body]])
+    expect(up.calls[0].options.headers).toMatchObject({ 'X-Checksum': `token ${createHash('sha256').update(`2026-12-29T05:00:00.000Z${body}S3CRET`).digest('hex')}` })
+    expect(JSON.stringify([r.text, r.headers, up.calls])).not.toContain('S3CRET')
+    for (const q of ['?exchange=', '?exchange=NFO&from=2026-11-01&to=2026-11-30', '?exchange=NSE&from=2026-11-31&to=2026-12-01', '?exchange=NSE&from=2026-12-01&to=2026-11-01', '?exchange=NSE&from=2026-11-01&to=2026-11-30&action=buy', '?exchange=NSE&from=2026-11-01&to=2026-11-30%22'])
+      expect((await call('GET', `/api/breeze/holdings${q}`, sessionHeaders)).status, q).toBe(400)
+    expect((await call('POST', '/api/breeze/holdings?exchange=NSE&from=2026-11-01&to=2026-11-30', sessionHeaders)).status).toBe(405)
+    expect((await call('GET', '/api/breeze/holdings?exchange=NSE&from=2026-11-01&to=2026-11-30')).status).toBe(400)
+    expect((await (await start({ ...setup, authorize: () => false }, up)).call('GET', '/api/breeze/holdings?exchange=NSE&from=2026-11-01&to=2026-11-30', sessionHeaders)).status).toBe(403)
+    expect((await (await start({}, up)).call('GET', '/api/breeze/holdings?exchange=NSE&from=2026-11-01&to=2026-11-30', sessionHeaders)).json).toMatchObject({ relayError: 'setup' })
+    expect(up.calls).toHaveLength(1)
+  })
   it('asks ICICI nothing without a sign-in, a Breeze login or a secret', async () => {
     const up = fakeUpstream()
     expect((await (await start({ ...setup, authorize: () => false }, up)).call('GET', '/api/breeze/holdings', sessionHeaders)).status).toBe(403)
