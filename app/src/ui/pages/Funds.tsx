@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { company } from '../../domain/words'
 import { FUND_KINDS, groupsOf, type Fund } from '../../domain/funds'
 import { useConfig } from '../../stores/config'
 import { useMarket } from '../../stores/market'
 import { back } from '../../stores/nav'
+import { setOrder } from '../../stores/order'
 import { openMarketStock } from '../../stores/stocks'
 import { Change, Disclaimer, NoData, PageTitle } from '../components/bits'
 import { Icon } from '../components/icon'
@@ -38,6 +39,7 @@ export function FundsPage() {
   const kinds = useMemo(() => FUND_KINDS.map(k => ({ ...k, n: funds.filter(f => (f.follows?.kind ?? 'unknown') === k.key).length })).filter(k => k.n > 0), [funds])
   const kind = kinds.some(k => k.key === pick) ? pick : kinds[0]?.key
   const groups = useMemo(() => (kind ? groupsOf(funds, kind) : []), [funds, kind])
+  useEffect(() => { if (groups.length) setOrder('market', groups.flatMap(g => g.funds.map(f => f.id))) }, [groups])
   return (
     <>
       <button className="icon-btn -ml-2.5" aria-label="Back" onClick={() => back('market')}><Icon name="back" /></button>

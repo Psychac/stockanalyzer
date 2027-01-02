@@ -17,7 +17,7 @@ function show(v: number | null | undefined, unit: Unit | undefined) {
 }
 
 /** Every indicator on the chart with its values: at the bar being pointed at, else at the last one. Tap one to change it. */
-export function IndicatorChips({ items, set, at, onOpen }: { items: ChartItem[]; set: CandleSet | null; at: number | null; onOpen: (item: ChartItem | 'add') => void }) {
+export function IndicatorChips({ items, set, at, onOpen }: { items: ChartItem[]; set: CandleSet | null; at: number | null; onOpen: (item: ChartItem) => void }) {
   const drawn = useMemo(() => {
     const ctx = set && makeContext(set, null)
     return items.map(item => ({
@@ -37,7 +37,6 @@ export function IndicatorChips({ items, set, at, onOpen }: { items: ChartItem[];
           </span>
         </button>
       ))}
-      <button className="pill" aria-haspopup="dialog" onClick={() => onOpen('add')}><span>+ Indicator</span></button>
     </>
   )
 }

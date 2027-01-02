@@ -2,7 +2,7 @@ import { useConfig } from '../../stores/config'
 import { isSynthetic } from '../../providers/registry'
 import { useEffect, useMemo, useState } from 'react'
 import type { Candle, CandleSet, Timeframe } from '../../domain/types'
-import { CHART_TFS, aggregate, isIntraday } from '../../domain/timeframes'
+import { aggregate, isIntraday } from '../../domain/timeframes'
 import { isMarketOpen } from '../../domain/time'
 import { IntradayError, fetchIntraday, intradayAvailable, mergeBars, upstoxKey } from '../../market/intraday'
 import { isinFor } from '../../stores/market'
@@ -65,17 +65,6 @@ export function useTimeframeData(set: CandleSet | undefined, tf: Timeframe): Tim
   if (!wantsIntraday) return { view: derived, loading: false, error: null }
   const mine = state.key === key
   return { view: intra && intra.key === key ? intra.set : null, loading: !mine || state.loading, error: mine ? state.error : null }
-}
-
-/** 1m 5m 15m 30m 1h 1D 1W 1M */
-export function TimeframeBar({ tf, onChange }: { tf: Timeframe; onChange: (t: Timeframe) => void }) {
-  return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(2.25rem,1fr))]" role="group" aria-label="Timeframe">
-      {CHART_TFS.map(t => (
-        <button key={t.key} onClick={() => onChange(t.key)} aria-pressed={tf === t.key} className={`min-h-11 rounded-xl text-small ${tf === t.key ? 'bg-soft font-semibold' : 'text-quiet'}`}>{t.label}</button>
-      ))}
-    </div>
-  )
 }
 
 export const TF_NAME: Record<Timeframe, string> = { '1m': '1-minute', '5m': '5-minute', '15m': '15-minute', '30m': '30-minute', '1h': 'Hourly', '1D': 'Daily', '1W': 'Weekly', '1M': 'Monthly' }

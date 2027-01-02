@@ -128,6 +128,7 @@ const portfolio = z.strictObject({
   unlistedDays: z.number().int().min(0).max(90).default(15),
   yardstick: z.string().min(1).default('NSE:NIFTY500'),
   comingDays: z.number().int().min(1).max(365).default(45),
+  taxWaitDays: z.number().int().min(0).max(365).default(90),
 })
 export type PortfolioConfig = z.infer<typeof portfolio>
 

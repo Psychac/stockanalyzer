@@ -8,16 +8,21 @@ import { useHoldings } from '../../stores/holdings'
 import { dateMs, dateOnly, rupees, tone } from '../format'
 import { AskDate } from './AskDate'
 import { Facts } from './bits'
+import { Choice } from './parts'
 import { Sheet } from './Sheet'
 
 const money = (paise: number) => rupees(Math.abs(paise) / 100)
 const shares = (n: number) => `${n.toLocaleString('en-IN')} share${n === 1 ? '' : 's'}`
 
 /** What selling would bring after charges and tax, and whether waiting would lower the tax. Records nothing and orders nothing. */
-export function SellSheet({ p, last, onClose }: { p: Position; last: number; onClose: () => void }) {
-  const positions = useHoldings(s => s.positions)
+export function SellSheet({ from, last, quantity: first, onClose }: { /** What you hold, one for each account. */ from: Position[]; last: number; /** Filled in to begin with; else all of it. */ quantity?: number; onClose: () => void }) {
+  const [account, setAccount] = useState(from[0].account)
+  const p = from.find(x => x.account === account) ?? from[0]
+  const all = useHoldings(s => s.positions)
+  // Shares known only from a trade are not among the holdings.
+  const positions = all.includes(p) ? all : [...all, p]
   const cfg = useConfig(s => s.values)
-  const [quantity, setQuantity] = useState(String(p.quantity))
+  const [quantity, setQuantity] = useState(String(Math.min(first ?? p.quantity, p.quantity)))
   const [at, setAt] = useState(last > 0 ? last.toFixed(2) : '')
   const q = Number(quantity), price = Number(at)
   const wrong = !Number.isInteger(q) || q < 1 ? 'Enter how many shares.' : q > p.quantity ? `You hold ${p.quantity.toLocaleString('en-IN')} in ${p.account}.` : !(price > 0) ? 'Enter a price.' : null
@@ -26,6 +31,7 @@ export function SellSheet({ p, last, onClose }: { p: Position; last: number; onC
   return (
     <Sheet title={`What if I sell ${company(p.name)}?`} onClose={onClose}>
       <div className="pt-1 pb-3">
+        {from.length > 1 && <div className="mb-3"><Choice label="From which account" value={p.account} options={from.map(x => ({ key: x.account, label: x.account }))} onPick={a => { setAccount(a); setQuantity(String(from.find(x => x.account === a)!.quantity)) }} /></div>}
         <div className="grid grid-cols-2 items-end gap-3">
           <label className="block"><span className="label">Shares, of {p.quantity.toLocaleString('en-IN')}</span><input className="field mt-1" type="number" inputMode="numeric" min={1} max={p.quantity} step={1} value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
           <label className="block"><span className="label">Price, ₹</span><input className="field mt-1" type="number" inputMode="decimal" min={0} step="any" value={at} onChange={e => setAt(e.target.value)} /></label>

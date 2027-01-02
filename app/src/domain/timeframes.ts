@@ -70,10 +70,10 @@ function nextMonth(firstOfMonth: string): string {
   return d.toISOString().slice(0, 10)
 }
 
-/** Not "1D" or "1M", which are candle sizes. */
+/** Under the chart. The sizes of the candles are words ("Daily"), so these can be short. */
 const SPANS: { label: string; days: number }[] = [
-  { label: '1 day', days: 1 }, { label: '1 wk', days: 7 }, { label: '1 mo', days: 31 }, { label: '3 mo', days: 92 }, { label: '6 mo', days: 183 },
-  { label: '1 yr', days: 365 }, { label: '3 yr', days: 1096 }, { label: '5 yr', days: 1827 }, { label: '10 yr', days: 3653 },
+  { label: '1D', days: 1 }, { label: '1W', days: 7 }, { label: '1M', days: 31 }, { label: '3M', days: 92 }, { label: '6M', days: 183 },
+  { label: '1Y', days: 365 }, { label: '3Y', days: 1096 }, { label: '5Y', days: 1827 }, { label: '10Y', days: 3653 },
 ]
 /** Fewer bars than this is not much of a chart. */
 const FEWEST = 10

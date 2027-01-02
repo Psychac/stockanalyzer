@@ -41,6 +41,7 @@ portfolio:
   unlistedDays: 15 # new or free shares may be without a price this many days; until then they count at cost
   yardstick: "NSE:NIFTY500" # what your money is compared with; one of the indices under market
   comingDays: 45 # Mine shows what comes up within this many days
+  taxWaitDays: 90 # advice to sell some waits for a lower tax at most this many days
 
 # What to buy of gold and silver each week
 # Companies that parted: for every "per" shares of "from" you got "get" of "to", which take costPct percent of what you paid

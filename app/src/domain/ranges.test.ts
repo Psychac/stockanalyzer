@@ -8,18 +8,18 @@ const labels = (c: Candle[]) => rangesFor(c).map(r => r.label)
 
 describe('ranges to show', () => {
   it('are those shorter than the history, and all of it', () => {
-    expect(labels(every(380, DAY))).toEqual(['1 mo', '3 mo', '6 mo', '1 yr', 'Max'])
-    expect(labels(every(2000, DAY))).toEqual(['1 mo', '3 mo', '6 mo', '1 yr', '3 yr', '5 yr', 'Max'])
+    expect(labels(every(380, DAY))).toEqual(['1M', '3M', '6M', '1Y', 'Max'])
+    expect(labels(every(2000, DAY))).toEqual(['1M', '3M', '6M', '1Y', '3Y', '5Y', 'Max'])
   })
   it('leave out a stretch of only a few bars', () => {
-    expect(labels(every(55, 7 * DAY))).toEqual(['3 mo', '6 mo', '1 yr', 'Max'])
-    expect(labels(every(30 * 24, DAY / 24))).toEqual(['1 day', '1 wk', 'Max'])
+    expect(labels(every(55, 7 * DAY))).toEqual(['3M', '6M', '1Y', 'Max'])
+    expect(labels(every(30 * 24, DAY / 24))).toEqual(['1D', '1W', 'Max'])
     expect(labels(every(5, DAY))).toEqual(['Max'])
     expect(rangesFor([])).toEqual([])
   })
   it('offer longer ones that still have to be loaded, as far back as there may be any', () => {
     const c = every(380, DAY).map(x => ({ ...x, t: x.t + 1500 * DAY }))
-    expect(rangesFor(c, 0).slice(3)).toEqual([{ label: '1 yr', from: 15 }, { label: '3 yr', from: null }, { label: '5 yr', from: null }, { label: 'Max', from: null }])
+    expect(rangesFor(c, 0).slice(3)).toEqual([{ label: '1Y', from: 15 }, { label: '3Y', from: null }, { label: '5Y', from: null }, { label: 'Max', from: null }])
   })
   it('start at the first bar inside the stretch', () => {
     const c = every(380, DAY)

@@ -112,31 +112,42 @@ Only on a deployment with the 6-digit code; otherwise the page says what to do. 
 
 What was bought since Monday is taken off. Your usual amounts start empty and are set on the page. Funds and gold bonds are known by name. The price is not compared with the fund's own value (iNAV), and the page says so.
 
-## 1.4 Stock page
+## 1.4 The page of a stock, ETF or index
 
-- **Top.** Name, price, change, the time of the price, and what the strategy sees in one sentence. The star follows the stock.
-- **Chart.** See below.
-- **Breakout or Pullback.** One plan each; the better one opens first.
-- **Plan.** The trade as a sentence: how many shares, up to what price, where to get out, what to aim for. Then its cost, the loss if stopped, the loss if the price jumps past the stop, the day to buy and when to skip it, and an order note to copy ([4.12](04-scanner-and-strategies.md#412-buying-range-and-order-note)). With no setup it says so. A setup your rules refuse says "Do not take this one" and why ([4.10](04-scanner-and-strategies.md#410-trade-rules)). A signal past its last valid day is called expired.
-- **Why.** Every check, passed or not, with its numbers, and the score.
-- **Your position**, when you hold it: each purchase with the day it becomes long-term, long-term or swing, a field for a missing date, its entries, and your average cost as a line on the chart.
-- **What if I sell?** (`src/domain/selling.ts`) For a number of shares and a price: what you keep after charges and tax, and what the sale does to this year's tax. If waiting lowers the tax, it says from which day, by how much, and what fall in the price would use that up. Nothing is saved or ordered.
-- **Your notes.** Group and note, for stocks you follow. Saved with a button, and when you leave the page.
-- **Delivery** and marks such as SME, T2T or ASM, with what they mean.
+One kind of page for everything (`src/ui/pages/Stock.tsx`, its words in `src/domain/page.ts`). What stands where, and why: [design/yardstick.md](../design/yardstick.md#3-structure).
 
-**An index** has returns, range and trend, and no plan, because it cannot be bought directly.
+- **Top.** Name, place in the list it was opened from, arrows to the one before and after it (or a swipe sideways), price, change, the time of the price, one sentence, and a chart. Under the chart: what it shows, kept for each kind of page, and **Full chart**.
+- **What to do**, as an order with its reason, then the checks, the numbers, your note, and two buttons.
+- Marks such as SME, T2T or ASM and a price stuck at its limit are explained above what to do.
 
-**An ETF** has a page of its own: what it follows, a warning when under ₹1 crore a day is traded (`funds.thinTurnover`), how it is taxed, returns, your holding, and other funds that follow the same. It has no trade plan and never needs you. What it follows is worked out from its symbol or name (`funds.follows`, `src/domain/funds.ts`). Its iNAV, yearly cost and tracking have no source yet, and the page says so.
+| It is | The sentence and chart | What to do | Checks |
+| --- | --- | --- | --- |
+| A trade you are in | Room to the stop and to the next target; candles, or the price against the Nifty 500 | Hold, sell at the stop, or sell half at a target | Those of its strategy on the day before you bought, with the result on past prices |
+| Something you hold | Points ahead of or behind the Nifty 500 since you bought | Correct the entries, confirm a split, write down a stop, trim, buy no more yet, or nothing | Trend (200-day average), size and sector against your limits |
+| A company you do not own | The plan, when there is one; else the price against the Nifty 500 over a year | By the plan, your rules and the result on past prices | Every check of the chosen strategy, and the score |
+| An ETF | As above; what it follows | Use a limit order when under ₹1 crore a day is traded (`funds.thinTurnover`); check its worth first | None. Others that follow the same |
+| An index | Against its 200-day average | Nothing: it cannot be bought directly | None. Returns, range and trend |
 
-### Chart
+- **Trim** says how many shares bring a company under your limit. If waiting lowers the tax and the day is within 90 days (`portfolio.taxWaitDays`), it names that day, with the tax now and then.
+- **Breakout or Pullback.** One plan each; the better one opens first. On something you own they are under "If you think of buying more".
+- **The plan.** The trade as a sentence: how many shares, up to what price, where to get out, what to aim for. Then its cost, the loss if stopped, the loss if the price jumps past the stop, the day to buy and when to skip it, and an order note to copy ([4.12](04-scanner-and-strategies.md#412-buying-range-and-order-note)). A setup your rules refuse says "Do not take this one" and why ([4.10](04-scanner-and-strategies.md#410-trade-rules)). A signal past its last valid day is called expired.
+- **Numbers.** What you paid, gain or loss and the result at the stop (after all charges, before tax), delivery, and for each account its purchases with the day they become long-term, long-term or swing, and its entries. A missing date is asked for at the top.
+- **What if I sell?** (`src/domain/selling.ts`) For an account, a number of shares and a price: what you keep after charges and tax, and what the sale does to this year's tax. If waiting lowers the tax, it says from which day, by how much, and what fall in the price would use that up. Nothing is saved or ordered.
+- **Your note.** Note and group, for stocks you follow. Saved with a button, and when you leave the page. A trade keeps its own note.
 
-- Candles from 1 minute to 1 month, with times in IST. Below them, how far back to show, up to everything there is. Older years load when you pull the chart back to its first bars.
-- The line above shows the bar you point at, else the last one: date, change, volume, open, high, low and close.
+What an ETF follows is worked out from its symbol or name (`funds.follows`, `src/domain/funds.ts`). Its iNAV, yearly cost and tracking have no source yet, and the page says so.
+
+### Full chart
+
+A page of its own (`#/stock/NSE:TCS/chart`, `src/ui/pages/FullChart.tsx`).
+
+- Candles from 1 minute to 1 month, chosen with the button at the top right, with times in IST. Below the chart, how far back to show, up to everything there is. Older years load when you pull the chart back to its first bars.
+- The line above shows the bar you point at, else the last one: change, open, high, low, volume, and how that compares with the 20 bars before.
 - Up and down swipes scroll the page. Sideways and pinching move the chart. Press and hold points at a bar.
-- **+ Indicator** adds SMA, EMA, VWAP, Bollinger, Supertrend, volume, delivery %, RSI, MACD or ATR, each with its own settings and as often as wanted. Each is a chip under the chart with its value; tap it to change or remove it. One that cannot be drawn says why.
+- **Add an indicator**: SMA, EMA, VWAP, Bollinger, Supertrend, volume, delivery %, RSI, MACD or ATR, each with its own settings and as often as wanted. Each is a chip under the chart with its value; tap it to change or remove it. One that cannot be drawn says why.
 - **Layouts** saves the indicators and timeframe under a name, for all stocks or only this one, shared between devices. A stock with a layout of its own opens with it.
 - Splits and bonuses have a mark on their day. **Prices as traded**, only on such stocks, shows the prices of the time.
-- Entry, stop and targets are drawn on the daily chart, and only when there is a plan.
+- Your stop and next target, else the entry, stop and targets of a plan, are drawn on daily candles; your average cost on all. Each can be switched off.
 
 ## 1.5 Scans and strategies
 

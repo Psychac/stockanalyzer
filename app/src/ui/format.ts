@@ -3,7 +3,8 @@ const inr0 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 })
 
 export const price = (n: number | null | undefined) => (n === null || n === undefined || !Number.isFinite(n) ? '—' : inr.format(n))
 export const rupees = (n: number) => `₹${inr0.format(Math.round(n))}`
-export const pct = (n: number, d = 2) => `${n > 0 ? '+' : ''}${n.toFixed(d)}%`
+/** With a real minus, and no sign on a zero. */
+export const pct = (n: number, d = 2) => { const s = Math.abs(n).toFixed(d); return `${Number(s) === 0 ? '' : n > 0 ? '+' : '−'}${s}%` }
 export const tone = (n: number) => (n > 0 ? 'text-ahead' : n < 0 ? 'text-behind' : 'text-quiet')
 
 const inrShort = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 })

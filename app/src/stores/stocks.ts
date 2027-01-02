@@ -5,7 +5,7 @@ import { ProviderError } from '../providers/errors'
 import { activeSession, canConnect, currentEntry } from './connection'
 import { addExtra, currentProvider, currentToken, indexCandles, indexName, isCurrent, onAuthLost, ownHistory, useLive } from './live'
 import { loadMarketData, marketSet, useMarket } from './market'
-import { go } from './nav'
+import { go, stockOf, useNav } from './nav'
 import { errText } from './problems'
 import { isIndex } from './watchlist'
 
@@ -21,6 +21,12 @@ const setStatus = (extraStatus: ExtraStatus) => useStocks.setState({ extraStatus
 /** Finish loading `id`, unless the user has moved on to another stock whose own status must stay. */
 const settle = (id: string, status: ExtraStatus) => { if (useStocks.getState().extraStatus?.id === id) setStatus(status) }
 
+/** To its page, unless that or its full chart is open already: the address can come first, as with Back. */
+function toPage(id: string) {
+  const { route, sub } = useNav.getState()
+  if (route !== 'stock' || !sub || stockOf(sub).id !== id) go('stock', id)
+}
+
 const known = (id: string) => useLive.getState().sets.get(id) ?? useLive.getState().extras.get(id)
 
 /** Candles for any stock the app can show: live or demo, opened from search, or in the market-wide data. */
@@ -32,7 +38,7 @@ export function openChart(id: string) {
     if (cs) addExtra(id, cs)
   }
   useStocks.setState({ chartSymbol: id })
-  go('stock', id)
+  toPage(id)
 }
 
 /** Chart of a market index (Nifty 50, Sensex, ...). End-of-day. */
@@ -45,7 +51,7 @@ export function openIndex(id: string) {
     timeframe: '1D', candles, source: 'market', asOf: candles[candles.length - 1].t,
   })
   useStocks.setState({ chartSymbol: id })
-  go('stock', id)
+  toPage(id)
 }
 
 /** Open any market stock. If its exchange's data is not on this device yet, download it first (about 6 MB, once). */
@@ -53,7 +59,7 @@ export async function openMarketStock(id: string) {
   const ex = id.slice(0, 3) as Exchange
   if (setFor(id)) return openChart(id)
   useStocks.setState({ chartSymbol: id, extraStatus: { id, state: 'loading' } })
-  go('stock', id)
+  toPage(id)
   if (!(await loadMarketData([ex]))) return settle(id, { id, state: 'error', message: useMarket.getState().market.message ?? 'Market data is not available.' })
   const cs = marketSet(id)
   if (!cs) return settle(id, { id, state: 'error', message: `${id.replace(/^\w+:/, '')} has no recent end-of-day data.` })
@@ -62,7 +68,7 @@ export async function openMarketStock(id: string) {
 }
 
 /** Open a stock, fund or index from a list. */
-export const openStock = (id: string) => (isIndex(id) ? go('stock', id) : void openMarketStock(id))
+export const openStock = (id: string) => (isIndex(id) ? toPage(id) : void openMarketStock(id))
 
 /** Open whatever an address names: a bookmark, a reload, or Back. */
 export function openAddress(id: string) {
@@ -81,7 +87,7 @@ export async function openFromProvider(id: string) {
   const session = activeSession()
   const entry = currentEntry()
   useStocks.setState({ chartSymbol: id, extraStatus: { id, state: 'loading' } })
-  go('stock', id)
+  toPage(id)
   if (!entry?.instruments || !provider || !canConnect()) {
     return settle(id, { id, state: 'error', message: 'This stock can only be fetched while its live source is connected. Connect it under Settings, Price source, or pick a stock marked End-of-day in search.' })
   }

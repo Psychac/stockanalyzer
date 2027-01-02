@@ -6,7 +6,7 @@ import { istDate } from '../domain/time'
 import { useConfig } from '../stores/config'
 import { useHoldings } from '../stores/holdings'
 import { loadMarketData, marketSet, useMarket } from '../stores/market'
-import { loadOlderIndex, loadYears, useOlder, useYears } from '../stores/older'
+import { loadOlderIndex, loadYears, useOlder, useYears, yearsKey } from '../stores/older'
 
 /** Holdings that share one row. */
 export interface Group { key: string; positions: Position[] }
@@ -26,9 +26,10 @@ export interface Against {
 }
 const NOTHING: Pick<Against, 'whole' | 'parts'> = { whole: null, parts: new Map() }
 
-/** Your money against the same money in the index, for all of it and for each group. Finished days only, real prices only. */
-export function useAgainst(groups: Group[], pick: SpanKey): Against {
-  const positions = useHoldings(s => s.positions)
+/** Your money against the same money in the index, for all of it and for each group. Finished days only, real prices only. `own`: only these, always the same array while they are the same. */
+export function useAgainst(groups: Group[], pick: SpanKey, own?: Position[]): Against {
+  const all = useHoldings(s => s.positions)
+  const positions = own ?? all
   const { portfolio, demergers, bets } = useConfig(s => s.values)
   const id = portfolio.yardstick
   const listed = useConfig(s => s.values.market.indices.find(i => i.id === id)?.name)
@@ -36,7 +37,6 @@ export function useAgainst(groups: Group[], pick: SpanKey): Against {
   const counts = useMarket(s => s.market.counts)
   const failed = useMarket(s => s.market.status === 'error')
   const archive = useOlder(s => s.index)
-  const years = useYears(s => s.years)
   useEffect(() => { void loadOlderIndex() }, [])
 
   // Also of stocks sold since: they are part of what you made.
@@ -60,6 +60,8 @@ export function useAgainst(groups: Group[], pick: SpanKey): Against {
   }, [positions, span, yearFrom, demergers])
   const waiting = !published || (!!wanted && !failed)
   const list = ids?.join()
+  const date = useMarket(s => s.publishedDate)
+  const years = useYears(s => (ids ? s.all.find(y => y.key === yearsKey(ids, id, date)) : undefined))
   useEffect(() => { if (list && !waiting) void loadYears(list.split(','), id) }, [list, waiting, id])
 
   const ready = !waiting && (!ids || years?.state === 'ready')

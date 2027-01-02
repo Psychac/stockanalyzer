@@ -25,13 +25,20 @@ export function placeOf(hash: string): Place {
   try { sub = decodeURIComponent(rest.join('/')) || null } catch { /* a mangled address: just open the page */ }
   return route === 'stock' && !sub ? HOME : { route, sub }
 }
-export const hashOf = (route: Route, sub?: string | null) => `#/${route}${sub ? `/${encodeURIComponent(sub).replaceAll('%3A', ':')}` : ''}`
+export const hashOf = (route: Route, sub?: string | null) => `#/${route}${sub ? `/${encodeURIComponent(sub).replaceAll('%3A', ':').replaceAll('%2F', '/')}` : ''}`
+
+/** The full chart is a page under that of its stock. No symbol has a slash. */
+const CHART = '/chart'
+export const chartOf = (id: string) => id + CHART
+export const stockOf = (sub: string): { id: string; full: boolean } => (sub.endsWith(CHART) ? { id: sub.slice(0, -CHART.length), full: true } : { id: sub, full: false })
 
 /** The list a page belongs to. A stock belongs to the one it was opened from, and Settings to Mine, where its icon is. */
 const listOf = (route: Route, from: List): List => (route === 'stock' ? from : route === 'settings' ? 'mine' : route)
 type Past = { depth?: number; list?: List } | null
 const start = placeOf(location.hash)
-export const useNav = create<Place & { /** Pages visited inside the app, so Back knows whether it would leave it. */ depth: number; list: List }>(() => ({ ...start, depth: 0, list: listOf(start.route, 'market') }))
+/** A reload keeps what was noted with this page. */
+const noted = (globalThis.history?.state ?? null) as Past
+export const useNav = create<Place & { /** Pages visited inside the app, so Back knows whether it would leave it. */ depth: number; list: List }>(() => ({ ...start, depth: Number(noted?.depth ?? 0), list: listOf(start.route, noted?.list ?? 'market') }))
 
 export function go(route: Route, sub?: string | null) {
   const hash = hashOf(route, sub)
@@ -40,10 +47,16 @@ export function go(route: Route, sub?: string | null) {
   history.pushState({ depth: depth + 1, list: listOf(route, list) } satisfies Past, '', hash)
   follow()
 }
+/** The same as `go`, in place of this page: Back then leads to where this one was opened from. */
+export function swap(route: Route, sub?: string | null) {
+  const { depth, list } = useNav.getState()
+  history.replaceState({ depth, list: listOf(route, list) } satisfies Past, '', hashOf(route, sub))
+  follow()
+}
 /** Back to where you came from, or to `fallback` when the app was opened on this page. */
-export function back(fallback: Route) {
+export function back(fallback: Route, sub?: string | null) {
   if (useNav.getState().depth > 0) history.back()
-  else { history.replaceState({ depth: 0 } satisfies Past, '', hashOf(fallback)); follow() }
+  else { history.replaceState({ depth: 0 } satisfies Past, '', hashOf(fallback, sub)); follow() }
 }
 
 function follow() {

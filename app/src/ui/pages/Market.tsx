@@ -10,6 +10,7 @@ import { useCurrentEntry } from '../../stores/connection'
 import { useLive } from '../../stores/live'
 import { useMarket } from '../../stores/market'
 import { go } from '../../stores/nav'
+import { setOrder } from '../../stores/order'
 import { openIndex, openStock } from '../../stores/stocks'
 import { AreaLine, Disclaimer, NoData, exchangeOf } from '../components/bits'
 import { Choice, Row, Skeleton } from '../components/parts'
@@ -66,6 +67,7 @@ function Indices() {
   const others = demo ? [] : levels.filter(l => l !== main)
   const shown = all ? others : others.slice(0, 3)
   const nse = pulse?.NSE
+  const open = (id: string) => { setOrder('market', [main, ...others].flatMap(l => l?.id ?? [])); openIndex(id) }
   // One sentence about both only when both are from the same day.
   const together = !demo && nse && main && !main.live && (nse.date ?? pulse?.date) === istDate(main.at)
   const behind = useMarket(s => !!main && !demo && isBehind(main, s.publishedDate))
@@ -79,7 +81,7 @@ function Indices() {
       <h1 className="text-say font-semibold text-balance">{words ?? 'No index levels yet'}</h1>
       {stale && <p className="mt-3 notice">{stale}</p>}
       {!main ? <p className="mt-2 text-quiet">They appear here once the shared market data provides them.</p> : (
-        <button className="mt-4 block w-full text-left" disabled={demo} onClick={() => openIndex(main.id)}>
+        <button className="mt-4 block w-full text-left" disabled={demo} onClick={() => open(main.id)}>
           <span className="flex flex-wrap items-baseline gap-x-2.5">
             <span className="text-small text-quiet">{main.name}</span>
             <span className="text-do font-semibold">{price(main.ltp)}</span>
@@ -94,7 +96,7 @@ function Indices() {
           {shown.map(l => {
             const c = change(l)
             return (
-              <button key={l.id} onClick={() => openIndex(l.id)} className="min-w-0 rounded-xl bg-soft px-3 py-2.5 text-left" title={`${l.name}, ${exchangeOf(l.id)}`}>
+              <button key={l.id} onClick={() => open(l.id)} className="min-w-0 rounded-xl bg-soft px-3 py-2.5 text-left" title={`${l.name}, ${exchangeOf(l.id)}`}>
                 <span className="block truncate text-small text-quiet">{l.name}</span>
                 <span className="block truncate text-small font-semibold" title={price(l.ltp)}>{l.ltp >= 1000 ? Math.round(l.ltp).toLocaleString('en-IN') : price(l.ltp)}</span>
                 <span className="flex flex-wrap justify-between gap-x-1.5 text-small">
@@ -143,11 +145,12 @@ function WholeMarket() {
   )
 }
 
+const FEW = 5
 const Movers = ({ list, none }: { list: PulseMover[]; none: string }) => (list.length === 0 ? <p className="text-small text-quiet">{none}</p> : (
   <ul>
-    {list.slice(0, 5).map(m => (
+    {list.slice(0, FEW).map(m => (
       <li key={m.id}>
-        <button className="flex min-h-12 w-full items-center justify-between gap-2 text-left text-small" onClick={() => openStock(m.id)} title={m.name}>
+        <button className="flex min-h-12 w-full items-center justify-between gap-2 text-left text-small" onClick={() => { setOrder('market', list.slice(0, FEW).map(x => x.id)); openStock(m.id) }} title={m.name}>
           <span className="min-w-0"><span className="block truncate font-semibold">{m.sym}</span><span className="block text-small text-quiet">{price(m.c / 100)}{m.b && marks('', m.b)}</span></span>
           <span className={`font-semibold ${tone(m.chg)}`}>{pct(m.chg, 1)}</span>
         </button>

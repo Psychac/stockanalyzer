@@ -11,6 +11,7 @@ import { isSynthetic } from '../../providers/registry'
 import { useLive } from '../../stores/live'
 import { isFundAt, listingFor, useMarket, watchFor } from '../../stores/market'
 import { go } from '../../stores/nav'
+import { setOrder } from '../../stores/order'
 import { openStock } from '../../stores/stocks'
 import { Change, Disclaimer, NoData, Sparkline } from '../components/bits'
 import { Icon } from '../components/icon'
@@ -27,6 +28,7 @@ export function WatchingPage() {
   const status = useLive(s => s.marketStatus)
   const rows = useWatchRows()
   const [removed, setRemoved] = useState<{ item: ShortlistItem; name: string } | null>(null)
+  useEffect(() => setOrder('watching', rows.map(r => r.item.instrumentId)), [rows])
   const remove = (r: WatchRow) => { void unstar(r.item.instrumentId).then(() => setRemoved({ item: r.item, name: nameOf(r) }), (e: unknown) => reportProblem('Your stocks', e)) }
   if (status === 'loading') return <div className="space-y-3" aria-busy><Skeleton className="h-16" /><Skeleton className="h-80" /></div>
   if (status === 'error') return <NoData />
