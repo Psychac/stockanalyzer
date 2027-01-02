@@ -109,7 +109,11 @@ export function positionsOf(entries: Entry[]): Position[] {
     const isin = sorted.findLast(e => e.isin)?.isin
     for (const e of sorted) {
       if (e.side === 'sell') sales.push(...sell(lots, e, e.isin ?? isin, l => boughtOn.get(l.id) === e.date))
-      else if (e.side === 'split') { if (e.per) split(lots, e.quantity, e.per, l => from.get(l.id)! < e.date!) }
+      else if (e.side === 'split') { 
+        const isOld = (l: Lot) => from.get(l.id)! < e.date!
+        if (e.costPct) for (const l of lots.filter(isOld)) { l.costPaise = Math.round((l.costPaise * e.costPct) / 100); l.chargesPaise = Math.round((l.chargesPaise * e.costPct) / 100) }
+        if (e.per) split(lots, e.quantity, e.per, isOld)
+      }
       else lots.push({ id: e.id, date: e.date, quantity: e.quantity, costPaise: e.amountPaise, chargesPaise: e.chargesPaise })
     }
     const { account, instrumentId, name } = sorted[sorted.length - 1]

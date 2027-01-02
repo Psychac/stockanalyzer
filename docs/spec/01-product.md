@@ -59,7 +59,7 @@ Only on a deployment with the 6-digit code; otherwise the tab says what to do. P
 ### Adding holdings
 
 - **Add a stock you own**: bought, sold or already held, with shares, price, date, charges if known, and the account. The date may be left out for shares already held. Selling more than was held on that day is refused.
-- **Import from ICICI Direct**, after the day's Breeze login. It shows what is new, changed, gone and the same, and saves only after you confirm. Entries made by hand are kept while the number of shares agrees; otherwise one undated entry takes their place, and the sheet says so. Stocks it does not recognise can be chosen by hand.
+- **Import from ICICI Direct**, after the day's Breeze login. It shows what is new, changed, gone and the same, and saves only after you confirm. Entries made by hand are kept while the number of shares agrees; otherwise one undated entry takes their place, and the sheet says so. Stocks it does not recognise can be chosen by hand. It also reads your past trades (about two minutes, or go on without). A stock whose trades, with splits, bonuses and demergers followed, lead to exactly the shares held gets every purchase and sale with its date and charges, to look at before saving; one sold completely is added for the tax report. The others get one undated entry.
 - **Paste a list** (`src/domain/pasting.ts`): a stock on each line with its shares and average price, typed or from a spreadsheet. It is read on the device. Unclear lines are listed with the reason, and the same preview follows. Stocks not in the list stay, unless you say it is the whole account.
 
 ### Gold and silver
@@ -120,7 +120,7 @@ Every liquid NSE and BSE stock, and ETFs, from a small list, without downloading
 - **Your devices.** What is shared, what waits to be sent, and the sign-in.
 - **Tax report.** See 1.8.
 - **Data and jobs.** What is downloaded, when each source last worked and what is wrong if it does not, every job with its buttons and latest runs, and the coming holidays. **Fetch again** reads the files from a chosen day up to the latest once more.
-- **Price source.** End of day (default), FYERS, ICICI Breeze or Demo, each with its login. Breeze has a **Run test**, and a **Purchase dates check** that reads your past trades and shows which holdings they explain, without saving anything.
+- **Price source.** End of day (default), FYERS, ICICI Breeze or Demo, each with its login. Breeze has a **Run test**.
 - **Risk and sizing.** Capital, risk per trade, most in one stock, targets and least reward after charges; the limits on all trades together and on holdings; whose charges plans use, with what three sizes of trade cost.
 - **Scanners and market.** What the built-in scanners start from, the turnover at which a stock joins or is set aside, and the indices. Below them every saved version of the config, with Restore.
 - **Appearance.** Follow the phone, light or dark. Kept per device.

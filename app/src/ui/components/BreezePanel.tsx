@@ -7,7 +7,6 @@ import { beginLogin, breezeRedirectUri, exchangeSession, helperInfo, type Breeze
 import { dateTime } from '../format'
 import { useAuth } from '../../market/auth'
 import { SignIn } from './SignIn'
-import { TradesCheck } from './TradesCheck'
 
 const dotClass = (s: DiagStep['status']) => (s === 'ok' ? 'bg-up/20 text-up' : s === 'fail' ? 'bg-down/15 text-down' : 'bg-warn/20 text-warn')
 const dotGlyph = (s: DiagStep['status']) => (s === 'ok' ? '✓' : s === 'fail' ? '✗' : '!')
@@ -121,8 +120,6 @@ export default function BreezePanel() {
             ))}
           </ul>
         </div>
-
-        {session && <TradesCheck session={session} />}
 
         <p>Limits: 100 calls a minute and 5,000 a day. Requests are paced below that. History comes from daily bars; live prices come over ICICI's streaming socket and only flow while the market is open.</p>
         <p className="text-warn">The live feed is the least certain part: the official client sends a User-Agent header that browsers cannot set. If the test reports it cannot connect, history still works and prices stay end-of-day.</p>

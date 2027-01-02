@@ -34,7 +34,7 @@ Touch, swipe, Back, smooth scrolling, light and dark, and sync between two devic
 ## C. Groww and ICICI apps
 
 - [ ] **[Claude]** **ICICI import.** Before you save, compare every stock, its shares and its average price with the ICICI app. Any stock it did not recognise: ______
-- [ ] **Purchase dates check.** Log in to Breeze, then More → Price source → **Run check** under Purchase dates check. It takes a few minutes and saves nothing. Oldest trade: ______ Stocks explained: ____ of ____ Not explained: ______
+- [ ] **Dates from ICICI.** Portfolio → **Import from ICICI Direct**, and wait about two minutes. Open a few stocks in the preview and compare the trades with ICICI's transaction history. Tata Motors should show 38 shares with the dates of the old ones. Then save. Wrong or missing: ______
 - [ ] **[Claude]** **Import again.** Give an imported stock its purchase date, then import once more: nothing changes, and the date stays.
 - [ ] **[Claude]** **Add one Groww stock** by hand. Value and gain match the Groww app.
 - [ ] **[Claude]** **Paste a list** of your Groww holdings. Compare the preview with the Groww app before you save.

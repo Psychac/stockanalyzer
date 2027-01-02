@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ProviderError } from '../errors'
 import { RateLimiter } from '../rateLimiter'
 import type { BreezeSession } from './session'
-import { fetchTrades, parseTrades, walkTrades, type TradePage } from './trades'
+import { allTrades, fetchTrades, parseTrades, walkTrades, type TradePage } from './trades'
 
 /** The example in ICICI's documentation. */
 const ROW = { book_type: 'Trade-Book', trade_date: '05-Feb-2025', stock_code: 'ITC', action: 'Buy', quantity: '1', average_cost: '452.20', brokerage_amount: '1.50', product_type: 'limit', exchange_code: 'NSE', order_id: '20250205N300012345', total_taxes: '0.25', expiry_date: null, right: null, strike_price: null }
@@ -66,6 +66,13 @@ describe('going back through the trades', () => {
     expect(w.stopped).toBe(true)
     expect(w.failed).toHaveLength(3)
     expect(w.failed[0].why).toBe('Something went wrong')
+  })
+  it('adds both exchanges, and does not ask BSE in short pieces once a month has worked', async () => {
+    const nse = broker(DAYS), bse = broker([])
+    const r = await allTrades(session, () => {}, (_s, ex, a, b) => (ex === 'NSE' ? nse : bse).ask(a, b))
+    expect(r.note).toBeNull()
+    expect(r.trades).toHaveLength(4)
+    expect(bse.asked.length).toBeLessThan(45)
   })
   it('does not go on when the login is refused', async () => {
     await expect(walkTrades(async () => { throw new ProviderError('Log in again', 'auth') }, '2026-12-31')).rejects.toThrow('Log in again')

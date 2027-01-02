@@ -269,7 +269,9 @@ Add new choices to their topic, with the date, the reason and the alternatives. 
 | 2026-12-30 | A name must match a listed company in full; a part of it is asked about | HDFC could be several companies | Take the best search result |
 | 2026-12-30 | An import keeps the exchange a company is already held on in that account, found by ISIN | Its NSE and BSE listings are the same shares and would count twice | NSE always |
 | 2026-12-30 | The id of a pasted entry includes the account | The same stock in two accounts would replace each other | One id for each stock, as with Breeze |
-| 2027-01-02 | Purchase dates are to come from ICICI's trade list. First only a check, under Price source, that shows how far back it goes and which stocks it explains, and saves nothing | Its documents do not say how far back trades go, and shares from an IPO or a transfer may be missing. The import is built on what the check shows | Build the import at once; a file from ICICI's website; dates by hand |
+| 2027-01-02 | The import takes purchase dates, sales and charges from ICICI's trade list, for each stock whose trades lead to exactly the shares held. The others keep one undated entry. Entries made by hand stay while the number of shares agrees | Checked with the owner's login: the list went back to the first purchase and explained 13 of 14 stocks. Trades that do not add up would give wrong dates | A file from ICICI's website; dates by hand |
+| 2027-01-02 | Stocks sold completely are imported too | Their gains belong in the tax report | Only what is held |
+| 2027-01-02 | Demergers are a list in the config: date, ratio and the part of the cost that moves. The new shares keep the old purchase date. Tata Motors on 14 Oct 2025 is the first: 31.15% to the commercial vehicles company | No list gives the cost split, which each company announces. It was the one stock the trades did not explain. The law counts the time the old shares were held | Cost and date by hand |
 | 2027-01-02 | The trade list is asked for a month at a time, in pieces of 10 days if a month fails, until three years have no trade | The limit is not written down, and the order list takes 10 days | One request for everything, which may leave trades out without saying so |
 | 2027-01-02 | The trade list shares the address of the holdings (`/api/breeze/holdings?exchange=…`) | It would have been the 12th and last function the Hobby plan allows | A function of its own |
 | 2026-12-30 | Two groups: long-term, which is the default, and swing | It is all the limits need. Gold and silver ETFs follow from the stock itself | Groups you name yourself |
@@ -281,7 +283,7 @@ Add new choices to their topic, with the date, the reason and the alternatives. 
 | 2026-12-29 | An import is shown first and saved only after you confirm. Entries made by hand stay while the number of shares agrees | ICICI's holdings have no buy dates, and entries made by hand have them | Always replace the whole account |
 | 2026-12-29 | A holding ICICI gives no average price for asks for one | Its documents do not show whether NSE shares always have one. A cost of 0 would show a false gain | Count it as 0 |
 | 2026-12-29 | An importer is an optional part of a price source's registry entry, not a registry of its own | One broker can be read so far, and it needs that source's login | The `importers` registry now |
-| 2026-12-29 | An undated entry can be given a date, and a later import keeps it while the shares and cost agree | ICICI gives no dates, and tax needs them | Remove and enter it again |
+| 2026-12-29 | An undated entry can be given a date, and a later import keeps it while the shares and cost agree, unless the trades give the dates | The trades do not explain every stock, and tax needs dates | Remove and enter it again |
 
 ## Portfolio and tax
 
