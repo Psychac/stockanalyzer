@@ -28,7 +28,9 @@ import { errText, reportProblem } from '../../stores/problems'
 import { setFor, useStocks } from '../../stores/stocks'
 import { updateItem, useWatchlist } from '../../stores/watchlist'
 import { isSynthetic } from '../../providers/registry'
-import { Disclaimer, Facts, Icon, NoData, Pass, Segmented, Skeleton, StarButton, exchangeOf } from '../components/bits'
+import { Disclaimer, Facts, NoData, StarButton, exchangeOf } from '../components/bits'
+import { Icon } from '../components/icon'
+import { Check, Choice, Skeleton } from '../components/parts'
 import { FUNDS, FundRow } from './Funds'
 import { BarLegend } from '../components/BarLegend'
 import { HoldingCard } from '../components/HoldingCard'
@@ -74,7 +76,7 @@ export function StockPage({ id }: { id: string }) {
     <>
       <Bar id={id} />
       {loading ? (
-        <><p className="px-1 text-mute">Loading {id.slice(4)}. The first stock from an exchange downloads its prices once, about 6 MB.</p><Skeleton className="mt-3 h-[420px]" /></>
+        <><p className="text-quiet">Loading {id.slice(4)}. The first stock from an exchange downloads its prices once, about 6 MB.</p><Skeleton className="mt-3 h-[420px]" /></>
       ) : <NoData why={mine?.message} />}
     </>
   )
@@ -83,9 +85,9 @@ export function StockPage({ id }: { id: string }) {
 function Bar({ id }: { id: string }) {
   const wide = useWide()
   return (
-    <div className={`flex items-center ${wide ? 'px-1' : '-mx-2.5'}`}>
+    <div className={`flex items-center ${wide ? '' : '-mx-2.5'}`}>
       {!wide && <button className="icon-btn" aria-label="Back" onClick={() => back('markets')}><Icon name="back" /></button>}
-      <span className="min-w-0 flex-1 truncate text-sm text-mute">{exchangeOf(id)}: {id.slice(4)}</span>
+      <span className="min-w-0 flex-1 truncate text-small text-quiet">{exchangeOf(id)}: {id.slice(4)}</span>
       <StarButton instrumentId={id} source="Stock page" />
     </div>
   )
@@ -94,13 +96,13 @@ function Bar({ id }: { id: string }) {
 /** Name, price, change, and always the time the price is from. */
 function Head({ name, value, change, when, children }: { name: string; value: string; change: number | null; when: ReactNode; children?: ReactNode }) {
   return (
-    <div className="px-1">
-      <h1 className="text-[19px] font-semibold leading-snug">{name}</h1>
+    <div>
+      <h1 className="text-say font-semibold">{name}</h1>
       <div className="flex flex-wrap items-baseline gap-x-2.5">
-        <span className="text-[40px] font-semibold leading-tight tracking-[-0.02em]">{value}</span>
+        <span className="text-big font-semibold">{value}</span>
         {change !== null && <span className={`font-semibold ${tone(change)}`}>{pct(change)}</span>}
       </div>
-      <p className="text-[13px] text-mute">{when}</p>
+      <p className="text-small text-quiet">{when}</p>
       {children}
     </div>
   )
@@ -149,7 +151,7 @@ function Chart({ set, plan, cost }: { set: CandleSet; plan: Judged | null; /** W
   const height = (wide ? 420 : 340) + PANE_HEIGHT * drawn.filter(i => studyOf(i).pane === 'own').length
   return (
     <section aria-label="Chart" className="mt-3">
-      <div className="-mx-4 wide:mx-0">
+      <div className="-mx-5 bg-chart wide:mx-0">
         <BarLegend set={view} at={at} />
         {td.error ? (
           <div className="grid place-items-center px-8 text-center" style={{ height }}>
@@ -161,25 +163,25 @@ function Chart({ set, plan, cost }: { set: CandleSet; plan: Judged | null; /** W
           <LazyPanel loading={<div style={{ height }} />}><PriceChart set={td.view} items={drawn} plan={showPlan && tf === '1D' ? plan : null} cost={showCost ? cost : null} height={height} show={show?.tf === tf ? show : null} onPoint={setAt} onStart={oldest !== null && !older.problem ? older.load : undefined} /></LazyPanel>
         )}
       </div>
-      <div className="mt-1 flex min-h-11" role="group" aria-label="Show">
-        {ranges.map(r => <button key={r.label} className="min-h-11 min-w-0 flex-1 text-[13px] font-semibold whitespace-nowrap text-mute" aria-busy={wanted === r.label} onClick={() => reach(r.label)}>{r.label}</button>)}
+      <div className="mt-1 grid min-h-11 grid-cols-[repeat(auto-fit,minmax(3.25rem,1fr))]" role="group" aria-label="Show">
+        {ranges.map(r => <button key={r.label} className="min-h-11 text-small font-semibold whitespace-nowrap text-quiet" aria-busy={wanted === r.label} onClick={() => reach(r.label)}>{r.label}</button>)}
       </div>
       <div><TimeframeBar tf={tf} onChange={t => change({ tf: t })} /></div>
       <div className="mt-1">
-        <div className="flex flex-wrap gap-x-1.5" role="group" aria-label="On the chart">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="On the chart">
           <IndicatorChips items={items} set={view} at={at} onOpen={setOpen} />
           <button className="pill max-w-full" aria-haspopup="dialog" onClick={() => setOpen('layouts')}><span className="truncate">{layout ? `Layout: ${layout.name}` : 'Layouts'}</span></button>
           {plan && <button className="pill" aria-pressed={showPlan} onClick={() => setShowPlan(!showPlan)}><span>Trade plan lines</span></button>}
           {cost !== null && <button className="pill" aria-pressed={showCost} onClick={() => setShowCost(!showCost)}><span>Your average {price(cost)}</span></button>}
           {events.length > 0 && <button className="pill" aria-pressed={traded} onClick={() => setTraded(!traded)}><span>Prices as traded</span></button>}
         </div>
-        <p className="note px-1">
+        <p className="note">
           {td.view ? `${TF_NAME[tf]} candles, ${td.view.candles.length} bars` : TF_NAME[tf]}{isIntraday(tf) ? '. Upstox public data, which may be delayed; refreshes every 45 seconds while the market is open' : tf === '1D' ? '' : ', built from daily candles'}.
           {plan && tf !== '1D' && ' The plan comes from daily candles, so its lines show on 1D only.'}
           <span role="status">{isIntraday(tf) ? '' : older.loading ? ' Loading older prices…' : older.problem ? ` ${older.problem}` : ''}</span>
         </p>
         {events.length > 0 && (
-          <p className="note px-1">
+          <p className="note">
             {events.slice(-MOST_EVENTS).map(e => eventWords(e, dateOnly(sessionOpen(e.date)))).join(' ')}{events.length > MOST_EVENTS ? ` ${events.length - MOST_EVENTS} earlier ones are marked on the chart.` : ''} {raw ? 'Prices are shown as they were traded, so there is a jump, which the indicators take for a real move.' : 'Earlier prices and volumes are shown in today\u2019s shares, so there is no jump.'}
           </p>
         )}
@@ -217,7 +219,7 @@ function StockView({ set }: { set: CandleSet }) {
   const last = c[c.length - 1]
   const cost = demo ? null : averageOf(positions, id)
   const today = !last.closed
-  const when = today && since ? <><span className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-up" />Live, {timeOnly(since)}</> : today && feed.mode === 'stale' && feed.updatedAt ? <span className="text-warn">Stale, last price at {timeOnly(feed.updatedAt)}</span> : `${last.closed ? 'Close' : 'Last price'} of ${dayLong(last.t)}${demo ? ', demo price' : ''}`
+  const when = today && since ? <>Live, {timeOnly(since)}</> : today && feed.mode === 'stale' && feed.updatedAt ? <span className="text-ink">Stale, last price at {timeOnly(feed.updatedAt)}</span> : `${last.closed ? 'Close' : 'Last price'} of ${dayLong(last.t)}${demo ? ', demo price' : ''}`
   const { shares: sizing, costs, riskPct, high, gap } = plan
   const planned = planWords(plan, sizing, riskPct, last.c, now, costs, high)
   const refusal = planned && plan.refusal
@@ -229,32 +231,32 @@ function StockView({ set }: { set: CandleSet }) {
     <>
       <Bar id={id} />
       <Head name={company(set.instrument.name)} value={`₹${price(last.c)}`} change={(last.c / c[c.length - 2].c - 1) * 100} when={when}>
-        <p className="mt-3 text-[19px] font-semibold leading-snug text-balance">{planHeadline(plan, plan.kind, c, now)}</p>
-        {[...(lock ? [lockWords(lock)] : []), ...(watchNote ? [watchNote] : []), ...boardWords(board, lot)].map(w => <p key={w} className="mt-2 rounded-xl bg-hint p-3 text-sm">{w}</p>)}
-        {plan.provisional && plan.state !== 'watching' && <p className="mt-1 text-sm text-warn">Not final until today&rsquo;s close.</p>}
+        <p className="mt-3 text-say font-semibold text-balance">{planHeadline(plan, plan.kind, c, now)}</p>
+        {[...(lock ? [lockWords(lock)] : []), ...(watchNote ? [watchNote] : []), ...boardWords(board, lot)].map(w => <p key={w} className="mt-2 notice">{w}</p>)}
+        {plan.provisional && plan.state !== 'watching' && <p className="mt-1 text-small text-ink">Not final until today&rsquo;s close.</p>}
       </Head>
       {/* Lines only when there is something to act on: drawn for a stock with no setup, they would read as a suggestion. */}
       <Chart set={set} plan={words ? plan : null} cost={cost} />
       {!demo && openTrades.map(t => <TradeCard key={t.id} t={t} here />)}
       {!demo && <HoldingCard id={id} name={set.instrument.name} last={last.c} />}
 
-      <div className="mt-3"><Segmented label="Strategy" value={plan.strategyId} onPick={setPicked} options={plans.map(p => ({ key: p.strategyId, label: p.kind, hint: p.refusal && (entryOpen(p, now) || p.state === 'setup_forming') ? 'refused' : entryOpen(p, now) ? 'open' : p.state === 'setup_forming' ? 'forming' : p.state === 'missed_entry' ? 'missed' : 'no setup' }))} /></div>
+      <div className="mt-3"><Choice label="Strategy" value={plan.strategyId} onPick={setPicked} options={plans.map(p => ({ key: p.strategyId, label: p.kind, hint: p.refusal && (entryOpen(p, now) || p.state === 'setup_forming') ? 'refused' : entryOpen(p, now) ? 'open' : p.state === 'setup_forming' ? 'forming' : p.state === 'missed_entry' ? 'missed' : 'no setup' }))} /></div>
 
       <div className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-3">
         <div>
           <section className="card mt-3" aria-label="Plan">
             {words ? (
               <>
-                <h2 className="text-sm font-semibold text-mute">{words.title}</h2>
-                <p className="mt-2 text-[22px] font-semibold leading-[1.3] tracking-[-0.01em]">
-                  {words.first && `${words.first} `}{words.buy} Get out below <span className="text-down">{words.stop}</span>. Aim for <span className="text-up">{words.targets[0]}</span>{words.targets[1] ? `, then ${words.targets[1]}` : ''}.
+                <h2 className="text-small font-semibold text-quiet">{words.title}</h2>
+                <p className="mt-2 text-say font-semibold">
+                  {words.first && `${words.first} `}{words.buy} Get out below <span>{words.stop}</span>. Aim for <span>{words.targets[0]}</span>{words.targets[1] ? `, then ${words.targets[1]}` : ''}.
                 </p>
-                <p className="mt-2.5 text-mute">{words.cost ?? `Your risk and position limits are too small for one ${lot ? `lot of ${lot.toLocaleString('en-IN')} shares` : 'share'} with this stop.`}{isSme(board) && !lot && ' Change the number of shares to whole lots before you order.'}</p>
-                <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{testWords(STRATEGIES.find(s => s.id === plan.strategyId)!)}</p>
-                {gap && <p className="mt-2 text-mute">A price can jump past the stop. Its worst opening in the last {rules.sizing.gapDays} sessions was {Math.abs(gap.pct).toFixed(1)}% down; that far below your stop, you would lose about {rupees(gap.lossPaise / 100)} with charges.</p>}
+                <p className="mt-2.5 text-quiet">{words.cost ?? `Your risk and position limits are too small for one ${lot ? `lot of ${lot.toLocaleString('en-IN')} shares` : 'share'} with this stop.`}{isSme(board) && !lot && ' Change the number of shares to whole lots before you order.'}</p>
+                <p className="mt-2 notice">{testWords(STRATEGIES.find(s => s.id === plan.strategyId)!)}</p>
+                {gap && <p className="mt-2 text-quiet">A price can jump past the stop. Its worst opening in the last {rules.sizing.gapDays} sessions was {Math.abs(gap.pct).toFixed(1)}% down; that far below your stop, you would lose about {rupees(gap.lossPaise / 100)} with charges.</p>}
                 {high !== null && sizing!.shares > 0 && <Order plan={plan} id={id} high={high} shares={sizing!.shares} now={now} />}
-                {regime?.mood === 'caution' && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">The market is in Caution, so this plan risks {riskPct}% of your capital instead of {rules.sizing.riskPct}%.</p>}
-                {!regime && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">The market mood is not known, so this plan does not take it into account.</p>}
+                {regime?.mood === 'caution' && <p className="mt-2 notice">The market is in Caution, so this plan risks {riskPct}% of your capital instead of {rules.sizing.riskPct}%.</p>}
+                {!regime && <p className="mt-2 notice">The market mood is not known, so this plan does not take it into account.</p>}
                 {!demo && !rules.book && <p className="note mt-2">Your limits on open trades and losses are not checked, as your trades are not known here.</p>}
                 {!demo && rules.book && !rules.swing && <p className="note mt-2">Your limit on money in swing trades is not checked until your long-term holdings are in Portfolio.</p>}
                 {!demo && <SameBet set={set} adds={sizing?.capitalNeeded ?? 0} />}
@@ -269,7 +271,7 @@ function StockView({ set }: { set: CandleSet }) {
             ) : (
               <>
                 <h2 className="card-title">Nothing to plan right now</h2>
-                <p className="mt-1.5 text-mute">{plan.summary}</p>
+                <p className="mt-1.5 text-quiet">{plan.summary}</p>
               </>
             )}
             {hasLevels && (
@@ -278,12 +280,12 @@ function StockView({ set }: { set: CandleSet }) {
                 {!words && <p className="note">For reference only, not a signal to trade.</p>}
                 <Facts items={[
                   [plan.entry > last.c ? 'Trigger' : 'Entry', `₹${price(plan.entry)}`], ['Entry zone', `${price(plan.entryZone[0])} to ${price(plan.entryZone[1])}`],
-                  ['Stop', `₹${price(plan.stop)}`, 'text-down'], ['Risk per share', `₹${price(plan.riskPerShare)}`],
-                  ...plan.targets.map(t => [`Target, ${t.rr} times the risk`, `₹${price(t.price)}`, 'text-up'] as const),
+                  ['Stop', `₹${price(plan.stop)}`], ['Risk per share', `₹${price(plan.riskPerShare)}`],
+                  ...plan.targets.map(t => [`Target, ${t.rr} times the risk`, `₹${price(t.price)}`] as const),
                   high !== null && ['Most to pay', exact(high)],
                   sizing && ['Shares', sizing.shares.toLocaleString('en-IN')], sizing && ['Cost to buy', rupees(sizing.capitalNeeded)],
-                  sizing && ['Loss if stopped', rupees(sizing.plannedRisk), 'text-down'], sizing && ['Your risk limit', `${rupees(sizing.riskBudget)} (${riskPct}%)`],
-                  costs && ['Charges if stopped', rupees(costs.stoppedPaise / 100)], costs && ['Loss with charges', rupees(costs.lossPaise / 100), 'text-down'],
+                  sizing && ['Loss if stopped', rupees(sizing.plannedRisk)], sizing && ['Your risk limit', `${rupees(sizing.riskBudget)} (${riskPct}%)`],
+                  costs && ['Charges if stopped', rupees(costs.stoppedPaise / 100)], costs && ['Loss with charges', rupees(costs.lossPaise / 100)],
                   ...(costs?.targets ?? []).map((t, i) => [`Target ${i + 1}, after charges`, `${rupees(t.gainPaise / 100)}, ${t.rr.toFixed(1)}× the loss`, tone(t.gainPaise)] as const),
                   sizing && ['Shares limited by', sizing.limitedBy === 'capital' ? 'Position size' : 'Risk limit'],
                   ['Usually held', plan.holding], ['Signal from', dateOnly(plan.asOf)], ['Entry valid until about', dateOnly(plan.validUntil)], ['Candles', plan.timeframe === '1D' ? 'Daily' : plan.timeframe],
@@ -313,7 +315,7 @@ function SameBet({ set, adds }: { set: CandleSet; /** Rupees this trade needs. *
   const words = betWords(same, sector, cfg.days, nameOf)
   return (
     <>
-      {words && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{words} With this trade, {rupees(same.paise / 100 + adds)} would be in it.</p>}
+      {words && <p className="mt-2 notice">{words} With this trade, {rupees(same.paise / 100 + adds)} would be in it.</p>}
       {same.unknown.length > 0 && <p className="note mt-2">Not checked for being the same bet as {listed(same.unknown.map(nameOf))}: the industry is not known and there are too few prices to compare.</p>}
     </>
   )
@@ -330,8 +332,8 @@ function Order({ plan, id, high, shares, now }: { plan: Judged; id: string; high
       <p className="mt-2 font-semibold">On {day}: {skipWords(plan, high).replace(/^S/, 's')}</p>
       <details>
         <summary className="btn-text list-none">Order note</summary>
-        <p className="rounded-xl bg-soft p-3 text-sm whitespace-pre-line select-text">{text}</p>
-        <div className="mt-2 flex items-center gap-3"><button className="btn" onClick={() => void copy()}>Copy</button><span role="status" className="text-sm text-mute">{copied === 'yes' ? 'Copied' : copied === 'no' ? 'Not copied. Select the text instead.' : ''}</span></div>
+        <p className="rounded-xl bg-soft p-3 text-small whitespace-pre-line select-text">{text}</p>
+        <div className="mt-2 flex items-center gap-3"><button className="btn" onClick={() => void copy()}>Copy</button><span role="status" className="text-small text-quiet">{copied === 'yes' ? 'Copied' : copied === 'no' ? 'Not copied. Select the text instead.' : ''}</span></div>
         <p className="note mt-2">Only text for your broker&rsquo;s app. Advofin places no order.</p>
       </details>
     </>
@@ -356,9 +358,9 @@ function Delivery({ set }: { set: CandleSet }) {
 function Why({ plan }: { plan: Judged }) {
   return (
     <section className="card mt-3">
-      <div className="flex items-baseline justify-between gap-3"><h2 className="card-title">Why</h2>{plan.state !== 'data_insufficient' && <span className="text-[13px] text-mute" title="The share of checks that pass, by weight. Not a probability of profit.">Score {Math.round(plan.score)} of 100</span>}</div>
+      <div className="flex items-baseline justify-between gap-3"><h2 className="card-title">Why</h2>{plan.state !== 'data_insufficient' && <span className="text-small text-quiet" title="The share of checks that pass, by weight. Not a probability of profit.">Score {Math.round(plan.score)} of 100</span>}</div>
       <ul className="mt-1.5">
-        {plan.checks.map(ch => <li key={ch.label} className="flex gap-2.5 py-2"><Pass ok={ch.pass} /><span><span className="block font-medium">{ch.label}</span><span className="note block">{ch.detail}</span></span></li>)}
+        {plan.checks.map(ch => <Check key={ch.label} ok={ch.pass} what={ch.label} figure={ch.detail} />)}
       </ul>
       <p className="note mt-1.5">{plan.summary}</p>
     </section>
@@ -433,8 +435,8 @@ function FundView({ set }: { set: CandleSet }) {
     <>
       <Bar id={id} />
       <Head name={company(name)} value={`₹${price(last.c)}`} change={stats?.changePct ?? null} when={when}>
-        <p className="mt-3 text-[19px] font-semibold leading-snug text-balance">{follows ? `An ETF that follows ${follows.name}.` : 'An ETF. Its name does not say what it follows.'}</p>
-        {traded !== null && traded < cfg.thinTurnover && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">Thinly traded: only about {perDay(traded)} a day. You may pay more than it is worth, or get less when you sell. Use a limit order{same.some(f => f.traded > traded) ? ', or take one below that trades more' : ''}.</p>}
+        <p className="mt-3 text-say font-semibold text-balance">{follows ? `An ETF that follows ${follows.name}.` : 'An ETF. Its name does not say what it follows.'}</p>
+        {traded !== null && traded < cfg.thinTurnover && <p className="mt-2 notice">Thinly traded: only about {perDay(traded)} a day. You may pay more than it is worth, or get less when you sell. Use a limit order{same.some(f => f.traded > traded) ? ', or take one below that trades more' : ''}.</p>}
       </Head>
       <Chart set={set} plan={null} cost={averageOf(positions, id)} />
       {trades.filter(t => t.instrumentId === id && resultOf(t).left > 0).map(t => <TradeCard key={t.id} t={t} here />)}
@@ -451,7 +453,7 @@ function FundView({ set }: { set: CandleSet }) {
           <section className="card mt-3">
             <h2 className="card-title">Returns</h2>
             <Facts items={[
-              ...stats.returns.map(r => [r.label, r.pct === null ? 'Not enough history' : pct(r.pct), r.pct === null ? 'text-mute' : tone(r.pct)] as const),
+              ...stats.returns.map(r => [r.label, r.pct === null ? 'Not enough history' : pct(r.pct), r.pct === null ? 'text-quiet' : tone(r.pct)] as const),
               [`From the high of ${Math.min(252, stats.bars)} days`, pct(stats.fromHighPct), tone(stats.fromHighPct)],
               ['200-day average', stats.sma200 === null ? 'Not enough history' : `₹${price(stats.sma200)}, ${stats.last > stats.sma200 ? 'above' : 'below'}`],
             ]} />
@@ -467,7 +469,7 @@ function FundView({ set }: { set: CandleSet }) {
           <p className="note mt-1.5">Two funds on the very same index should return nearly the same. If one returned less, it usually costs more or follows less closely. These are put together by name, so some may be on slightly different indices.</p>
         </section>
       )}
-      <button className="btn-text px-1" onClick={() => go('markets', FUNDS)}>All ETFs</button>
+      <button className="btn-text" onClick={() => go('markets', FUNDS)}>All ETFs</button>
       <Notes id={id} />
       <Disclaimer />
     </>
@@ -491,7 +493,7 @@ function IndexView({ set }: { set: CandleSet }) {
         <div className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-3">
           <section className="card mt-3">
             <h2 className="card-title">Returns</h2>
-            <Facts items={stats.returns.map(r => [r.label, r.pct === null ? 'Not enough history' : pct(r.pct), r.pct === null ? 'text-mute' : colour(r.pct)] as const)} />
+            <Facts items={stats.returns.map(r => [r.label, r.pct === null ? 'Not enough history' : pct(r.pct), r.pct === null ? 'text-quiet' : colour(r.pct)] as const)} />
           </section>
           <section className="card mt-3">
             <h2 className="card-title">Range and trend</h2>

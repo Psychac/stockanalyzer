@@ -17,10 +17,10 @@ export function SwipeRow({ onRemove, children }: { onRemove: () => void; childre
     if (remove && swiped.current && far) onRemove()
   }
   return (
-    <div className="relative -mx-[18px] overflow-hidden">
-      {dx < 0 && <span aria-hidden className={`absolute inset-0 flex items-center justify-end px-[18px] text-sm font-semibold ${dx <= -REMOVES ? 'bg-down text-panel' : 'bg-soft text-mute'}`}>Remove</span>}
+    <div className="relative -mx-5 overflow-hidden">
+      {dx < 0 && <span aria-hidden className={`absolute inset-0 flex items-center justify-end px-5 text-small font-semibold ${dx <= -REMOVES ? 'bg-ink text-on-ink' : 'bg-soft text-quiet'}`}>Remove</span>}
       <div
-        className={`relative touch-pan-y bg-panel px-[18px] ${dx === 0 ? 'transition-transform' : ''}`} style={dx ? { transform: `translateX(${dx}px)` } : undefined}
+        className={`relative touch-pan-y bg-page px-5 ${dx === 0 ? 'transition-transform' : ''}`} style={dx ? { transform: `translateX(${dx}px)` } : undefined}
         onPointerDown={e => { swiped.current = false; from.current = e.pointerType === 'touch' ? e.clientX : null }}
         onPointerMove={e => {
           if (from.current === null) return

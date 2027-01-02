@@ -13,7 +13,9 @@ import { back, go } from '../../stores/nav'
 import { useProblems } from '../../stores/problems'
 import { syncNow, useSync } from '../../stores/sync'
 import { setTheme, useTheme, type Theme } from '../../stores/theme'
-import { Disclaimer, Icon, PageTitle, Segmented, Skeleton, type IconName } from '../components/bits'
+import { Disclaimer, PageTitle } from '../components/bits'
+import { Icon, type IconName } from '../components/icon'
+import { Choice, Skeleton } from '../components/parts'
 import { CalendarCard } from '../components/CalendarCard'
 import { DraftForm, NumField, useDraft } from '../components/form'
 import { JobsCard } from '../components/JobsCard'
@@ -57,7 +59,7 @@ export function MorePage({ sub }: { sub: string | null }) {
   if (!wide && section) {
     return (
       <>
-        <button className="-ml-2.5 flex min-h-11 items-center gap-1 pr-3 text-sm text-mute" onClick={() => back('more')}><Icon name="back" />More</button>
+        <button className="-ml-2.5 flex min-h-11 items-center gap-1 pr-3 text-small text-quiet" onClick={() => back('more')}><Icon name="back" />More</button>
         <PageTitle title={section.title} />
         <section.Body />
       </>
@@ -65,19 +67,19 @@ export function MorePage({ sub }: { sub: string | null }) {
   }
   const list = GROUPS.map(g => (
     <section key={g.title} className="card mt-3 !py-3.5">
-      <h2 className="text-sm font-semibold text-mute">{g.title}</h2>
+      <h2 className="text-small font-semibold text-quiet">{g.title}</h2>
       {g.sections.map(s => (
-        <button key={s.id} className="row gap-3.5" aria-current={wide && s === section ? 'page' : undefined} onClick={() => go('more', s.id)}>
-          <span className={`grid size-10 shrink-0 place-items-center rounded-[14px] ${wide && s === section ? 'bg-ink text-on-ink' : 'bg-soft'}`}><Icon name={s.id} className="size-5" /></span>
-          <span className="min-w-0 flex-1"><span className="block text-base font-semibold">{s.title}</span><span className="block truncate text-sm text-mute"><s.Status /></span></span>
-          <Icon name="next" className="size-5 text-mute" />
+        <button key={s.id} className={`row gap-3.5 ${wide && s === section ? '-mx-3 !w-auto self-stretch rounded-xl bg-soft px-3' : ''}`} aria-current={wide && s === section ? 'page' : undefined} onClick={() => go('more', s.id)}>
+          <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${'bg-soft'}`}><Icon name={s.id} className="size-5" /></span>
+          <span className="min-w-0 flex-1"><span className="block text-read font-semibold">{s.title}</span><span className="block truncate text-small text-quiet"><s.Status /></span></span>
+          <Icon name="next" className="size-5 text-quiet" />
         </button>
       ))}
     </section>
   ))
   if (!section) return <><PageTitle title="More" />{list}<Disclaimer /></>
   return (
-    <div className="grid grid-cols-[340px_1fr] items-start gap-4">
+    <div className="grid grid-cols-[340px_1fr] items-start gap-8">
       <div><PageTitle title="More" />{list}<Disclaimer /></div>
       <div className="min-w-0" key={section.id}><PageTitle title={section.title} /><section.Body /></div>
     </div>
@@ -96,7 +98,7 @@ function Devices() {
   }[status]
   return (
     <section className="card mt-3 space-y-3">
-      <p className={`font-semibold ${status === 'failed' ? 'text-down' : ''}`} role="status">{text}{pending > 0 && ` ${pending} change${pending === 1 ? '' : 's'} waiting to be sent.`}</p>
+      <p className="font-semibold" role="status">{text}{pending > 0 && ` ${pending} change${pending === 1 ? '' : 's'} waiting to be sent.`}</p>
       <p className="note">Your stocks, holdings, trades, scanners, chart layouts and settings are the same wherever you sign in. Broker logins and downloaded prices stay on each device. Signing out takes your holdings and trades off this one.</p>
       {!auth.signedIn && status !== 'ok' && <SignIn why="Sign in to share them." />}
       <div className="flex flex-wrap gap-2">
@@ -110,7 +112,7 @@ function Devices() {
 function DataStatus() {
   const date = useMarket(s => s.publishedDate)
   const problems = useProblems(s => Object.keys(s.problems).length)
-  if (problems) return <span className="text-warn">Some data could not be loaded</span>
+  if (problems) return <span className="text-ink">Some data could not be loaded</span>
   return date ? `Prices up to ${dayLong(dateMs(date))}` : 'No shared prices yet'
 }
 
@@ -135,14 +137,14 @@ function MarketWide() {
           )
         })}
       </div>
-      {market.message && <p className={`text-sm ${market.status === 'error' ? 'text-down' : 'text-warn'}`}>{market.message}</p>}
+      {market.message && <p className={`text-small ${market.status === 'error' ? 'font-semibold text-ink' : 'text-ink'}`}>{market.message}</p>}
       {problems.length > 0 && (
-        <div className="rounded-xl bg-hint p-3 text-sm">
+        <div className="notice">
           <p className="font-semibold">Some data could not be loaded</p>
           <ul className="mt-1 space-y-1">{problems.map(([what, why]) => <li key={what}>{what}: {why}</li>)}</ul>
         </div>
       )}
-      {(meta.NSE || meta.BSE) && <button className="btn text-down" disabled={busy} onClick={() => { if (confirm('Remove the downloaded prices from this device? You can download them again.')) void removeMarketData() }}>Remove from this device</button>}
+      {(meta.NSE || meta.BSE) && <button className="btn" disabled={busy} onClick={() => { if (confirm('Remove the downloaded prices from this device? You can download them again.')) void removeMarketData() }}>Remove from this device</button>}
     </section>
   )
 }
@@ -157,8 +159,8 @@ function PriceSource() {
   return (
     <section className="card mt-3 space-y-4">
       <p className="note">Where prices for your stocks come from. A broker adds live NSE prices for the stocks you follow. Remembered on this device.</p>
-      <Segmented label="Price source" disabled={loading} value={source} onPick={id => void setSource(id)} options={SOURCES.map(s => ({ key: s.id, label: s.label }))} />
-      {about && <p className="text-sm"><span className="font-semibold">{about.title}</span> {about.text}</p>}
+      <Choice label="Price source" disabled={loading} value={source} onPick={id => void setSource(id)} options={SOURCES.map(s => ({ key: s.id, label: s.label }))} />
+      {about && <p className="text-small"><span className="font-semibold">{about.title}</span> {about.text}</p>}
       <LazyPanel loading={<Skeleton className="h-96" />}>{PANELS.map(({ id, Panel }) => id === source && <Panel key={id} />)}</LazyPanel>
     </section>
   )
@@ -239,16 +241,16 @@ function Charges() {
   return (
     <div>
       <h2 className="font-semibold">Charges</h2>
-      {brokers.length > 1 && <div className="mt-2"><Segmented label="Broker for charges" value={cfg.broker} onPick={broker => void saveSection('charges', { broker }).then(setError)} options={brokers.map(([key, label]) => ({ key, label }))} /></div>}
+      {brokers.length > 1 && <div className="mt-2"><Choice label="Broker for charges" value={cfg.broker} onPick={broker => void saveSection('charges', { broker }).then(setError)} options={brokers.map(([key, label]) => ({ key, label }))} /></div>}
       <p className="note mt-1">Trade plans count {cfg.brokers.find(b => b.id === cfg.broker)?.name}&rsquo;s delivery charges, taxes and exchange fees. Buying and selling {rupees(10_000)} of a stock costs about {example(10_000)}, {rupees(50_000)} about {example(50_000)} and {rupees(100_000)} about {example(100_000)}. Check it with your broker&rsquo;s contract note.</p>
-      {error && <p role="status" className="mt-1 text-sm text-down">Not saved: {error}</p>}
+      {error && <p role="status" className="mt-1 text-small font-semibold text-ink">Not saved: {error}</p>}
     </div>
   )
 }
 
 function SharedSettings() {
   const shared = useConfig(s => s.shared)
-  if (!shared) return <section className="card mt-3"><p className="text-mute">The app is using its built-in values. Once you sign in under Your devices, you can change these settings here.</p></section>
+  if (!shared) return <section className="card mt-3"><p className="text-quiet">The app is using its built-in values. Once you sign in under Your devices, you can change these settings here.</p></section>
   return <LazyPanel loading={<Skeleton className="mt-3 h-96" />}><SettingsPanel /></LazyPanel>
 }
 
@@ -256,7 +258,7 @@ function Appearance() {
   const theme = useTheme(s => s.theme)
   return (
     <section className="card mt-3 space-y-3">
-      <Segmented label="Appearance" value={theme} onPick={setTheme} options={THEMES} />
+      <Choice label="Appearance" value={theme} onPick={setTheme} options={THEMES} />
       <p className="note">{THEMES.find(t => t.key === theme)!.says}. Remembered on this device.</p>
     </section>
   )
@@ -288,12 +290,12 @@ function Backup() {
           <button className="btn" onClick={() => fileRef.current?.click()}>Import</button>
           <input ref={fileRef} type="file" accept="application/json" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void doImport(f); e.target.value = '' }} />
         </div>
-        {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-up' : 'text-down'}`}>{msg.text}</p>}
+        {msg && <p role="status" className={`text-small ${msg.ok ? 'text-ink' : 'font-semibold text-ink'}`}>{msg.text}</p>}
       </section>
       <section className="card mt-3 space-y-3">
         <h2 className="card-title">Clear this device</h2>
         <p className="note">Removes everything the app keeps here, broker logins included. What you share between devices comes back when it next syncs; changes not sent yet are lost.</p>
-        <button className="btn text-down" onClick={async () => { if (confirm('Delete everything the app keeps on this device?')) { await db.delete(); location.reload() } }}>Clear this device</button>
+        <button className="btn" onClick={async () => { if (confirm('Delete everything the app keeps on this device?')) { await db.delete(); location.reload() } }}>Clear this device</button>
       </section>
     </>
   )

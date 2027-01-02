@@ -197,6 +197,9 @@ The scheme is **Sky**, chosen on 1 Jan 2027 over grey-green, Plain, Plum, Blush 
 | Field | Label above, always visible. Edge 2 thick in `yard`; `ink` when typing. The number keyboard for numbers |
 | Icon | 24, lines 2 thick, round ends. Only search, settings, back, arrows, tick and cross |
 
+- **A quiet button on a quiet box** takes the colour of the page, or it would not be seen.
+- **Lines of indicators** are olive, teal, violet, grey or pink: never blue, orange or red, which have a meaning.
+
 ## 10. Words
 
 - Short, plain, to you. "You made about ₹16,000 less", not "Underperformance of 1.6%".

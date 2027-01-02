@@ -35,7 +35,7 @@ export function PasteSheet({ onClose }: { onClose: () => void }) {
         <p className="note">One stock on each line: its name or symbol, the shares, then the average price. Rows copied from a spreadsheet work too; copy the column names with them.</p>
         <label className="block"><span className="label">Your list</span><textarea className="field mt-1 resize-y py-2" rows={8} required maxLength={100_000} spellCheck={false} placeholder={'RELIANCE 10 2450.50\nHDFC Bank 25 1,650'} value={text} onChange={e => { setText(e.target.value); setError(null) }} /></label>
         <AccountField value={account} onChange={e => setAccount(e.target.value)} />
-        {error && <p role="status" className="text-sm text-down">{error}</p>}
+        {error && <p role="status" className="text-small font-semibold text-ink">{error}</p>}
         <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Reading…' : 'See what it changes'}</button>
       </form>
     </Sheet>

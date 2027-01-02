@@ -10,7 +10,8 @@ import { dateMs, dateOnly, pct, price, rupees, tone } from '../format'
 import { trendWords } from '../../domain/weak'
 import { splitOf, useTrends, useWeakRules } from '../hooks'
 import { AskDate } from './AskDate'
-import { Facts, Segmented } from './bits'
+import { Facts } from './bits'
+import { Choice } from './parts'
 import { EntrySheet } from './EntrySheet'
 import { SellSheet } from './SellSheet'
 import { SplitNotice } from './SplitNotice'
@@ -42,10 +43,10 @@ function LongTrend({ id }: { id: string }) {
   const trend = useTrends().find(t => t.id === id)?.trend
   const rules = useWeakRules()
   if (!trend || trend.state === 'fine') return null
-  if (trend.state === 'short') return <p className="note mt-3 px-1.5">Too few days of prices to say whether it has been weak for long: {trend.needs} are needed.</p>
-  if (trend.state === 'jump') return <p className="note mt-3 px-1.5">Not checked for a long fall: the price moved {pct(trend.pct, 0)} on {dateOnly(dateMs(trend.day))}, which may be a split or bonus.</p>
-  if (trend.state === 'below') return <p className="note mt-3 px-1.5">It {trendWords(trend, rules)}.</p>
-  return <section aria-label="Weak for a long time" className="mt-3 rounded-[18px] bg-hint px-[18px] py-3.5"><h2 className="font-semibold">Weak for a long time</h2><p className="mt-1 text-sm">It {trendWords(trend, rules)}. This looks at the price only: find out whether the business has become worse before you buy more.</p></section>
+  if (trend.state === 'short') return <p className="note mt-3">Too few days of prices to say whether it has been weak for long: {trend.needs} are needed.</p>
+  if (trend.state === 'jump') return <p className="note mt-3">Not checked for a long fall: the price moved {pct(trend.pct, 0)} on {dateOnly(dateMs(trend.day))}, which may be a split or bonus.</p>
+  if (trend.state === 'below') return <p className="note mt-3">It {trendWords(trend, rules)}.</p>
+  return <section aria-label="Weak for a long time" className="mt-3 notice"><h2 className="font-semibold">Weak for a long time</h2><p className="mt-1 text-small">It {trendWords(trend, rules)}. This looks at the price only: find out whether the business has become worse before you buy more.</p></section>
 }
 
 function Lots({ lots }: { lots: Lot[] }) {
@@ -60,7 +61,7 @@ function Lots({ lots }: { lots: Lot[] }) {
       <ul className="divide-y divide-line">
         {dated.map(l => {
           const age = ageOf(l, today, months)!
-          return <li key={l.id} className="py-2 text-sm">{l.quantity.toLocaleString('en-IN')} bought {dateOnly(dateMs(l.date!))} at ₹{price(l.costPaise / 100 / l.quantity)}<span className="block text-[13px] text-mute">{age.daysLeft ? `Long-term from ${dateOnly(dateMs(age.from))}, in ${age.daysLeft} day${age.daysLeft === 1 ? '' : 's'}` : `Long-term since ${dateOnly(dateMs(age.from))}`}</span></li>
+          return <li key={l.id} className="py-2 text-small">{l.quantity.toLocaleString('en-IN')} bought {dateOnly(dateMs(l.date!))} at ₹{price(l.costPaise / 100 / l.quantity)}<span className="block text-small text-quiet">{age.daysLeft ? `Long-term from ${dateOnly(dateMs(age.from))}, in ${age.daysLeft} day${age.daysLeft === 1 ? '' : 's'}` : `Long-term since ${dateOnly(dateMs(age.from))}`}</span></li>
         })}
       </ul>
     </details>
@@ -79,17 +80,17 @@ function Held({ p, last }: { p: Position; last: number }) {
   }
   return (
     <section className="card mt-3" aria-label={`Held in ${p.account}`}>
-      <div className="flex items-baseline justify-between gap-3"><h2 className="card-title">{p.quantity ? `You hold ${p.quantity.toLocaleString('en-IN')}` : 'Sold'}</h2><span className="shrink-0 text-[13px] text-mute">{p.account}</span></div>
+      <div className="flex items-baseline justify-between gap-3"><h2 className="card-title">{p.quantity ? `You hold ${p.quantity.toLocaleString('en-IN')}` : 'Sold'}</h2><span className="shrink-0 text-small text-quiet">{p.account}</span></div>
       {due && <SplitNotice key={due.event.date} due={due} onAnswer={follow => answerSplit(p, due, follow)} />}
-      {p.short > 0 && <p className="mt-2 rounded-xl bg-hint p-3 text-sm">{missingWords(p.short)}</p>}
+      {p.short > 0 && <p className="mt-2 notice">{missingWords(p.short)}</p>}
       {p.quantity > 0 && <Facts items={[['Average price', `₹${price(p.costPaise / 100 / p.quantity)}`], ['Paid', rupees(p.costPaise / 100)], ['Worth now', rupees(w.valuePaise / 100)], [w.gainPaise < 0 ? 'Loss' : 'Gain', `${rupees(Math.abs(w.gainPaise) / 100)}${w.gainPct === null ? '' : `, ${pct(w.gainPct)}`}`, tone(w.gainPaise)]]} />}
       {p.quantity > 0 && <button className="btn mt-3" onClick={() => setSelling(true)}>What if I sell?</button>}
       {selling && p.quantity > 0 && <SellSheet p={p} last={last} onClose={() => setSelling(false)} />}
       {p.quantity > 0 && (
         <div className="mt-3">
-          <Segmented label="What it is for" value={pool} options={POOLS} onPick={k => void setPool(p.account, p.instrumentId, k).then(() => setUnsaved(null), x => setUnsaved(errText(x)))} />
+          <Choice label="What it is for" value={pool} options={POOLS} onPick={k => void setPool(p.account, p.instrumentId, k).then(() => setUnsaved(null), x => setUnsaved(errText(x)))} />
           <p className="note mt-1.5">{pool === 'long' ? 'Counts towards your limits for one company and one sector.' : 'A trade: left out of your limits for one company and one sector.'} Tax goes by the dates, not by this.</p>
-          {unsaved && <p role="status" className="text-sm text-down">Not saved: {unsaved}</p>}
+          {unsaved && <p role="status" className="text-small font-semibold text-ink">Not saved: {unsaved}</p>}
         </div>
       )}
       {p.lots.filter(l => !l.date).map(l => <AskDate key={l.id} id={l.id} question={`When did you buy ${l.quantity === 1 ? 'the share' : `the ${l.quantity.toLocaleString('en-IN')} shares`} without a date? If on several days, add each purchase below and remove this entry.`} />)}
@@ -98,13 +99,13 @@ function Held({ p, last }: { p: Position; last: number }) {
         <summary className="btn-text list-none">Entries</summary>
         <ul className="divide-y divide-line">
           {p.entries.map(e => (
-            <li key={e.id} className="flex min-h-12 items-center gap-3 text-sm">
-              <span className="min-w-0 flex-1">{didWhat(e)}{e.side !== 'split' && e.source !== 'bonus' && ` at ₹${price(e.amountPaise / 100 / e.quantity)}`}<span className="block text-[13px] text-mute">{e.date ? dateOnly(dateMs(e.date)) : 'Date not known'}</span></span>
-              <button className="btn-text text-down" onClick={() => remove(e)}>Remove</button>
+            <li key={e.id} className="flex min-h-12 items-center gap-3 text-small">
+              <span className="min-w-0 flex-1">{didWhat(e)}{e.side !== 'split' && e.source !== 'bonus' && ` at ₹${price(e.amountPaise / 100 / e.quantity)}`}<span className="block text-small text-quiet">{e.date ? dateOnly(dateMs(e.date)) : 'Date not known'}</span></span>
+              <button className="btn-text" onClick={() => remove(e)}>Remove</button>
             </li>
           ))}
         </ul>
-        {error && <p role="status" className="text-sm text-down">Not removed: {error}</p>}
+        {error && <p role="status" className="text-small font-semibold text-ink">Not removed: {error}</p>}
       </details>
     </section>
   )

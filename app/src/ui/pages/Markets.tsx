@@ -17,7 +17,9 @@ import { useLive } from '../../stores/live'
 import { isFundAt, listingFor, useMarket, watchFor } from '../../stores/market'
 import { go } from '../../stores/nav'
 import { openChart, openIndex, openMarketStock } from '../../stores/stocks'
-import { AreaLine, Change, Disclaimer, Empty, Icon, NoData, Segmented, Skeleton, Sparkline, exchangeOf } from '../components/bits'
+import { AreaLine, Change, Disclaimer, NoData, Sparkline, exchangeOf } from '../components/bits'
+import { Icon } from '../components/icon'
+import { Empty, Choice, Skeleton } from '../components/parts'
 import { MoodCard } from '../components/MoodCard'
 import { SwipeRow } from '../components/SwipeRow'
 import { restar, unstar } from '../../stores/app'
@@ -58,7 +60,7 @@ function FundsLink() {
   return (
     <button className="card mt-3 flex w-full items-center gap-3 text-left" onClick={() => go('markets', FUNDS)}>
       <span className="min-w-0 flex-1"><span className="card-title block">ETFs</span><span className="note block">Index, gold, sector and other funds you buy like a share</span></span>
-      <Icon name="next" className="size-5 text-mute" />
+      <Icon name="next" className="size-5 text-quiet" />
     </button>
   )
 }
@@ -71,7 +73,7 @@ function Undo({ name, onUndo, onDone }: { name: string; onUndo: () => void; onDo
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setTimeout(onDone, UNDO_MS); return () => clearTimeout(t) }, [name])
   return (
-    <div role="status" className="fixed inset-x-4 bottom-24 z-20 mx-auto flex max-w-md items-center gap-3 rounded-[14px] bg-ink py-1 pr-2 pl-4 text-sm text-on-ink shadow-xl wide:bottom-6">
+    <div role="status" className="fixed inset-x-4 bottom-24 z-20 mx-auto flex max-w-md items-center gap-3 rounded-xl bg-ink py-1 pr-2 pl-4 text-small text-on-ink wide:bottom-6">
       <span className="min-w-0 flex-1 truncate">Removed {name}</span>
       <button className="min-h-11 px-3 font-semibold underline underline-offset-4" onClick={onUndo}>Undo</button>
     </div>
@@ -82,8 +84,8 @@ function Undo({ name, onUndo, onDone }: { name: string; onUndo: () => void; onDo
 function IndexDate({ level }: { level: IndexLevel }) {
   const behind = isBehind(level, useMarket(s => s.publishedDate))
   const since = useLiveSince()
-  if (level.live && !since) return <span className="text-mute">{timeOnly(level.at)}</span>
-  return <span className={level.live ? 'text-up' : behind ? 'text-warn' : 'text-mute'} title={behind ? 'Older than the stock prices. The index source has not published the latest close yet.' : undefined}>{level.live ? 'live' : dayMonth(level.at)}</span>
+  if (level.live && !since) return <span className="text-quiet">{timeOnly(level.at)}</span>
+  return <span className={level.live ? 'text-ink' : behind ? 'text-ink' : 'text-quiet'} title={behind ? 'Older than the stock prices. The index source has not published the latest close yet.' : undefined}>{level.live ? 'live' : dayMonth(level.at)}</span>
 }
 
 function Indices() {
@@ -112,17 +114,17 @@ function Indices() {
 
   return (
     <section aria-label="Market">
-      <h1 className="px-1 text-[25px] font-semibold leading-[1.16] tracking-[-0.015em] text-balance">{words ?? 'Markets'}</h1>
-      {stale && <p className="mt-3 rounded-xl bg-hint p-3 text-sm">{stale}</p>}
-      {!main ? <p className="mt-2 px-1 text-mute">Index levels appear here once the shared market data provides them.</p> : (
+      <h1 className="text-say font-semibold text-balance">{words ?? 'Markets'}</h1>
+      {stale && <p className="mt-3 notice">{stale}</p>}
+      {!main ? <p className="mt-2 text-quiet">Index levels appear here once the shared market data provides them.</p> : (
         <button className="mt-4 block w-full text-left" disabled={demo} onClick={() => openIndex(main.id)}>
-          <span className="flex flex-wrap items-baseline gap-x-2.5 px-1">
-            <span className="text-sm text-mute">{main.name}</span>
-            <span className="text-[26px] font-semibold leading-tight">{price(main.ltp)}</span>
+          <span className="flex flex-wrap items-baseline gap-x-2.5">
+            <span className="text-small text-quiet">{main.name}</span>
+            <span className="text-do font-semibold">{price(main.ltp)}</span>
             {x !== null && <span className={`font-semibold ${tone(x)}`}>{pct(x)}</span>}
-            <span className="text-[13px]"><IndexDate level={main} /></span>
+            <span className="text-small"><IndexDate level={main} /></span>
           </span>
-          <span className="-mx-4 block wide:mx-0"><AreaLine values={bars ? bars.slice(-60).map(c => c.c) : sparks[main.id] ?? []} /></span>
+          <span className="-mx-5 block wide:mx-0"><AreaLine values={bars ? bars.slice(-60).map(c => c.c) : sparks[main.id] ?? []} /></span>
         </button>
       )}
       {shown.length > 0 && (
@@ -130,12 +132,12 @@ function Indices() {
           {shown.map(l => {
             const c = change(l)
             return (
-              <button key={l.id} onClick={() => openIndex(l.id)} className="min-w-0 rounded-[14px] bg-panel px-3 py-2.5 text-left" title={`${l.name}, ${exchangeOf(l.id)}`}>
-                <span className="block truncate text-[13px] text-mute">{l.name}</span>
-                <span className="block truncate text-sm font-semibold" title={price(l.ltp)}>{l.ltp >= 1000 ? Math.round(l.ltp).toLocaleString('en-IN') : price(l.ltp)}</span>
-                <span className="flex flex-wrap justify-between gap-x-1.5 text-[13px]">
+              <button key={l.id} onClick={() => openIndex(l.id)} className="min-w-0 rounded-xl bg-soft px-3 py-2.5 text-left" title={`${l.name}, ${exchangeOf(l.id)}`}>
+                <span className="block truncate text-small text-quiet">{l.name}</span>
+                <span className="block truncate text-small font-semibold" title={price(l.ltp)}>{l.ltp >= 1000 ? Math.round(l.ltp).toLocaleString('en-IN') : price(l.ltp)}</span>
+                <span className="flex flex-wrap justify-between gap-x-1.5 text-small">
                   {/* A rise in the volatility index is not good or bad news, so it has no colour. */}
-                  <span className={`font-semibold ${c === null || isGauge(l.id) ? 'text-mute' : tone(c)}`}>{c === null ? '–' : pct(c)}</span>
+                  <span className={`font-semibold ${c === null || isGauge(l.id) ? 'text-quiet' : tone(c)}`}>{c === null ? '–' : pct(c)}</span>
                   {main && (l.live !== main.live || istDate(l.at) !== istDate(main.at)) && <IndexDate level={l} />}
                 </span>
               </button>
@@ -143,7 +145,7 @@ function Indices() {
           })}
         </div>
       )}
-      {others.length > 3 && <button className="btn-text px-1" onClick={() => setAll(!all)}>{all ? 'Fewer indices' : `All ${others.length + 1} indices`}</button>}
+      {others.length > 3 && <button className="btn-text" onClick={() => setAll(!all)}>{all ? 'Fewer indices' : `All ${others.length + 1} indices`}</button>}
     </section>
   )
 }
@@ -155,15 +157,15 @@ function TradesNeedYou() {
   usePrices()
   if (demo || !alerts.length) return null
   return (
-    <section aria-label="Your trades" className="mt-3 rounded-[18px] bg-hint">
+    <section aria-label="Your trades" className="mt-3 space-y-2">
       {alerts.map(({ t, kind, last, at }) => (
-        <button key={t.id} className="flex w-full items-center gap-3 px-[18px] py-3 text-left" onClick={() => void openMarketStock(t.instrumentId)}>
+        <button key={t.id} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left ${kind === 'stop' ? 'bg-stop text-on-stop' : 'bg-soft'}`} onClick={() => void openMarketStock(t.instrumentId)}>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-semibold text-warn">{company(t.name)}{t.account === 'paper' ? ', on paper' : ''}</span>
-            <span className="mt-0.5 block font-semibold leading-snug">{kind === 'stop' ? 'At or below your stop. Your plan says to sell.' : 'It has reached your next target.'}</span>
-            <span className="mt-0.5 block text-[13px]">{say(last)} on {dayLong(at)}{kind === 'stop' ? `, stop ${say(t.stopPaise / 100)}` : ''}</span>
+            <span className="block truncate text-small">{company(t.name)}{t.account === 'paper' ? ', on paper' : ''}</span>
+            <span className="mt-0.5 block font-semibold">{kind === 'stop' ? 'At or below your stop. Your plan says to sell.' : 'It has reached your next target.'}</span>
+            <span className="mt-0.5 block text-small">{say(last)} on {dayLong(at)}{kind === 'stop' ? `, stop ${say(t.stopPaise / 100)}` : ''}</span>
           </span>
-          <Icon name="next" className="size-5 text-warn" />
+          <Icon name="next" className="size-5" />
         </button>
       ))}
     </section>
@@ -174,20 +176,20 @@ function TradesNeedYou() {
 function NeedsYou({ rows }: { rows: WatchRow[] }) {
   if (!rows.length) return null
   return (
-    <section aria-label="Needs you" className="mt-3 rounded-[18px] bg-hint">
-      {rows.length > 1 && <h2 className="px-[18px] pt-3.5 text-[13px] font-semibold text-warn">{rows.length} stocks need you</h2>}
+    <section aria-label="Needs you" className="mt-3 rounded-xl bg-soft">
+      {rows.length > 1 && <h2 className="px-4 pt-3.5 text-small font-semibold text-ink">{rows.length} stocks need you</h2>}
       {rows.slice(0, 3).map(({ item, set, plan }) => (
-        <button key={item.instrumentId} className="flex w-full items-center gap-3 px-[18px] py-3 text-left" onClick={() => openStock(item.instrumentId)}>
+        <button key={item.instrumentId} className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => openStock(item.instrumentId)}>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-semibold text-warn">{company(set!.instrument.name)}{rows.length === 1 ? ' needs you' : ''}</span>
-            <span className="mt-0.5 block font-semibold leading-snug">{plan!.kind} entry is open. Buy {plan!.high ? `for up to ${exact(plan!.high)}` : `near ${say(plan!.entry)}`}, get out below {say(plan!.stop)}.</span>
-            {plan!.provisional && <span className="mt-0.5 block text-[13px]">Not final until today&rsquo;s close.</span>}
+            <span className="block truncate text-small">{company(set!.instrument.name)}{rows.length === 1 ? ' needs you' : ''}</span>
+            <span className="mt-0.5 block font-semibold">{plan!.kind} entry is open. Buy {plan!.high ? `for up to ${exact(plan!.high)}` : `near ${say(plan!.entry)}`}, get out below {say(plan!.stop)}.</span>
+            {plan!.provisional && <span className="mt-0.5 block text-small">Not final until today&rsquo;s close.</span>}
           </span>
-          <Icon name="next" className="size-5 text-warn" />
+          <Icon name="next" className="size-5" />
         </button>
       ))}
-      <p className="px-[18px] pb-3.5 text-[13px]">{testedWords(STRATEGIES)}</p>
-      {rows.length > 3 && <p className="px-[18px] pb-3.5 text-[13px]">And {rows.length - 3} more, at the top of your stocks.</p>}
+      <p className="px-4 pb-3.5 text-small">{testedWords(STRATEGIES)}</p>
+      {rows.length > 3 && <p className="px-4 pb-3.5 text-small">And {rows.length - 3} more, at the top of your stocks.</p>}
     </section>
   )
 }
@@ -213,7 +215,7 @@ function Watchlist({ rows, onRemove }: { rows: WatchRow[]; onRemove: (r: WatchRo
     <section className="card mt-3">
       <h2 className="card-title">Your stocks</h2>
       {rows.length > 1 && (
-        <div role="group" aria-label="Filter by group" className="no-bar -mx-[18px] mt-1.5 flex gap-1.5 overflow-x-auto px-[18px]">
+        <div role="group" aria-label="Filter by group" className="no-bar -mx-5 mt-2 flex gap-1 overflow-x-auto px-5">
           <button className="pill" aria-pressed={active === 'all'} onClick={() => useGroup.setState({ group: 'all' })}><span>All {rows.length}</span></button>
           {groups.map(g => <button key={g.key} className="pill" aria-pressed={active === g.key} onClick={() => useGroup.setState({ group: g.key })}><span>{g.label} {g.n}</span></button>)}
         </div>
@@ -223,10 +225,10 @@ function Watchlist({ rows, onRemove }: { rows: WatchRow[]; onRemove: (r: WatchRo
           <li key={r.item.instrumentId}><SwipeRow onRemove={() => onRemove(r)}>
             <button className="row" onClick={() => openStock(r.item.instrumentId)}>
               <span className="min-w-0 flex-1 py-2">
-                <span className="line-clamp-2 text-base font-semibold leading-snug">{nameOf(r)}</span>
-                <span className={r.needsYou ? 'block text-[13px] font-semibold leading-snug' : 'note block'}>{r.set || r.index ? r.note : loading ? 'Loading prices…' : 'Tap to load its prices'}{!r.index && marks(r.item.instrumentId, isSynthetic(r.set?.source ?? 'market') ? undefined : r.set?.instrument.board ?? listingFor(r.item.instrumentId).board, !isSynthetic(r.set?.source ?? 'market') && isFundAt(r.item.instrumentId, r.set?.instrument.name))}{!r.index && !isSynthetic(r.set?.source ?? 'market') && watchMark(watchFor(r.item.instrumentId))}{r.set && lockMark(circuitLock(r.set.candles))}</span>
+                <span className="line-clamp-2 text-read font-semibold">{nameOf(r)}</span>
+                <span className={r.needsYou ? 'block text-small font-semibold' : 'note block'}>{r.set || r.index ? r.note : loading ? 'Loading prices…' : 'Tap to load its prices'}{!r.index && marks(r.item.instrumentId, isSynthetic(r.set?.source ?? 'market') ? undefined : r.set?.instrument.board ?? listingFor(r.item.instrumentId).board, !isSynthetic(r.set?.source ?? 'market') && isFundAt(r.item.instrumentId, r.set?.instrument.name))}{!r.index && !isSynthetic(r.set?.source ?? 'market') && watchMark(watchFor(r.item.instrumentId))}{r.set && lockMark(circuitLock(r.set.candles))}</span>
               </span>
-              {r.last > 0 && <>{r.spark.length > 1 && <Sparkline values={r.spark} plain={isGauge(r.item.instrumentId)} />}<span className="w-[76px] shrink-0 text-right"><span className="block text-base font-semibold">{price(r.last)}</span>{isGauge(r.item.instrumentId) ? <span className="text-[13px] font-semibold text-mute">{pct(r.changePct)}</span> : <Change value={r.changePct} />}</span></>}
+              {r.last > 0 && <>{r.spark.length > 1 && <Sparkline values={r.spark} plain={isGauge(r.item.instrumentId)} />}<span className="w-[76px] shrink-0 text-right"><span className="block text-read font-semibold">{price(r.last)}</span>{isGauge(r.item.instrumentId) ? <span className="text-small font-semibold text-quiet">{pct(r.changePct)}</span> : <Change value={r.changePct} />}</span></>}
             </button>
           </SwipeRow></li>
         ))}
@@ -247,32 +249,32 @@ function WholeMarket() {
   const exs = (['NSE', 'BSE'] as const).filter(e => panels?.[e])
   const ex = exs.includes(pick) ? pick : exs[0]
   const p = ex && panels?.[ex]
-  if (!p) return demo ? null : <section className="card mt-3"><h2 className="card-title">The whole market</h2><p className="mt-1 text-mute">This summary appears after the next daily update.</p></section>
+  if (!p) return demo ? null : <section className="card mt-3"><h2 className="card-title">The whole market</h2><p className="mt-1 text-quiet">This summary appears after the next daily update.</p></section>
   const where = demo ? 'Demo stocks' : `${ex}, ${p.date ?? pulse?.date ? dayMonth(Date.parse(`${p.date ?? pulse?.date}T12:00:00+05:30`)) : 'last session'}`
   return (
     <>
-      {!demo && exs.length > 1 && <div className="mt-6"><Segmented label="Exchange" value={ex} onPick={setPick} options={exs.map(e => ({ key: e, label: `Whole ${e}` }))} /></div>}
+      {!demo && exs.length > 1 && <div className="mt-6"><Choice label="Exchange" value={ex} onPick={setPick} options={exs.map(e => ({ key: e, label: `Whole ${e}` }))} /></div>}
       <section className="card mt-3">
-        <div className="flex items-baseline justify-between gap-3"><h2 className="card-title">{breadthWords(p.adv, p.total)}</h2><span className="shrink-0 text-[13px] text-mute">{where}</span></div>
+        <div className="flex items-baseline justify-between gap-3"><h2 className="card-title">{breadthWords(p.adv, p.total)}</h2><span className="shrink-0 text-small text-quiet">{where}</span></div>
         <div className="mt-3 mb-2 flex h-2.5 gap-[3px]" aria-hidden>
-          <span className="rounded-full bg-up" style={{ flexGrow: p.adv }} />{p.unch > 0 && <span className="rounded-full bg-soft" style={{ flexGrow: p.unch }} />}<span className="rounded-full bg-down" style={{ flexGrow: p.dec }} />
+          <span className="bg-ahead-fill" style={{ flexGrow: p.adv }} />{p.unch > 0 && <span className="bg-line" style={{ flexGrow: p.unch }} />}<span className="bg-behind-fill" style={{ flexGrow: p.dec }} />
         </div>
-        <p className="text-sm text-mute">{p.adv.toLocaleString('en-IN')} up, {p.dec.toLocaleString('en-IN')} down, {p.unch.toLocaleString('en-IN')} flat. {p.highs} at a high, {p.lows} at a low.</p>
+        <p className="text-small text-quiet">{p.adv.toLocaleString('en-IN')} up, {p.dec.toLocaleString('en-IN')} down, {p.unch.toLocaleString('en-IN')} flat. {p.highs} at a high, {p.lows} at a low.</p>
       </section>
       <section className="card mt-3">
-        <div className="flex items-baseline justify-between gap-3"><h2 className="card-title">Biggest moves</h2><span className="shrink-0 text-[13px] text-mute">{where}</span></div>
+        <div className="flex items-baseline justify-between gap-3"><h2 className="card-title">Biggest moves</h2><span className="shrink-0 text-small text-quiet">{where}</span></div>
         <div className="mt-2 grid grid-cols-2 gap-7"><Movers list={p.gainers} none="Nothing rose." /><Movers list={p.losers} none="Nothing fell." /></div>
       </section>
     </>
   )
 }
 
-const Movers = ({ list, none }: { list: PulseMover[]; none: string }) => (list.length === 0 ? <p className="text-sm text-mute">{none}</p> : (
+const Movers = ({ list, none }: { list: PulseMover[]; none: string }) => (list.length === 0 ? <p className="text-small text-quiet">{none}</p> : (
   <ul>
     {list.slice(0, 5).map(m => (
       <li key={m.id}>
-        <button className="flex min-h-12 w-full items-center justify-between gap-2 text-left text-sm" onClick={() => openStock(m.id)} title={m.name}>
-          <span className="min-w-0"><span className="block truncate font-medium">{m.sym}</span><span className="block text-[13px] text-mute">{price(m.c / 100)}{m.b && marks('', m.b)}</span></span>
+        <button className="flex min-h-12 w-full items-center justify-between gap-2 text-left text-small" onClick={() => openStock(m.id)} title={m.name}>
+          <span className="min-w-0"><span className="block truncate font-semibold">{m.sym}</span><span className="block text-small text-quiet">{price(m.c / 100)}{m.b && marks('', m.b)}</span></span>
           <span className={`font-semibold ${tone(m.chg)}`}>{pct(m.chg, 1)}</span>
         </button>
       </li>

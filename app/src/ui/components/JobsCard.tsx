@@ -6,12 +6,12 @@ import { loadJobs, runNow, useJobs } from '../../stores/jobs'
 import { saveSection, useConfig } from '../../stores/config'
 import { dateTime, daysAgo } from '../format'
 import { SignIn } from './SignIn'
-import { Skeleton } from './bits'
+import { Skeleton } from './parts'
 
 const POLL_MS = 5000
 const TRIGGER = { schedule: 'nightly', manual: 'run by you', app: 'on opening the app' }
 const STATUS: Record<JobRun['status'], [text: string, tone: string]> = {
-  running: ['Running', 'text-ink'], paused: ['Unfinished', 'text-warn'], done: ['Done', 'text-up'], failed: ['Failed', 'text-down'],
+  running: ['Running', 'text-ink'], paused: ['Unfinished', 'text-ink'], done: ['Done', 'text-ahead'], failed: ['Failed', 'text-behind'],
 }
 
 function took(r: JobRun) {
@@ -33,7 +33,7 @@ function DayAction({ job, action: { label, params, date }, busy }: { job: string
           <span className="label">From</span>
           <input className="field mt-1" type="date" required min={daysAgo(date.daysBack)} max={daysAgo(0)} aria-describedby={about} value={day} onChange={e => setDay(e.target.value)} />
         </label>
-        <button className="btn bg-panel" disabled={busy || !day}>{label}</button>
+        <button className="btn bg-page" disabled={busy || !day}>{label}</button>
       </div>
     </form>
   )
@@ -68,18 +68,18 @@ export function JobsCard() {
   return (
     <section className="card mt-3 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="card-title">Jobs</h2><p className="text-[13px] text-mute">Work done on the server so the app only has to read the result.</p></div>
+        <div><h2 className="card-title">Jobs</h2><p className="text-small text-quiet">Work done on the server so the app only has to read the result.</p></div>
       </div>
       {!open ? <SignIn why="Sign in to see and run jobs." /> : !loaded ? <Skeleton className="h-40" /> : (
         <>
           {jobs.map(j => (
             <div key={j.id} className="space-y-2">
               <h3 className="font-semibold">{j.label}</h3>
-              <p className="text-[13px] text-mute">{j.about}</p>
-              <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="size-5 accent-ink" disabled={!shared || saving} checked={nightly.includes(j.id)} onChange={e => void setNightly(j.id, e.target.checked)} />Run every night</label>
+              <p className="text-small text-quiet">{j.about}</p>
+              <label className="flex min-h-11 items-center gap-3 text-small"><input type="checkbox" className="size-5 accent-ink" disabled={!shared || saving} checked={nightly.includes(j.id)} onChange={e => void setNightly(j.id, e.target.checked)} />Run every night</label>
               <div className="flex flex-wrap gap-2">
                 {j.actions.map((a, i) => !a.date && (
-                  <button key={a.label} className={`btn ${i === 0 ? 'btn-primary' : a.confirm ? 'text-down' : ''}`} disabled={running !== null} onClick={() => { if (!a.confirm || confirm(a.confirm)) void runNow(j.id, a.params) }}>
+                  <button key={a.label} className={`btn ${i === 0 ? 'btn-primary' : ''}`} disabled={running !== null} onClick={() => { if (!a.confirm || confirm(a.confirm)) void runNow(j.id, a.params) }}>
                     {running === j.id && i === 0 ? 'Working…' : a.label}
                   </button>
                 ))}
@@ -87,21 +87,21 @@ export function JobsCard() {
               {j.actions.map(a => a.date && <DayAction key={a.label} job={j.id} action={a} busy={running !== null} />)}
             </div>
           ))}
-          {notSaved && <p className="text-[13px] text-down" role="status">Not saved: {notSaved}</p>}
-          {message && <p className={`text-[13px] ${message.ok ? 'text-up' : 'text-warn'}`} role="status">{message.text}{message.ok ? ' Reload the app to see new data.' : ''}</p>}
+          {notSaved && <p className="text-small font-semibold text-ink" role="status">Not saved: {notSaved}</p>}
+          {message && <p className={`text-small ${message.ok ? 'text-ink' : 'font-semibold'}`} role="status">{message.text}{message.ok ? ' Reload the app to see new data.' : ''}</p>}
           <div>
             <h3 className="label mb-2">Latest runs</h3>
-            {problem && <p className="text-[13px] text-warn">{problem}</p>}
-            {!problem && runs.length === 0 && <p className="text-[13px] text-mute">No runs yet.</p>}
+            {problem && <p className="text-small text-ink">{problem}</p>}
+            {!problem && runs.length === 0 && <p className="text-small text-quiet">No runs yet.</p>}
             <ul className="max-h-80 space-y-2 overflow-y-auto">
               {runs.map(r => (
-                <li key={r.id} className="inset text-[13px]">
+                <li key={r.id} className="inset text-small">
                   <div className="flex flex-wrap justify-between gap-x-3">
-                    <span><span className={`font-medium ${STATUS[r.status][1]}`}>{STATUS[r.status][0]}</span> · {jobs.find(j => j.id === r.job)?.label ?? r.job}</span>
-                    <span className="text-mute">{dateTime(Date.parse(r.startedAt))} · {TRIGGER[r.trigger]}{took(r)}</span>
+                    <span><span className={`font-semibold ${STATUS[r.status][1]}`}>{STATUS[r.status][0]}</span> · {jobs.find(j => j.id === r.job)?.label ?? r.job}</span>
+                    <span className="text-quiet">{dateTime(Date.parse(r.startedAt))} · {TRIGGER[r.trigger]}{took(r)}</span>
                   </div>
-                  {r.progress && <p className="mt-1 text-mute">{r.progress}</p>}
-                  {r.error && <p className={`mt-1 break-words ${r.status === 'failed' ? 'text-down' : 'text-warn'}`}>{r.error}</p>}
+                  {r.progress && <p className="mt-1 text-quiet">{r.progress}</p>}
+                  {r.error && <p className={`mt-1 break-words ${r.status === 'failed' ? 'font-semibold' : ''}`}>{r.error}</p>}
                 </li>
               ))}
             </ul>

@@ -49,7 +49,7 @@ export function ImportSheet({ from, onClose }: { from: ProviderEntry; onClose: (
       <div className="pb-3"><button className="btn btn-primary" onClick={() => { onClose(); go('more', 'source') }}>Go to the login</button></div>
     </Sheet>
   )
-  if (!rows) return <Sheet title={`From ${account}`} onClose={onClose}><p role="status" className={`py-3 ${error ? 'text-down' : 'text-mute'}`}>{error ?? 'Getting your holdings…'}</p></Sheet>
+  if (!rows) return <Sheet title={`From ${account}`} onClose={onClose}><p role="status" className={`py-3 ${error ? 'font-semibold text-ink' : 'text-quiet'}`}>{error ?? 'Getting your holdings…'}</p></Sheet>
   // An empty answer is more likely a fault than an emptied account, so it never offers to remove everything.
   if (!rows.length) return <Sheet title={`From ${account}`} onClose={onClose}><p className="py-3">There are no shares to import, so nothing was changed.</p></Sheet>
   if (!trades) return (
@@ -124,13 +124,13 @@ export function ImportReview({ title, account, source, noPrice, rows, setRows, h
       <form className="space-y-3 pt-1 pb-3" onSubmit={e => { e.preventDefault(); void save() }}>
         <p className="note">{shares(rows.reduce((n, r) => n + r.quantity, 0))} in {rows.length} stock{rows.length === 1 ? '' : 's'}. {children}</p>
         {!!unread?.length && (
-          <section className="rounded-xl bg-hint p-3 text-sm">
+          <section className="notice">
             <h3 className="font-semibold">{unread.length === 1 ? 'One line' : `${unread.length} lines`} not read</h3>
-            <ul>{unread.map((u, i) => <li key={i} className="py-1"><span className="block truncate font-medium">{u.line}</span>{u.why}</li>)}</ul>
+            <ul>{unread.map((u, i) => <li key={i} className="py-1"><span className="block truncate font-semibold">{u.line}</span>{u.why}</li>)}</ul>
           </section>
         )}
         {unknown.length > 0 && (
-          <section className="rounded-xl bg-hint p-3 text-sm">
+          <section className="notice">
             <h3 className="font-semibold">Not recognised</h3>
             <p>Choose the stock, or leave it out.{doubtful && ' Others are to be removed, which may be the same stocks, so settle these first.'}</p>
             <ul>{unknown.map(r => <li key={r.i} className="flex min-h-11 items-center justify-between gap-3"><span className="min-w-0 py-1">{r.code}{r.isin && `, ${r.isin}`}: {shares(r.quantity)}</span><span className="flex shrink-0 gap-3"><button type="button" className="btn-text" onClick={() => setPicking(r.i)}>Choose</button><button type="button" className="btn-text" onClick={() => setRows(rows.filter((_, i) => i !== r.i))}>Leave out</button></span></li>)}</ul>
@@ -148,15 +148,15 @@ export function ImportReview({ title, account, source, noPrice, rows, setRows, h
                   const lines = matched.filter(r => r.instrumentId === c.instrumentId)
                   return (
                     <li key={c.instrumentId} className="py-2">
-                      <div className="flex items-baseline justify-between gap-3"><span className="min-w-0 truncate">{company(c.name)}</span><span className="shrink-0 text-sm">{kind === 'changed' && c.was !== c.quantity ? `${c.was.toLocaleString('en-IN')} to ${c.quantity.toLocaleString('en-IN')}` : (c.quantity || c.was || '').toLocaleString('en-IN')}</span></div>
+                      <div className="flex items-baseline justify-between gap-3"><span className="min-w-0 truncate">{company(c.name)}</span><span className="shrink-0 text-small">{kind === 'changed' && c.was !== c.quantity ? `${c.was.toLocaleString('en-IN')} to ${c.quantity.toLocaleString('en-IN')}` : (c.quantity || c.was || '').toLocaleString('en-IN')}</span></div>
                       {asks ? (
                         <label className="mt-1 block"><span className="label">Average price, ₹. {noPrice}</span><input className="field mt-1" type="number" inputMode="decimal" min={0} max={1e6} step="any" required value={typed[c.instrumentId] ?? ''} onChange={e => setTyped({ ...typed, [c.instrumentId]: e.target.value })} /></label>
                       ) : kind !== 'gone' && kind !== 'same' && c.quantity > 0 && <p className="note">₹{price(c.amountPaise! / 100 / c.quantity)} on average, {rupees(c.amountPaise! / 100)} in all</p>}
                       {c.history && kind !== 'same' && <History of={c.history} says={lines.length === 1 ? lines[0].averagePaise : null} by={title.replace('From ', '')} />}
                       {unread && (lines.length > 1 || lines.some(r => !saysSo(r.code, c))) && <p className="note">You wrote {lines.map(r => r.code).join(' and ')}{lines.length > 1 && ', added together'}</p>}
-                      {(kind === 'changed' || kind === 'dated' || kind === 'past') && c.old.some(e => e.source !== source || e.date) && <p className="text-[13px] text-warn">Replaces {c.old.length === 1 ? 'your entry' : `your ${c.old.length} entries`}, with {c.old.length === 1 ? 'its date' : 'their dates'}.{!c.history && c.old.some(e => e.side === 'sell') && ' The sales among them leave the tax report.'}</p>}
-                      {kind === 'changed' && !c.history && c.quantity > c.was && c.old.some(e => e.side === 'sell') && <p className="text-[13px] text-warn">To keep those sales, close this and enter the {(c.quantity - c.was).toLocaleString('en-IN')} you bought since then first.</p>}
-                      {c.kind !== 'same' && !c.history && c.quantity < c.was && <p className="text-[13px] text-warn">If you sold {c.was - c.quantity === 1 ? 'one' : (c.was - c.quantity).toLocaleString('en-IN')}, close this and enter the sale first: then it counts in the tax report, and your dates are kept.</p>}
+                      {(kind === 'changed' || kind === 'dated' || kind === 'past') && c.old.some(e => e.source !== source || e.date) && <p className="text-small text-ink">Replaces {c.old.length === 1 ? 'your entry' : `your ${c.old.length} entries`}, with {c.old.length === 1 ? 'its date' : 'their dates'}.{!c.history && c.old.some(e => e.side === 'sell') && ' The sales among them leave the tax report.'}</p>}
+                      {kind === 'changed' && !c.history && c.quantity > c.was && c.old.some(e => e.side === 'sell') && <p className="text-small text-ink">To keep those sales, close this and enter the {(c.quantity - c.was).toLocaleString('en-IN')} you bought since then first.</p>}
+                      {c.kind !== 'same' && !c.history && c.quantity < c.was && <p className="text-small text-ink">If you sold {c.was - c.quantity === 1 ? 'one' : (c.was - c.quantity).toLocaleString('en-IN')}, close this and enter the sale first: then it counts in the tax report, and your dates are kept.</p>}
                     </li>
                   )
                 })}
@@ -170,7 +170,7 @@ export function ImportReview({ title, account, source, noPrice, rows, setRows, h
             <p className="note">{whole ? doubtful ? 'First settle the lines and stocks above: one of them may be a stock that would be removed.' : 'What is not in the list will be removed.' : `${others === 1 ? 'One other stock' : `${others} other stocks`} in this account will stay as ${others === 1 ? 'it is' : 'they are'}.`}</p>
           </div>
         )}
-        {error && <p role="status" className="text-sm text-down">Not saved: {error}</p>}
+        {error && <p role="status" className="text-small font-semibold text-ink">Not saved: {error}</p>}
         {work.length ? <button type="submit" className="btn btn-primary" disabled={busy || !ready}>{busy ? 'Saving…' : 'Save these changes'}</button> : (
           <>
             <p className="font-semibold">Nothing has changed.</p>
@@ -190,8 +190,8 @@ function History({ of: p, says, by }: { of: Position; /** The broker's own avera
   return (
     <>
       <details>
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">{[count('buy', 'purchase'), count('sell', 'sale')].filter(Boolean).join(' and ')}, the first on {day(list[0].date!)}</summary>
-        <ul className="space-y-1 pb-1 text-[13px] text-mute">
+        <summary className="flex min-h-11 cursor-pointer items-center text-small font-semibold">{[count('buy', 'purchase'), count('sell', 'sale')].filter(Boolean).join(' and ')}, the first on {day(list[0].date!)}</summary>
+        <ul className="space-y-1 pb-1 text-small text-quiet">
           {list.map(e => (
             <li key={e.id} className="flex justify-between gap-3">
               <span>{day(e.date!)}</span>

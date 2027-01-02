@@ -12,7 +12,7 @@ export function SplitNotice({ due: { event, was, now }, trade, onAnswer }: { due
   const [busy, setBusy] = useState(false)
   const answer = (follow: boolean) => { setBusy(true); void onAnswer(follow).then(setError, (e: unknown) => setError(errText(e))).finally(() => setBusy(false)) }
   return (
-    <div className="mt-2 rounded-xl bg-hint p-3 text-sm">
+    <div className="mt-2 notice">
       <p className="font-semibold">{eventWords(event, dateOnly(dateMs(event.date)))}</p>
       {now === null
         ? <p className="mt-1">{trade ? 'Your number of shares and your stop may have changed. Compare them with your broker.' : 'You may have more or fewer shares now, so compare with your broker. If you got extra shares, add them below as bought that day at a price of 0.'}</p>
@@ -21,7 +21,7 @@ export function SplitNotice({ due: { event, was, now }, trade, onAnswer }: { due
         {now !== null && <button className="btn" disabled={busy} onClick={() => answer(true)}>Change to {many(now)}</button>}
         <button className="btn" disabled={busy} onClick={() => answer(false)}>{now === null ? 'My numbers are right' : 'Already counted'}</button>
       </div>
-      {error && <p role="status" className="mt-1 text-down">Not saved: {error}</p>}
+      {error && <p role="status" className="mt-1 font-semibold text-ink">Not saved: {error}</p>}
     </div>
   )
 }
