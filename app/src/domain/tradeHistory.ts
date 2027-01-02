@@ -77,5 +77,7 @@ export function historyOf(trades: BrokerTrade[], stockOf: (code: string) => Trad
   }
   return out
 }
+/** Whether part of its cost moved in a demerger, which brokers may not follow. */
+export const hasParted = (p: Position) => p.entries.some(e => e.costPct || e.id.includes(':from:'))
 /** What stays of a cost, in whole paise. */
 const keptCost = (paise: number, pct: number) => Math.round((paise * pct) / 100)

@@ -13,7 +13,7 @@ import { SearchBox } from './SearchBox'
 import { Sheet } from './Sheet'
 
 type Row = BrokerRow & { stock: Stock | null }
-const TITLES: Record<ImportChange['kind'], string> = { new: 'New', changed: 'Changed', dated: 'Gets its purchase dates', past: 'Sold already, for the tax report', gone: 'No longer there, will be removed', same: 'Same as before' }
+const TITLES: Record<ImportChange['kind'], string> = { new: 'New', changed: 'Changed', dated: 'Purchase dates and prices', past: 'Sold already, for the tax report', gone: 'No longer there, will be removed', same: 'Same as before' }
 const day = (d: string) => dateOnly(dateMs(d))
 const shares = (n: number) => `${n.toLocaleString('en-IN')} share${n === 1 ? '' : 's'}`
 
@@ -136,7 +136,7 @@ export function ImportReview({ title, account, source, noPrice, rows, setRows, h
             <ul>{unknown.map(r => <li key={r.i} className="flex min-h-11 items-center justify-between gap-3"><span className="min-w-0 py-1">{r.code}{r.isin && `, ${r.isin}`}: {shares(r.quantity)}</span><span className="flex shrink-0 gap-3"><button type="button" className="btn-text" onClick={() => setPicking(r.i)}>Choose</button><button type="button" className="btn-text" onClick={() => setRows(rows.filter((_, i) => i !== r.i))}>Leave out</button></span></li>)}</ul>
           </section>
         )}
-        {undated > 0 && <p className="note">{undated === 1 ? 'One stock gets' : `${undated} stocks get`} no dates, because your trades do not lead to exactly the shares you have. They may come from an IPO or another broker. You can add the date in Portfolio.</p>}
+        {undated > 0 && <p className="note">{undated === 1 ? 'One stock gets' : `${undated} stocks get`} no dates, because your trades do not lead to exactly the shares you have, or not to their cost. They may come from an IPO or another broker. You can add the date in Portfolio.</p>}
         {(['new', 'changed', 'dated', 'past', 'gone', 'same'] as const).map(kind => {
           const list = plan.filter(c => c.kind === kind && (whole || kind !== 'gone'))
           return list.length > 0 && (

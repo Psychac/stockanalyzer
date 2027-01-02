@@ -20,16 +20,19 @@ function dayOf(v: unknown): string | null {
 }
 const num = (v: unknown) => { const n = typeof v === 'string' && v.trim() ? Number(v.replace(/,/g, '')) : v; return typeof n === 'number' && Number.isFinite(n) ? n : null }
 
-/** Shares bought and sold. Futures and options are left out. */
+/**
+ * Shares bought and sold. Futures and options are left out. `average_cost` is, despite its name, what all the shares of the trade cost
+ * together: seen in a real account on 2 Jan 2027, where 1 share was 1,570 and 5 on the same day 7,900.
+ */
 export function parseTrades(rows: unknown[]): TradePage {
   const trades: BrokerTrade[] = []
   let unread = 0
   for (const r of rows as Record<string, unknown>[]) {
     if (r.expiry_date || r.strike_price || /^(futures|options)/i.test(String(r.product_type ?? ''))) continue
-    const code = typeof r.stock_code === 'string' ? r.stock_code.trim() : '', date = dayOf(r.trade_date), quantity = num(r.quantity), average = num(r.average_cost)
+    const code = typeof r.stock_code === 'string' ? r.stock_code.trim() : '', date = dayOf(r.trade_date), quantity = num(r.quantity), total = num(r.average_cost)
     const side = /^b/i.test(String(r.action ?? '')) ? 'buy' : /^s/i.test(String(r.action ?? '')) ? 'sell' : null
-    if (!code || !date || !side || average === null || average < 0 || quantity === null || quantity <= 0 || !Number.isInteger(quantity)) { unread++; continue }
-    trades.push({ code, side, date, quantity, amountPaise: Math.round(quantity * average * 100), chargesPaise: Math.round(((num(r.brokerage_amount) ?? 0) + (num(r.total_taxes) ?? 0)) * 100) })
+    if (!code || !date || !side || total === null || total < 0 || quantity === null || quantity <= 0 || !Number.isInteger(quantity)) { unread++; continue }
+    trades.push({ code, side, date, quantity, amountPaise: Math.round(total * 100), chargesPaise: Math.round(((num(r.brokerage_amount) ?? 0) + (num(r.total_taxes) ?? 0)) * 100) })
   }
   return { trades, unread }
 }
